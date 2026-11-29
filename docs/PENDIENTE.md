@@ -235,7 +235,7 @@ Definido con el autor el 16/11/2026. La arquitectura, el detalle de cada paso (a
 ### Fase MUS 3 — Carátulas como miniatura
 
 - ~~**MUS 3.1** La carátula incrustada, origen de la miniatura~~ (hecho el 26/11/2026).
-- **MUS 3.2** `folder.jpg` o `cover.jpg` de reserva, si se decide.
+- ~~**MUS 3.2** `folder.jpg` o `cover.jpg` de reserva~~ (**descartado** el 29/11/2026, el autor: las carátulas, solo de los archivos; ninguna de sus 336 carpetas de música tiene una imagen).
 - **MUS 3.3** (opcional, si el espacio llega a importar) Una sola copia de cada carátula en la caché, por su huella: con la música del autor, unos 76 MB en lugar de 1,1–1,3 GB (medido el 26/11/2026). Cambia la caché, el trabajo de miniaturas, la cuadrícula y el borrado.
 
 ### Fase MUS 4 — Navegar
@@ -295,7 +295,9 @@ Plan acordado con el autor el 29/11/2026 ([MOD_MUSICA.md](MOD_MUSICA.md), [DECIS
 - **MUS 9.2** El motor, sin interfaz, en dos pasos: poner y borrar la carátula en el propio archivo, con el recorrido seguro de las etiquetas (temporal, comprobación, sustitución):
   - ~~**9.2a** La imagen preparada (`core/audio/cover_image.py`: un JPEG o un PNG de 1 200 px o menos, tal cual; lo demás, a JPEG de calidad 90 y 1 200 px como mucho) y el MP3 (APIC)~~ (hecho el 29/11/2026).
   - ~~**9.2b** FLAC (bloques PICTURE), Ogg y Opus (METADATA_BLOCK_PICTURE) y M4A (`covr`)~~ (hecho el 29/11/2026: `MUS 9.2`, completo).
-- **MUS 9.3** Cambiarla y borrarla desde la aplicación: el trabajo «Cambiando la carátula» (al momento, como renombrar o mover; después, la relectura y las miniaturas); en la cabecera de la sección «Carátula», un botón con su menú («Añadir carátula…», «Pegar carátula», «Borrar carátula»; quizá «Usar la imagen de la carpeta»), y arrastrar una imagen sobre la carátula; a las canciones seleccionadas (un álbum: elegirlo en la vista de álbumes); con sus avisos.
+- **MUS 9.3** Cambiarla y borrarla desde la aplicación, en dos pasos (acordados con el autor el 29/11/2026):
+  - ~~**9.3a** El trabajo, sin interfaz (`core/catalog/cover_changes.py`): la carátula en cada canción, con el motor; en el catálogo, su tamaño y su fecha nuevos, y que se relea y se rehaga su miniatura; por tandas y cancelable. En el coordinador, «Cambiando la carátula», que no corre a la vez que nada más; al terminar, la relectura y las miniaturas~~ (hecho el 29/11/2026).
+  - **9.3b** La interfaz: un botón «+» en la cabecera de la sección «Carátula» (como el de otras secciones), con su menú: «Añadir carátula…», «Pegar carátula» (en gris si el portapapeles no tiene una imagen) y, aparte, «Borrar carátula»; y arrastrar una imagen sobre la carátula. Activo si todas las canciones elegidas se pueden escribir y están disponibles (si no, en gris, con el porqué). Con sus avisos.
 - **MUS 9.4** Sin escribir en la canción: «Copiar carátula» (pegada dentro de la aplicación, la imagen exacta) y «Extraer carátula…» (tal cual, como `cover.jpg` en su carpeta de partida).
 
 ### Fase MUS 10 — Internet

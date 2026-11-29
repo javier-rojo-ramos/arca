@@ -11,6 +11,8 @@ Trabajos (su nombre en el 'JobManager' y el título de su barra en la barra de e
     remove      «Eliminando»                 lo que pida quien elimina ('start_removal')
     files       «Moviendo archivos»          renombrar o mover archivos ('start_file_job';
                                              'core/file_ops/moves.execute_file_moves')
+    covers      «Cambiando la carátula»      la carátula de unas canciones ('start_cover_job';
+                                             'core/catalog/cover_changes.change_covers')
 
 Reglas del encadenado:
     - Al abrir un catálogo, al añadir o sincronizar una carpeta y al volver archivos que
@@ -20,8 +22,11 @@ Reglas del encadenado:
     - La lectura y la escritura nunca van a la vez (una podría leer un archivo mientras la
       otra lo escribe): lo que se pide mientras corre la otra se lanza al terminar. Si la
       escritura ve archivos cambiados fuera (p. ej. en Lightroom), se releen.
-    - Mientras se elimina, o se renombran o mueven archivos, no se lanza nada más (los
-      otros trabajos usan las rutas): lo pedido se lanza al terminar.
+    - Mientras se elimina, se renombran o mueven archivos o se cambia la carátula, no se
+      lanza nada más (los otros trabajos usan las rutas, o leen y escriben los mismos
+      archivos): lo pedido se lanza al terminar.
+    - Al terminar de cambiar la carátula, se releen las canciones cambiadas (su carátula,
+      su huella...) y, después, se rehacen sus miniaturas (MUS 9.3a).
     - Un cambio del usuario se escribe tras USERDATA_WRITE_DELAY_MS sin más cambios
       ('schedule_write'); si llega uno mientras escribe, se repite al terminar.
     - La primera escritura de cada catálogo cuenta lo pendiente: con
@@ -41,6 +46,9 @@ Uso (en el controlador principal, que solo lo crea, lo conecta y le pasa cada ca
     self.job_coordinator.start_metadata()
     self.job_coordinator.detach()             # al cerrarlo (cancela lo que haya en marcha)
 
+1.3.0 Trabajo 'covers' («Cambiando la carátula», MUS 9.3a): la carátula de unas canciones,
+      con las mismas reglas que mover archivos ('start_cover_job', 'covers_finished',
+      'covers_failed'); al terminar, la relectura de las cambiadas y sus miniaturas.
 1.2.0 La escritura de los datos del usuario lleva la etiqueta preferida de los MP3 de las
       Opciones (Opciones > Música), leída al lanzarla ('_userdata_writer'; también la de
       'pending_writer'): la que se crea en un MP3 al que le falta el ID3v2 (MUS 6.2b).
@@ -52,8 +60,9 @@ Prueba rápida (desde la raíz del proyecto; sin ventana):
     python -m controllers.job_coordinator
 """
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 __all__ = [
+    "JOB_COVERS",
     "JOB_FILES",
     "JOB_METADATA",
     "JOB_REMOVE",
@@ -68,7 +77,7 @@ __all__ = [
 
 # Librerías estándar
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from functools import partial
 from typing import Any
 
@@ -87,7 +96,9 @@ from config.app_constants import (
     AppIcons,
 )
 from controllers.metadata_progress import MetadataProgress
-from core.audio.tag_set import mp3_tags_from_settings
+from core.audio.tag_set import TagSet, mp3_tags_from_settings
+from core.audio.write_base import CoverEdit
+from core.catalog.cover_changes import change_covers
 from core.jobs.progress import JobProgress
 from core.metadata.processor import process_pending_metadata
 from core.thumbnails.job import generate_pending_thumbnails, invalidate_thumbnails
@@ -104,15 +115,18 @@ JOB_THUMBNAILS = "thumbnails"
 JOB_USERDATA = "userdata"
 JOB_REMOVE = "remove"
 JOB_FILES = "files"
+JOB_COVERS = "covers"
 JOB_TITLES: dict[str, str] = {
     JOB_METADATA: "Leyendo metadatos",
     JOB_THUMBNAILS: "Generando miniaturas",
     JOB_USERDATA: "Guardando en los archivos",
     JOB_REMOVE: "Eliminando",
     JOB_FILES: "Moviendo archivos",
+    JOB_COVERS: "Cambiando la carátula",
 }
-# Trabajos durante los que no se lanza ningún otro (cambian qué archivos hay y dónde)
-_EXCLUSIVE_JOBS = (JOB_REMOVE, JOB_FILES)
+# Trabajos durante los que no se lanza ningún otro (cambian qué archivos hay y dónde, o
+# escriben en ellos: la lectura y la escritura de los datos del usuario, a la vez, no)
+_EXCLUSIVE_JOBS = (JOB_REMOVE, JOB_FILES, JOB_COVERS)
 
 # Segundos que se espera tras el último cambio del usuario (estrellas, marca, color) antes
 # de escribirlo en los archivos: así una ráfaga de clics se escribe de una vez
@@ -150,6 +164,9 @@ class JobCoordinator(QObject):
         files_finished(object): terminó de renombrar o mover archivos (el resultado),
             como 'removal_finished'.
         files_failed(): renombrar o mover falló con una excepción, como 'removal_failed'.
+        covers_finished(object): terminó de cambiar la carátula (el resultado,
+            'CoverChangeResult'), como 'files_finished'; después se releen las cambiadas.
+        covers_failed(): cambiar la carátula falló con una excepción, como 'files_failed'.
     """
 
     thumbnails_progressed = Signal()
@@ -159,6 +176,8 @@ class JobCoordinator(QObject):
     removal_failed = Signal()
     files_finished = Signal(object)
     files_failed = Signal()
+    covers_finished = Signal(object)
+    covers_failed = Signal()
 
     def __init__(
         self,
@@ -331,11 +350,16 @@ class JobCoordinator(QObject):
 
         Cada llamada, sus escritores nuevos ('default_writers'): uno por trabajo.
         """
-        preferred = mp3_tags_from_settings(
+        preferred = self._preferred_mp3()
+        return partial(write_pending_user_data, writers=default_writers(preferred_mp3=preferred))
+
+    def _preferred_mp3(self) -> TagSet:
+        """La etiqueta preferida de los MP3, la de las Opciones (Opciones > Música), leída
+        ahora: la que se crea en un MP3 al que le falta el ID3v2."""
+        return mp3_tags_from_settings(
             self._config.get(SETTING_AUDIO_ID3_VERSION),
             self._config.get(SETTING_AUDIO_INCLUDE_ID3V1),
         )
-        return partial(write_pending_user_data, writers=default_writers(preferred_mp3=preferred))
 
     def _start_write(self) -> None:
         """Lanza la escritura de los datos del usuario pendientes, si procede.
@@ -452,6 +476,19 @@ class JobCoordinator(QObject):
         """
         if self._jobs is not None:
             self._jobs.start(JOB_FILES, job, *args, **kwargs)
+
+    def start_cover_job(self, media_ids: Sequence[int], cover: CoverEdit) -> None:
+        """Lanza el trabajo de cambiar (o borrar) la carátula de unas canciones
+        ('change_covers', con la etiqueta preferida de los MP3 de las Opciones).
+
+        Con el nombre JOB_COVERS y las mismas reglas que mover archivos: mientras dura, lo
+        demás espera; al terminar se avisa con 'covers_finished', se releen las canciones
+        cambiadas (y después se rehacen sus miniaturas) y se lanza lo que esperaba. Quien lo
+        pide comprueba antes que no haya nada en marcha ('busy_reason').
+        """
+        if self._jobs is not None:
+            preferred = self._preferred_mp3()
+            self._jobs.start(JOB_COVERS, change_covers, list(media_ids), cover, preferred)
 
     def _exclusive_job_running(self) -> bool:
         """True mientras se elimina o se renombran o mueven archivos (lo demás espera)."""
@@ -590,6 +627,14 @@ class JobCoordinator(QObject):
             self.files_finished.emit(result)
             self._resume_after_removal()
             return
+        if name == JOB_COVERS:
+            self.covers_finished.emit(result)
+            if getattr(result, "changed", None):
+                # Se releen las cambiadas (marcadas en el catálogo para releerlas y rehacer
+                # su miniatura): al terminar la lectura, las miniaturas
+                self._metadata_after_removal = True
+            self._resume_after_removal()
+            return
 
         # Las miniaturas recién generadas (o regeneradas) se vuelven a leer de la caché
         if name == JOB_THUMBNAILS:
@@ -640,6 +685,11 @@ class JobCoordinator(QObject):
         elif name == JOB_FILES:
             # Cada archivo se confirma por separado: la ventana muestra lo que hay
             self.files_failed.emit()
+            self._resume_after_removal()
+        elif name == JOB_COVERS:
+            # Las cambiadas hasta el fallo están marcadas para releerlas: se releen
+            self.covers_failed.emit()
+            self._metadata_after_removal = True
             self._resume_after_removal()
         # Las miniaturas no dependen de los metadatos: se generan igualmente (antes del cuadro
         # modal), y lo pendiente de escribir en los archivos, también
@@ -902,6 +952,40 @@ if __name__ == "__main__":
     assert ("files_failed",) in events
     assert box.criticals[-1].startswith("Ha fallado el trabajo «Moviendo archivos»")
     print("8b. Renombrar o mover: espera lo demás; al terminar o fallar, la ventana")
+
+    # 8c. Cambiar la carátula (MUS 9.3a): como mover (lo demás espera); al terminar con
+    #     canciones cambiadas, se releen (y después, las miniaturas); sin cambios, nada
+    coordinator.covers_finished.connect(lambda result: events.append(("covers", result.changed)))
+    coordinator.covers_failed.connect(lambda: events.append(("covers_failed",)))
+    edit = CoverEdit(b"jpeg", "image/jpeg")
+    coordinator.start_cover_job([3, 4], edit)
+    name, function, arguments, _options = jobs.started[-1]
+    assert (name, function, arguments[:2]) == ("covers", change_covers, ([3, 4], edit))
+    assert isinstance(arguments[2], TagSet)  # la etiqueta preferida de las Opciones
+    assert coordinator.busy_reason() == "Hay un trabajo en marcha: «Cambiando la carátula»."
+    waiting_from = len(jobs.started)
+    coordinator.start_thumbnails()
+    assert len(jobs.started) == waiting_from  # nada nuevo mientras se cambia
+    jobs.finish("covers", changed=[3])
+    assert ("covers", [3]) in events
+    assert jobs.names()[waiting_from:] == ["metadata", "thumbnails"]  # releer; las miniaturas
+    jobs.finish("metadata")  # lanza las miniaturas (se repetirán) y la escritura
+    jobs.finish("thumbnails")
+    jobs.finish("thumbnails")
+    jobs.finish("userdata")
+    assert jobs.running == set(), jobs.running
+    started = len(jobs.started)
+    coordinator.start_cover_job([3], edit)
+    jobs.finish("covers", changed=[])
+    assert len(jobs.started) == started + 1  # ya la tenían: nada que releer
+    coordinator.start_cover_job([3], edit)
+    jobs.fail("covers")
+    assert ("covers_failed",) in events and jobs.names()[-1] == "metadata"
+    assert box.criticals[-1].startswith("Ha fallado el trabajo «Cambiando la carátula»")
+    jobs.finish("metadata")
+    jobs.finish("thumbnails")
+    jobs.finish("userdata")
+    print("8c. Cambiar la carátula: espera lo demás; al terminar, se releen las cambiadas")
 
     # 9. La lectura falla: miniaturas y escritura igualmente, y el aviso
     coordinator.start_metadata()

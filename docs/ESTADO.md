@@ -9,7 +9,9 @@
 
 ## Pendiente de verificar en Windows (lo último entregado)
 
-Nada por ahora: lo último entregado está verificado (29/11/2026).
+| Entrega | Qué comprobar |
+|---|---|
+| **`MUS 9.3a`: el trabajo de cambiar la carátula** (29/11/2026; `core/catalog/cover_changes.py` 1.0.0, `job_coordinator` 1.3.0) | Nada que ver en la aplicación todavía: el trabajo se lanza desde la interfaz del `9.3b`, y se comprobará con ella |
 
 ## Comprobaciones sueltas
 
@@ -208,6 +210,8 @@ Detalles concretos de entregas ya verificadas que todavía no se han mirado. Se 
 
 Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HISTORIAL.md](HISTORIAL.md)).
 
+- 29/11/2026: hecho `MUS 9.3a`: el trabajo «Cambiando la carátula» (escribe la carátula en las canciones elegidas, apunta en el catálogo su tamaño y su fecha nuevos y las marca para releerlas y rehacer su miniatura); en el coordinador, sin nada más a la vez y, al terminar, la relectura y las miniaturas. Sin interfaz (`9.3b`).
+- 29/11/2026: acordado el plan de `MUS 9.3` (cambiar y borrar la carátula desde la aplicación: un «+» en la cabecera de «Carátula», «Añadir», «Pegar» y «Borrar»); descartado `MUS 3.2` (las carátulas, solo de los archivos).
 - 29/11/2026: hecho y verificado `MUS 9.2b` (con él, `MUS 9.2` completo): el motor pone o borra la carátula también en FLAC (su bloque PICTURE), Ogg y Opus (su METADATA_BLOCK_PICTURE) y M4A (la primera imagen de «covr»), en su sitio. Sin interfaz (`MUS 9.3`). Probado con copias de un FLAC, un Ogg y dos M4A del autor.
 - 29/11/2026: hecho y verificado `MUS 9.2a`: el motor pone o borra la carátula de un MP3 (la imagen que enseña el inspector; la nueva, «Portada»), con el recorrido seguro de las etiquetas, y prepara la imagen (1 200 px como mucho; un JPEG o un PNG menor, tal cual). Sin interfaz (`MUS 9.3`). Probado con copias de 3 MP3 del autor.
 - 29/11/2026: aparcado `MUS 4.2` («Géneros» en la barra: lo hace ya la columna «Género» de «Metadatos»). Acordado el plan de `MUS 9.2`–`9.4` (cambiar las carátulas): al momento, como un trabajo; 1 200 px como mucho; el menú, como el de Mp3tag, con «Copiar carátula».
@@ -216,5 +220,3 @@ Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HIST
 - 29/11/2026: hecho y verificado `MUS 7.4b` (con él, `MUS 7.4` completo): la caja «Género» de «Audio» tiene su flecha (la variante A de las capturas: siempre a la vista, tenue en reposo) y su lista: tus géneros, una raya y el resto de la lista de géneros; al escribir, sugerencias sin distinguir mayúsculas ni acentos. La caja con lista es un componente nuevo (`choice_value.py`), por si otro campo la necesita.
 - 29/11/2026: verificado Ctrl+Intro en las cajas de varias líneas. Acordada la lista de géneros (`MUS 7.4`): en español, una selección de la de ID3v1, y en el archivo el texto tal cual, nunca el número «(17)». Hecho `MUS 7.4a`: la lista (158 géneros, `core/audio/genres.py`), que el ID3v1 usa también para los nombres en español («Rock clásico» es el 1). Nada cambia en la aplicación hasta `7.4b`.
 - 28/11/2026: verificado `MUS 7.1c` (en la aplicación y en Mp3tag). En las cajas de varias líneas (el comentario de «Audio» y el pie de «Metadatos»), Ctrl+Intro hace también un salto de línea, como en Mp3tag (Mayús+Intro sigue valiendo).
-- 28/11/2026: al probar `MUS 7.1c`, el autor vio tres cosas. Un año no válido no avisaba: el aviso salía, pero Qt lo ocultaba al instante porque aplicar cambia el foco (pasaba también en el GPS de «Metadatos»); ahora el aviso de las cajas es propio (`editable_row` 1.4.0). La pista, en la caja, «03/12» (antes «03 / 12»). Y un comentario de dos líneas salía pegado en Mp3tag: Mp3tag usa «\r\n» (comprobado en una copia); ahora se escribe así y, al leer, los dos saltos son «\n» (las canciones se releen una vez al abrir el catálogo).
-- 28/11/2026: verificado `MUS 6.4` (Mp3tag, carátulas y sonido; iTunSMPB y los demás campos de iTunes, comparados por el asistente). Acordado el plan de `MUS 7.1` (editar en el inspector), en tres pasos y con varias canciones a la vez desde el principio, y sus cinco decisiones. Hecho `MUS 7.1a`: el año de las canciones es un campo editable más (como un año: en la etiqueta, «1999»; en un WAV o un AIFF, en el `.arca.json`); su columna es la fecha de captura de las fotos, así que todo lo que guarda un campo editable mira ahora a qué tipos se aplica. Probado con las autopruebas y con copias de cuatro canciones del autor.
