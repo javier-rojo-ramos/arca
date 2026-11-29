@@ -49,6 +49,7 @@ en un ID3v2 nuevo, aunque no se hayan editado (toda la etiqueta la escribe la ap
 Usa dos cosas internas de mutagen 1.48 (si cambian, falla la autoprueba): 'read_frames' y la
 cabecera ya leída, para saber si se perdería algún marco repetido.
 
+1.3.1 La comprobación de las imágenes, la común ('write_base.check_pictures'; MUS 9.2b).
 1.3.0 La carátula: poner una imagen nueva o borrarla ('cover'; MUS 9.2a).
 1.2.0 El comentario, con los saltos de línea de Windows («\r\n», como Mp3tag:
       'tag_map.tag_text'; MUS 7.1c).
@@ -62,7 +63,7 @@ funciones del motor y de este módulo para simular fallos):
     python -m core.audio.tag_writer
 """
 
-__version__ = "1.3.0"
+__version__ = "1.3.1"
 __all__ = ["Id3Writer"]
 
 # Librerías estándar
@@ -106,11 +107,9 @@ from core.audio.tag_map import (
     tag_text,
 )
 from core.audio.tag_reader import (
-    AudioPicture,
     AudioTags,
     cover_index,
     parse_pair,
-    picture_digest,
     pictures_from_id3,
     tags_from_id3,
 )
@@ -121,7 +120,11 @@ from core.audio.write_base import (
     AudioWriteError,
     CoverEdit,
     FormatWriter,
+    PictureSignature,
     PreparedWrite,
+    check_pictures,
+    cover_digest,
+    picture_signature,
 )
 
 # Los marcos de la fecha: el de v2.4 y los de v2.3 (año, día y mes, hora)
@@ -159,7 +162,7 @@ class _Id3Prepared(PreparedWrite):
     # Solo si se edita la carátula: las imágenes previstas (no cuentan en 'untouched') y la
     # huella de la carátula nueva (None al borrarla)
     pictures_edited: bool
-    expected_pictures: list[tuple[str, str, str, str]] | None
+    expected_pictures: PictureSignature | None
     expected_cover: str | None
 
 
@@ -209,13 +212,11 @@ class Id3Writer(FormatWriter):
         ):
             return "ha cambiado algo que no se había editado"
         if prepared.expected_pictures is not None:
-            pictures = pictures_from_id3(written)
-            if _picture_list(pictures) != prepared.expected_pictures:
-                return "las imágenes no son las previstas"
-            if prepared.expected_cover is not None:
-                position = cover_index([picture.type_key for picture in pictures])
-                if position is None or pictures[position].digest != prepared.expected_cover:
-                    return "la carátula no es la prevista"
+            problem = check_pictures(
+                pictures_from_id3(written), prepared.expected_pictures, prepared.expected_cover
+            )
+            if problem is not None:
+                return problem
         expected_v1 = prepared.expected_v1
         if expected_v1 is not None and parse_id3v1(_tail(temp, ID3V1_SIZE)) != expected_v1:
             return "el ID3v1 no es el previsto"
@@ -283,8 +284,8 @@ def _prepare(
         unknown=unknown,
         audio_digest=_audio_digest(path, has_v1=current.id3v1),
         pictures_edited=cover is not None,
-        expected_pictures=None if cover is None else _picture_list(pictures_from_id3(tags)),
-        expected_cover=None if cover is None or cover.data is None else picture_digest(cover.data),
+        expected_pictures=None if cover is None else picture_signature(pictures_from_id3(tags)),
+        expected_cover=cover_digest(cover),
     )
 
 
@@ -367,14 +368,6 @@ def _fits_latin1(text: str) -> bool:
     except UnicodeEncodeError:
         return False
     return True
-
-
-def _picture_list(pictures: tuple[AudioPicture, ...]) -> list[tuple[str, str, str, str]]:
-    """Las imágenes, para comparar antes y después sin depender de su orden (mutagen
-    ordena los marcos al guardar): su tipo, su tipo MIME, su descripción y su huella."""
-    return sorted(
-        (p.type_key or "", p.mime or "", p.description, p.digest or "") for p in pictures
-    )
 
 
 def _set_text(tags: ID3, frame_id: str, texts: list[str] | None, encoding: Encoding) -> None:

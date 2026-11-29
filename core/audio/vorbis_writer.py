@@ -40,6 +40,17 @@ CÓMO ESCRIBE (docs/MOD_MUSICA.md, «Cómo se escribe en Vorbis»; acordado con 
            audio, y lo mismo de cualquier otro flujo del archivo.
 Ogg FLAC y Speex (muy raros) no se escriben.
 
+LA CARÁTULA (MUS 9.2b; 'write_base.CoverEdit'; la misma regla que en los MP3): se
+sustituye o se borra la imagen de la carátula ('tag_reader.cover_index': la primera
+portada o, si no hay, la primera imagen), EN SU SITIO; la nueva, de tipo «Portada» (3),
+con la descripción de la que sustituye y su tamaño y profundidad ('cover_image.
+image_geometry'). En un FLAC, un bloque PICTURE (si no había, se añade al final); en un
+Ogg o un Opus, un valor de METADATA_BLOCK_PICTURE (el bloque en base64; los que no se
+pueden leer se conservan y no cuentan, como en el lector). Las demás imágenes no se
+tocan. Como el orden se conserva, aquí no hay problema con varias portadas. Se
+comprueba: los demás bloques del FLAC, las imágenes (todas juntas) y la carátula.
+
+1.4.0 La carátula: poner una imagen nueva o borrarla, en FLAC, Ogg y Opus (MUS 9.2b).
 1.3.0 Acepta la carátula editada ('cover', MUS 9.2a), pero todavía no la escribe
       ('UnsupportedAudioWriteError'; en MUS 9.2b).
 1.2.0 El comentario, con los saltos de línea de Windows («\r\n», como Mp3tag:
@@ -52,11 +63,14 @@ Prueba: la del motor, de punta a punta con archivos mínimos (FLAC, Ogg Vorbis y
     python -m core.audio.tag_writer
 """
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 __all__ = ["VorbisWriter"]
 
 # Librerías estándar
+import base64
+import binascii
 import hashlib
+import struct
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -64,12 +78,14 @@ from typing import Any, ClassVar
 
 # Librerías de terceros
 import mutagen
-from mutagen.flac import FLAC
+from mutagen.flac import FLAC, Picture
 from mutagen.ogg import OggPage
 from mutagen.oggopus import OggOpus
 from mutagen.oggvorbis import OggVorbis
 
 # Módulos del proyecto
+from core.audio.cover_image import image_geometry
+from core.audio.picture_types import picture_type_key
 from core.audio.tag_map import (
     COMMENT,
     MULTI_VALUE_SEPARATOR,
@@ -79,15 +95,25 @@ from core.audio.tag_map import (
     tag_field,
     tag_text,
 )
-from core.audio.tag_reader import AudioTags, tags_from_vorbis
+from core.audio.tag_reader import (
+    AudioPicture,
+    AudioTags,
+    cover_index,
+    pictures_from_flac,
+    pictures_from_vorbis,
+    tags_from_vorbis,
+)
 from core.audio.tag_set import TagSet
 from core.audio.write_base import (
     LIST_FIELDS,
     AudioWriteError,
     CoverEdit,
     FormatWriter,
+    PictureSignature,
     PreparedWrite,
-    UnsupportedAudioWriteError,
+    check_pictures,
+    cover_digest,
+    picture_signature,
 )
 
 # La etiqueta de esta familia (no hay nada que elegir en las Opciones)
@@ -105,6 +131,12 @@ _OGG_HEADER_PACKETS: dict[type, int] = {OggVorbis: 3, OggOpus: 2}
 _OGG_COMMENT_PACKET = 1
 # Bloques de lectura para la huella del audio
 _CHUNK_SIZE = 1 << 20
+# Las imágenes de un Ogg o un Opus: un campo con el bloque PICTURE de FLAC en base64
+_PICTURE_KEY = "METADATA_BLOCK_PICTURE"
+# El número de tipo de la portada
+_FRONT_COVER_TYPE = 3
+# Lo que puede fallar al leer un bloque PICTURE en base64 (como en el lector)
+_PICTURE_ERRORS = (binascii.Error, mutagen.MutagenError, struct.error, ValueError)
 
 
 @dataclass(slots=True)
@@ -118,6 +150,11 @@ class _VorbisPrepared(PreparedWrite):
     vendor: str
     flac_blocks: list[tuple[int, bytes]] | None  # FLAC: los bloques que no se rehacen
     audio_digest: str
+    # Solo si se edita la carátula: si se comparan aparte las imágenes de los comentarios (un
+    # Ogg), las imágenes previstas y la huella de la carátula nueva (None al borrarla)
+    ogg_pictures_edited: bool
+    expected_pictures: PictureSignature | None
+    expected_cover: str | None
 
 
 class VorbisWriter(FormatWriter):
@@ -139,10 +176,6 @@ class VorbisWriter(FormatWriter):
         target: TagSet,
         cover: CoverEdit | None = None,
     ) -> PreparedWrite | None:
-        if cover is not None:  # la carátula de esta familia, en MUS 9.2b
-            raise UnsupportedAudioWriteError(
-                f"Todavía no se escribe la carátula de «{path.name}» (de momento, solo la de los MP3)"
-            )
         audio = mutagen.File(path)
         if not isinstance(audio, _FORMATS):
             raise AudioWriteError(f"«{path.name}» ya no es un FLAC, un Ogg Vorbis ni un Opus")
@@ -150,10 +183,13 @@ class VorbisWriter(FormatWriter):
             audio.add_tags()  # un FLAC sin bloque de comentarios
         tags = audio.tags
         base_view = tags_from_vorbis(tags)
-        names = _edited_names(wanted)
+        # En un Ogg, las imágenes son un campo más: si se edita la carátula, van aparte
+        ogg_pictures_edited = cover is not None and not isinstance(audio, FLAC)
+        names = _edited_names(wanted, ogg_pictures_edited)
         untouched = _untouched(tags, names)
         expected_view = replace(base_view, **_apply(tags, wanted))
-        if current == target and expected_view == base_view:
+        cover_changed = cover is not None and _apply_cover(audio, tags, cover)
+        if current == target and expected_view == base_view and not cover_changed:
             return None  # ya tenía lo pedido: no se toca
         return _VorbisPrepared(
             wanted=wanted,
@@ -163,8 +199,11 @@ class VorbisWriter(FormatWriter):
             expected_view=expected_view,
             untouched=untouched,
             vendor=tags.vendor,
-            flac_blocks=_flac_blocks(audio),
+            flac_blocks=_flac_blocks(audio),  # con la carátula ya editada
             audio_digest=_audio_digest(path, type(audio)),
+            ogg_pictures_edited=ogg_pictures_edited,
+            expected_pictures=None if cover is None else picture_signature(_pictures(audio)),
+            expected_cover=cover_digest(cover),
         )
 
     def save(self, prepared: PreparedWrite, temp: Path) -> None:
@@ -179,13 +218,17 @@ class VorbisWriter(FormatWriter):
             return "no tiene comentarios"
         if tags_from_vorbis(tags) != prepared.expected_view:
             return "lo escrito no se lee como se pidió"
-        if (
-            _untouched(tags, _edited_names(prepared.wanted)) != prepared.untouched
-            or tags.vendor != prepared.vendor
-        ):
+        names = _edited_names(prepared.wanted, prepared.ogg_pictures_edited)
+        if _untouched(tags, names) != prepared.untouched or tags.vendor != prepared.vendor:
             return "ha cambiado algo que no se había editado"
         if prepared.flac_blocks is not None and _flac_blocks(written) != prepared.flac_blocks:
             return "ha cambiado un bloque del FLAC que no se había editado (una imagen...)"
+        if prepared.expected_pictures is not None:
+            problem = check_pictures(
+                _pictures(written), prepared.expected_pictures, prepared.expected_cover
+            )
+            if problem is not None:
+                return problem
         if _audio_digest(temp, type(written)) != prepared.audio_digest:
             return "el audio no es el mismo"
         return None
@@ -266,13 +309,107 @@ def _present(tags: Any, names: Sequence[str]) -> list[str]:
     return [spelled[name] for name in names if name in spelled]
 
 
-def _edited_names(wanted: Mapping[str, Any]) -> frozenset[str]:
-    """Todos los nombres (en mayúsculas) de los campos editados."""
+def _edited_names(wanted: Mapping[str, Any], ogg_pictures: bool = False) -> frozenset[str]:
+    """Todos los nombres (en mayúsculas) de los campos editados; con 'ogg_pictures', también
+    el de las imágenes de un Ogg (se edita la carátula)."""
     names: set[str] = set()
     for key in wanted:
         field = tag_field(key)
         names.update(field.vorbis, field.vorbis_total)
+    if ogg_pictures:
+        names.add(_PICTURE_KEY)
     return frozenset(names)
+
+
+# =============================================================================
+# La carátula
+# =============================================================================
+
+
+def _apply_cover(audio: Any, tags: Any, cover: CoverEdit) -> bool:
+    """Pone o borra la carátula (ver el docstring del archivo); False si ya era así."""
+    if isinstance(audio, FLAC):
+        return _apply_flac_cover(audio, cover)
+    return _apply_ogg_cover(tags, cover)
+
+
+def _apply_flac_cover(audio: FLAC, cover: CoverEdit) -> bool:
+    """La carátula de un FLAC: su bloque PICTURE, en su sitio (o uno nuevo, al final)."""
+    blocks = audio.metadata_blocks
+    positions = [index for index, block in enumerate(blocks) if block.code == Picture.code]
+    position = cover_index([picture_type_key(blocks[index].type) for index in positions])
+    old = None if position is None else blocks[positions[position]]
+    if cover.data is None:
+        if position is None:
+            return False
+        del blocks[positions[position]]
+        return True
+    new = _picture_block(cover, old.desc if old is not None else "")
+    if old is None:
+        audio.add_picture(new)
+        return True
+    if _same_picture(old, new):
+        return False  # ya la tiene
+    blocks[positions[position]] = new
+    return True
+
+
+def _apply_ogg_cover(tags: Any, cover: CoverEdit) -> bool:
+    """La carátula de un Ogg o un Opus: su valor de METADATA_BLOCK_PICTURE, en su sitio (o
+    uno nuevo, al final). Los valores que no se pueden leer se conservan y no cuentan."""
+    values = list(tags.get(_PICTURE_KEY, []))
+    readable: list[tuple[int, Picture]] = []
+    for index, value in enumerate(values):
+        try:
+            readable.append((index, Picture(base64.b64decode(value))))
+        except _PICTURE_ERRORS:
+            continue
+    position = cover_index([picture_type_key(picture.type) for _index, picture in readable])
+    old_index, old = (None, None) if position is None else readable[position]
+    if cover.data is None:
+        if old_index is None:
+            return False
+        del values[old_index]
+    else:
+        new = _picture_block(cover, old.desc if old is not None else "")
+        if old is not None and _same_picture(old, new):
+            return False  # ya la tiene
+        encoded = base64.b64encode(new.write()).decode("ascii")
+        if old_index is None:
+            values.append(encoded)
+        else:
+            values[old_index] = encoded
+    if values:
+        tags[_PICTURE_KEY] = values
+    else:
+        del tags[_PICTURE_KEY]
+    return True
+
+
+def _picture_block(cover: CoverEdit, description: str) -> Picture:
+    """El bloque PICTURE de la carátula nueva: «Portada», con la descripción de la que
+    sustituye y el tamaño y la profundidad de la imagen."""
+    assert cover.data is not None
+    picture = Picture()
+    picture.type = _FRONT_COVER_TYPE
+    picture.mime = cover.mime
+    picture.desc = description
+    picture.data = cover.data
+    picture.width, picture.height, picture.depth, picture.colors = image_geometry(cover.data)
+    return picture
+
+
+def _same_picture(old: Picture, new: Picture) -> bool:
+    """True si la carátula que hay ya es la nueva (el tipo, el formato y la imagen)."""
+    return old.type == _FRONT_COVER_TYPE and old.mime == new.mime and old.data == new.data
+
+
+def _pictures(audio: Any) -> tuple[AudioPicture, ...]:
+    """Las imágenes de un archivo, como las lee el catálogo: en un FLAC, sus bloques; en un
+    Ogg o un Opus, las de sus comentarios."""
+    if isinstance(audio, FLAC):
+        return pictures_from_flac(audio.pictures)
+    return pictures_from_vorbis(audio.tags) if audio.tags is not None else ()
 
 
 def _untouched(tags: Any, names: frozenset[str]) -> list[tuple[str, str]]:

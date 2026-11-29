@@ -8,6 +8,7 @@ Lo usa quien cambia la carátula (MUS 9.3), antes de llamar al motor de escritur
     cover = cover_from_file(Path("portada.webp"))   # o prepare_cover(bytes)
     cover.data, cover.mime                           # lo que se guarda: JPEG o PNG
     cover.width, cover.height, cover.converted       # su tamaño; si se ha convertido
+    image_geometry(cover.data)                       # (ancho, alto, bits, colores)
 
 REGLAS (acordadas con el autor el 29/11/2026; docs/MOD_MUSICA.md §6, M4):
     - Como mucho 'MAX_COVER_SIDE' (1 200 px de lado), el tamaño «Vista previa» de las
@@ -25,13 +26,15 @@ REGLAS (acordadas con el autor el 29/11/2026; docs/MOD_MUSICA.md §6, M4):
 
 Lo que no es una imagen (o está dañada) es 'CoverImageError'.
 
+1.1.0 'image_geometry': el ancho, el alto, los bits por píxel y los colores de una
+      imagen, lo que pide un bloque PICTURE de FLAC (MUS 9.2b).
 1.0.0 Primera versión (29/11/2026; docs/MOD_MUSICA.md, paso MUS 9.2a).
 
 Prueba rápida (desde la raíz del proyecto; sin archivos):
     python -m core.audio.cover_image
 """
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 __all__ = [
     "JPEG_QUALITY",
     "MAX_COVER_FILE_BYTES",
@@ -39,6 +42,7 @@ __all__ = [
     "CoverImage",
     "CoverImageError",
     "cover_from_file",
+    "image_geometry",
     "prepare_cover",
 ]
 
@@ -72,6 +76,10 @@ _KEPT_MODES: dict[str, tuple[str, ...]] = {
     "JPEG": ("RGB", "L"),  # no CMYK: muchos reproductores lo enseñan con los colores mal
     "PNG": ("RGB", "RGBA", "L", "LA", "P"),  # de 8 bits
 }
+# Bits por píxel de cada modo de color (un bloque PICTURE de FLAC los pide)
+_DEPTHS: dict[str, int] = {
+    "1": 1, "L": 8, "P": 8, "LA": 16, "I;16": 16, "RGB": 24, "RGBA": 32, "CMYK": 32,
+}  # fmt: skip
 # Fondo de la transparencia al convertir a JPEG
 _BACKGROUND: tuple[int, int, int] = (255, 255, 255)
 
@@ -139,6 +147,19 @@ def cover_from_file(path: Path) -> CoverImage:
     except OSError as error:
         raise CoverImageError(f"No se ha podido leer «{path.name}»: {error}") from error
     return prepare_cover(data)
+
+
+def image_geometry(data: bytes) -> tuple[int, int, int, int]:
+    """El ancho, el alto, los bits por píxel y los colores de la paleta (0 si no tiene) de
+    una imagen: lo que pide un bloque PICTURE de FLAC. Ceros si no se puede leer (el bloque
+    los admite: no son la imagen, solo una ayuda para quien la lee)."""
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            width, height = image.size
+            colors = len(image.getpalette() or ()) // 3 if image.mode == "P" else 0
+            return width, height, _DEPTHS.get(image.mode, 24), colors
+    except (UnidentifiedImageError, OSError, ValueError, SyntaxError):
+        return 0, 0, 0, 0
 
 
 def _converted(image: Image.Image, orientation: int) -> CoverImage:
@@ -244,4 +265,13 @@ if __name__ == "__main__":
         except CoverImageError:
             pass
     print("4. Lo que no es una imagen, y desde un archivo")
+
+    # --- Su tamaño y profundidad (para el bloque PICTURE de FLAC)
+    assert image_geometry(small_jpeg) == (600, 600, 24, 0)
+    assert image_geometry(encoded(Image.new("RGBA", (40, 30)), "PNG")) == (40, 30, 32, 0)
+    paletted = Image.new("P", (10, 10))
+    paletted.putpalette([0, 0, 0, 255, 255, 255])
+    assert image_geometry(encoded(paletted, "PNG"))[2:] == (8, 2)
+    assert image_geometry(b"no es una imagen") == (0, 0, 0, 0)
+    print("5. Su tamaño y profundidad")
     print("Autoprueba finalizada correctamente.")

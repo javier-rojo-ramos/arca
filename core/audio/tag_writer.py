@@ -38,6 +38,7 @@ CÓMO ESCRIBE (docs/MOD_MUSICA.md §5; reglas acordadas con el autor el 16 y el 
 Si algo falla, el original queda como estaba, el temporal se borra y se lanza
 'AudioWriteError'. La fecha de modificación del archivo cambia, como con las fotos.
 
+1.5.0 La carátula, también en FLAC, Ogg, Opus y M4A (MUS 9.2b).
 1.4.0 La carátula ('cover': poner una imagen nueva o borrarla; MUS 9.2a): de momento,
       solo en los MP3.
 1.3.2 Autoprueba: los saltos de línea del comentario («\r\n» en el archivo; MUS 7.1c).
@@ -54,7 +55,7 @@ carpeta temporal):
     python -m core.audio.tag_writer
 """
 
-__version__ = "1.4.0"
+__version__ = "1.5.0"
 __all__ = ["AudioWriteError", "TagWriteResult", "UnsupportedAudioWriteError", "write_tags"]
 
 # Librerías estándar
@@ -309,7 +310,7 @@ if __name__ == "__main__":
         TYER,
         Encoding,
     )
-    from mutagen.mp4 import MP4, Atom, Atoms
+    from mutagen.mp4 import MP4, Atom, Atoms, MP4Cover
     from mutagen.ogg import OggPage
     from mutagen.oggopus import OggOpus
     from mutagen.oggvorbis import OggVorbis
@@ -1020,15 +1021,6 @@ if __name__ == "__main__":
         assert two_fronts.read_bytes() == original
         assert write_tags(two_fronts, {}, cover=CoverEdit(None)).written
         assert [f.data for f in raw(two_fronts).getall("APIC")] == [b"dos dos"]
-        # FLAC, Ogg, Opus y M4A, todavía no (MUS 9.2b); el archivo, como estaba
-        for song_path in (rich_flac, padded):
-            original = song_path.read_bytes()
-            try:
-                write_tags(song_path, {}, cover=new_cover)
-                raise AssertionError(f"debía fallar: {song_path.name}")
-            except UnsupportedAudioWriteError:
-                pass
-            assert song_path.read_bytes() == original
         # Una carátula editada que no vale
         for bad in ((b"", "image/jpeg"), (jpeg, "image/gif"), (jpeg, "")):
             try:
@@ -1037,6 +1029,90 @@ if __name__ == "__main__":
             except ValueError:
                 pass
         assert CoverEdit(None).removes and not new_cover.removes
+
+        # --- 11. La carátula de FLAC, Ogg, Opus y M4A (MUS 9.2b): la misma regla, en su
+        #      sitio; lo demás (los campos, los demás bloques o átomos, el audio), igual
+        import io as _io
+
+        from PIL import Image as _Image
+
+        buffer = _io.BytesIO()
+        _Image.new("RGB", (40, 30), (10, 20, 30)).save(buffer, "PNG")
+        real_png = buffer.getvalue()  # una imagen de verdad: su tamaño va en el bloque
+
+        def other_blocks(flac: FLAC) -> list[tuple[int, bytes]]:
+            """Los bloques que no son los comentarios, el relleno ni las imágenes."""
+            return [(b.code, b.write()) for b in flac.metadata_blocks if b.code not in (1, 4, 6)]
+
+        # FLAC: la portada de 'new_flac', sustituida en su bloque; el tamaño de la imagen, en él
+        flac_before = FLAC(rich_flac)
+        assert write_tags(rich_flac, {}, cover=CoverEdit(real_png, "image/png")).written
+        flac_after = FLAC(rich_flac)
+        pictures = [(p.type, p.mime, p.data) for p in flac_after.pictures]
+        assert pictures == [(3, "image/png", real_png)], pictures
+        picture = flac_after.pictures[0]
+        assert (picture.width, picture.height, picture.depth, picture.colors) == (40, 30, 24, 0)
+        assert other_blocks(flac_after) == other_blocks(flac_before)
+        assert sorted(flac_after.tags) == sorted(flac_before.tags)  # los campos, igual
+        assert read_cover(rich_flac) == real_png
+        assert not write_tags(rich_flac, {}, cover=CoverEdit(real_png, "image/png")).written
+        # Con una contraportada detrás: se sustituye la portada, en su sitio; borrarla deja
+        # la contraportada, que pasa a ser la carátula
+        flac = FLAC(rich_flac)
+        back = Picture()
+        back.type, back.mime, back.data = 4, "image/jpeg", b"contra"
+        flac.add_picture(back)
+        flac.save()
+        assert write_tags(rich_flac, {}, cover=new_cover).written
+        assert [(p.type, p.data) for p in FLAC(rich_flac).pictures] == [(3, jpeg), (4, b"contra")]
+        assert write_tags(rich_flac, {}, cover=CoverEdit(None)).written
+        assert [(p.type, p.data) for p in FLAC(rich_flac).pictures] == [(4, b"contra")]
+        assert read_cover(rich_flac) == b"contra"
+
+        # Ogg Vorbis: su imagen («A» x 20000 es un bloque vacío de tipo «Otra») es la
+        # carátula: se sustituye, en su sitio; un valor que no se puede leer se conserva y no
+        # cuenta; la identificación, la configuración y el audio, idénticos
+        vorbis = OggVorbis(ogg)
+        vorbis.tags["METADATA_BLOCK_PICTURE"] = ["no es base64!", "A" * 20000]
+        vorbis.save()
+        before_packets = ogg_packets(ogg)
+        assert write_tags(ogg, {}, cover=new_cover).written
+        values = OggVorbis(ogg).tags["METADATA_BLOCK_PICTURE"]
+        assert len(values) == 2 and values[0] == "no es base64!" and values[1] != "A" * 20000
+        assert read_cover(ogg) == jpeg
+        assert OggVorbis(ogg).tags["TITLE"] == ["Ogg nuevo"]
+        assert OggVorbis(ogg).tags["ORGANIZATION"] == ["Warner"]
+        after_packets = ogg_packets(ogg)
+        assert after_packets[0] == before_packets[0] and after_packets[2:] == before_packets[2:]
+        assert not write_tags(ogg, {}, cover=new_cover).written
+        assert write_tags(ogg, {}, cover=CoverEdit(None)).written
+        assert OggVorbis(ogg).tags["METADATA_BLOCK_PICTURE"] == ["no es base64!"]
+        assert read_cover(ogg) is None
+        # Opus sin imágenes: se añade; borrarla quita el campo
+        assert write_tags(opus, {"title": "Opus con carátula"}, cover=new_cover).written
+        assert read_cover(opus) == jpeg and read_audio(opus).tags.title == "Opus con carátula"
+        assert write_tags(opus, {}, cover=CoverEdit(None)).written
+        assert "METADATA_BLOCK_PICTURE" not in OggOpus(opus).tags
+
+        # M4A: la primera imagen de 'covr' (la «implícita» de los del autor), sustituida; los
+        # demás átomos, byte a byte; el audio, igual
+        before_items = m4a_items(rich_m4a)
+        before_audio = m4a_audio(rich_m4a)[1]
+        assert write_tags(rich_m4a, {}, cover=new_cover).written
+        after_items = m4a_items(rich_m4a)
+        assert {k: v for k, v in after_items.items() if k != b"covr"} == {
+            k: v for k, v in before_items.items() if k != b"covr"
+        }  # fmt: skip
+        covers = MP4(rich_m4a).tags["covr"]
+        assert [bytes(c) for c in covers] == [jpeg]
+        assert covers[0].imageformat == MP4Cover.FORMAT_JPEG
+        assert read_cover(rich_m4a) == jpeg and m4a_audio(rich_m4a)[1] == before_audio
+        assert not write_tags(rich_m4a, {}, cover=new_cover).written
+        assert write_tags(rich_m4a, {}, cover=CoverEdit(real_png, "image/png")).written
+        assert MP4(rich_m4a).tags["covr"][0].imageformat == MP4Cover.FORMAT_PNG
+        assert write_tags(rich_m4a, {}, cover=CoverEdit(None)).written
+        assert "covr" not in MP4(rich_m4a).tags and read_cover(rich_m4a) is None
+        assert not write_tags(rich_m4a, {}, cover=CoverEdit(None)).written
 
         # Ningún temporal se ha quedado en la carpeta
         leftovers = list(root.glob(f"*{_TEMP_SUFFIX}"))

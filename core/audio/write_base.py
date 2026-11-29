@@ -11,6 +11,7 @@ de cada familia de etiquetas ('id3_writer.py', el MP3; 'vorbis_writer.py', FLAC,
     clean_changes     lo editado, comprobado y limpio: igual para todas las familias
     TagWriteResult, AudioWriteError, UnsupportedAudioWriteError
     CoverEdit         la carátula editada: la imagen nueva o borrarla (MUS 9.2)
+    picture_signature, check_pictures   comprobar las imágenes de un temporal
 
 LO EDITADO ('changes'): las claves de 'tag_map.TAG_FIELDS' y None para vaciar. Los textos y
 la fecha («2001», «2001-05» o «2001-05-04»), como texto; la pista y el disco, como la pareja
@@ -21,6 +22,8 @@ Varios valores («Rock; Pop») en el artista, el artista del álbum, el composit
 ('LIST_FIELDS'), separados por «;» con o sin espacios y sin repetidos ('tag_map.
 normalize_values': quedan con «; »); cada familia decide cómo los guarda.
 
+1.3.0 La comprobación de las imágenes, común a las familias ('picture_signature',
+      'check_pictures', 'cover_digest'; antes, en 'id3_writer'; MUS 9.2b).
 1.2.0 La carátula editada ('CoverEdit'; el parámetro 'cover' de 'FormatWriter.prepare';
       MUS 9.2a).
 1.1.0 Varios valores, con 'tag_map.normalize_values' (MUS 7.1b): un «;» sin espacio
@@ -34,7 +37,7 @@ Prueba rápida (desde la raíz del proyecto; sin archivos):
     python -m core.audio.write_base
 """
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 __all__ = [
     "COVER_MIMES",
     "DATE_PATTERN",
@@ -46,14 +49,17 @@ __all__ = [
     "PreparedWrite",
     "TagWriteResult",
     "UnsupportedAudioWriteError",
+    "check_pictures",
     "clean_changes",
+    "cover_digest",
+    "picture_signature",
 ]
 
 # Librerías estándar
 import re
 import struct
 from abc import ABC, abstractmethod
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, ClassVar
@@ -63,7 +69,7 @@ from mutagen import MutagenError
 
 # Módulos del proyecto
 from core.audio.tag_map import DATE, PAIR, normalize_values, tag_field
-from core.audio.tag_reader import AudioReadError
+from core.audio.tag_reader import AudioPicture, AudioReadError, cover_index, picture_digest
 from core.audio.tag_set import TagSet
 
 # Los campos que pueden tener varios valores (cada familia decide cómo los guarda)
@@ -199,6 +205,39 @@ class FormatWriter(ABC):
     def verify(self, prepared: PreparedWrite, temp: Path) -> str | None:
         """Comprueba el temporal (lo editado, lo demás, el audio): qué no es lo previsto, o
         None si todo lo es."""
+
+
+# Las imágenes de un archivo, para compararlas: tipo, tipo MIME, descripción y huella
+PictureSignature = list[tuple[str, str, str, str]]
+
+
+def picture_signature(pictures: Iterable[AudioPicture]) -> PictureSignature:
+    """Las imágenes, para comparar las previstas con las del temporal SIN DEPENDER DE SU
+    ORDEN (mutagen reordena los marcos de un MP3 al guardar): su tipo, su tipo MIME, su
+    descripción y su huella."""
+    return sorted(
+        (p.type_key or "", p.mime or "", p.description, p.digest or "") for p in pictures
+    )
+
+
+def cover_digest(cover: CoverEdit | None) -> str | None:
+    """La huella de la carátula nueva (la de 'tag_reader'); None si no se pone ninguna."""
+    return None if cover is None or cover.data is None else picture_digest(cover.data)
+
+
+def check_pictures(
+    pictures: Sequence[AudioPicture], expected: PictureSignature, expected_cover: str | None
+) -> str | None:
+    """Comprueba las imágenes de un temporal: las previstas ('picture_signature') y, si se ha
+    puesto una carátula, que es la carátula ('tag_reader.cover_index'). Qué no es lo
+    previsto, o None si todo lo es."""
+    if picture_signature(pictures) != expected:
+        return "las imágenes no son las previstas"
+    if expected_cover is not None:
+        position = cover_index([picture.type_key for picture in pictures])
+        if position is None or pictures[position].digest != expected_cover:
+            return "la carátula no es la prevista"
+    return None
 
 
 def clean_changes(changes: Mapping[str, Any]) -> dict[str, Any]:

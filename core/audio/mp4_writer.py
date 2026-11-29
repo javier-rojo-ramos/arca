@@ -27,6 +27,11 @@ CÓMO ESCRIBE (docs/MOD_MUSICA.md, «Cómo se escribe en MP4»; acordado con el 
        corrige las tablas que dicen dónde está cada trozo ('stco', 'co64'); deja relleno
        para la próxima vez. Un M4A sin etiquetas recibe las suyas. No se escriben los MP4
        fragmentados ('moof') ni los que tienen un átomo 'meta' sin etiquetas (muy raros).
+    LA CARÁTULA (MUS 9.2b; 'write_base.CoverEdit'; la misma regla que en los MP3): MP4 no
+       tiene tipos y la carátula es la primera imagen del átomo 'covr'; se sustituye (como
+       JPEG o PNG, según la imagen) o se borra; las demás imágenes de 'covr' se quedan
+       (mutagen las vuelve a escribir: una «implícita» pasa a JPEG). Si no queda ninguna,
+       se quita el átomo. Se comprueba aparte: las imágenes (todas juntas) y la carátula.
     7. Comprueba el temporal (además de lo común, en el motor): que lo editado se lee como se
        pidió (como lo lee el catálogo, 'tags_from_mp4'); que los átomos de etiqueta no
        editados son los de antes, byte a byte; que el resto de la cabecera es igual, salvo
@@ -34,6 +39,7 @@ CÓMO ESCRIBE (docs/MOD_MUSICA.md, «Cómo se escribe en MP4»; acordado con el 
        pista...), y que cada trozo de audio, leído a través de sus tablas, es idéntico
        aunque esté en otro sitio.
 
+1.3.0 La carátula: poner una imagen nueva o borrarla, en el átomo 'covr' (MUS 9.2b).
 1.2.0 Acepta la carátula editada ('cover', MUS 9.2a), pero todavía no la escribe
       ('UnsupportedAudioWriteError'; en MUS 9.2b).
 1.1.0 El comentario, con los saltos de línea de Windows («\r\n», como Mp3tag:
@@ -44,7 +50,7 @@ Prueba: la del motor, de punta a punta con M4A mínimos:
     python -m core.audio.tag_writer
 """
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 __all__ = ["Mp4Writer"]
 
 # Librerías estándar
@@ -57,18 +63,21 @@ from typing import Any, BinaryIO, ClassVar
 
 # Librerías de terceros
 import mutagen
-from mutagen.mp4 import MP4, Atoms
+from mutagen.mp4 import MP4, Atoms, MP4Cover
 
 # Módulos del proyecto
 from core.audio.tag_map import COMMENT, GENRE, MP4_GENRE_NUMBER, PAIR, tag_field, tag_text
-from core.audio.tag_reader import AudioTags, tags_from_mp4
+from core.audio.tag_reader import AudioTags, pictures_from_mp4, tags_from_mp4
 from core.audio.tag_set import TagSet
 from core.audio.write_base import (
     AudioWriteError,
     CoverEdit,
     FormatWriter,
+    PictureSignature,
     PreparedWrite,
-    UnsupportedAudioWriteError,
+    check_pictures,
+    cover_digest,
+    picture_signature,
 )
 
 # La etiqueta de esta familia (no hay nada que elegir en las Opciones)
@@ -87,6 +96,12 @@ _TOP_COMPARED_APART = frozenset({b"moov", b"mdat"})
 _FRAGMENT = b"moof"
 # Bloques de lectura para la huella del audio
 _CHUNK_SIZE = 1 << 20
+# El átomo de las imágenes, y la marca de formato de cada tipo de imagen
+_COVER_ATOM = "covr"
+_COVER_FORMATS: dict[str, int] = {
+    "image/jpeg": MP4Cover.FORMAT_JPEG,
+    "image/png": MP4Cover.FORMAT_PNG,
+}
 
 
 @dataclass(slots=True)
@@ -98,6 +113,11 @@ class _Mp4Prepared(PreparedWrite):
     untouched: list[tuple[str, bytes]]  # los átomos de etiqueta no editados, ordenados
     structure: list[tuple[tuple[bytes, ...], bytes]]  # el resto de la cabecera
     audio_digest: str
+    # Solo si se edita la carátula: las imágenes previstas y la huella de la carátula nueva
+    # (None al borrarla)
+    pictures_edited: bool
+    expected_pictures: PictureSignature | None
+    expected_cover: str | None
 
 
 class Mp4Writer(FormatWriter):
@@ -119,10 +139,6 @@ class Mp4Writer(FormatWriter):
         target: TagSet,
         cover: CoverEdit | None = None,
     ) -> PreparedWrite | None:
-        if cover is not None:  # la carátula de esta familia, en MUS 9.2b
-            raise UnsupportedAudioWriteError(
-                f"Todavía no se escribe la carátula de «{path.name}» (de momento, solo la de los MP3)"
-            )
         audio = mutagen.File(path)
         if not isinstance(audio, MP4):
             raise AudioWriteError(f"«{path.name}» ya no es un M4A")
@@ -136,12 +152,16 @@ class Mp4Writer(FormatWriter):
             audio.add_tags()  # un M4A sin etiquetas
         tags = audio.tags
         base_view = tags_from_mp4(tags)
-        edited = _edited_atoms(wanted)
+        edited = _edited_atoms(wanted, cover is not None)
         untouched = [item for item in items if item[0] not in edited]
         expected_view = replace(base_view, **_apply(tags, wanted))
-        if current == target and expected_view == base_view:
+        cover_changed = cover is not None and _apply_cover(tags, cover)
+        if current == target and expected_view == base_view and not cover_changed:
             return None  # ya tenía lo pedido: no se toca
         _keep_untouched(tags, untouched, edited)
+        expected_pictures = None
+        if cover is not None:
+            expected_pictures = picture_signature(pictures_from_mp4(tags.get(_COVER_ATOM, ())))
         return _Mp4Prepared(
             wanted=wanted,
             current=current,
@@ -151,6 +171,9 @@ class Mp4Writer(FormatWriter):
             untouched=sorted(untouched),
             structure=structure,
             audio_digest=audio_digest,
+            pictures_edited=cover is not None,
+            expected_pictures=expected_pictures,
+            expected_cover=cover_digest(cover),
         )
 
     def save(self, prepared: PreparedWrite, temp: Path) -> None:
@@ -164,7 +187,15 @@ class Mp4Writer(FormatWriter):
             return "no tiene etiquetas"
         if tags_from_mp4(written.tags) != prepared.expected_view:
             return "lo escrito no se lee como se pidió"
-        edited = _edited_atoms(prepared.wanted)
+        if prepared.expected_pictures is not None:
+            problem = check_pictures(
+                pictures_from_mp4(written.tags.get(_COVER_ATOM, ())),
+                prepared.expected_pictures,
+                prepared.expected_cover,
+            )
+            if problem is not None:
+                return problem
+        edited = _edited_atoms(prepared.wanted, prepared.pictures_edited)
         with temp.open("rb") as file:
             atoms = Atoms(file)
             untouched = sorted(item for item in _tag_atoms(atoms, file) if item[0] not in edited)
@@ -210,16 +241,38 @@ def _apply(tags: Any, wanted: Mapping[str, Any]) -> dict[str, Any]:
     return expected
 
 
-def _edited_atoms(wanted: Mapping[str, Any]) -> frozenset[str]:
-    """Los átomos de lo editado (con 'gnre' si se edita el género), como claves de mutagen
-    (el nombre del átomo en Latin-1: «©nam»)."""
+def _edited_atoms(wanted: Mapping[str, Any], cover: bool = False) -> frozenset[str]:
+    """Los átomos de lo editado (con 'gnre' si se edita el género; con 'covr' si se edita la
+    carátula), como claves de mutagen (el nombre del átomo en Latin-1: «©nam»)."""
     names: set[str] = set()
     for key in wanted:
         field = tag_field(key)
         names.add(field.mp4)
         if field.kind == GENRE:
             names.add(MP4_GENRE_NUMBER)
+    if cover:
+        names.add(_COVER_ATOM)
     return frozenset(names)
+
+
+def _apply_cover(tags: Any, cover: CoverEdit) -> bool:
+    """Pone o borra la carátula, la primera imagen de 'covr' (ver el docstring del archivo);
+    False si ya era así."""
+    covers = list(tags.get(_COVER_ATOM, []))
+    if cover.data is None:
+        if not covers:
+            return False
+        remaining = covers[1:]
+    else:
+        image_format = _COVER_FORMATS[cover.mime]
+        if covers and bytes(covers[0]) == cover.data and covers[0].imageformat == image_format:
+            return False  # ya la tiene
+        remaining = [MP4Cover(cover.data, imageformat=image_format), *covers[1:]]
+    if remaining:
+        tags[_COVER_ATOM] = remaining
+    else:
+        tags.pop(_COVER_ATOM, None)
+    return True
 
 
 def _keep_untouched(tags: Any, untouched: list[tuple[str, bytes]], edited: frozenset[str]) -> None:
