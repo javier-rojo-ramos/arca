@@ -3,15 +3,13 @@
 > Dónde está el proyecto HOY. Se actualiza al terminar cada paso: lo nuevo entra en «Pendiente de verificar» y en «Últimos cambios»; cuando el autor lo comprueba, pasa a «Verificado». El detalle de cómo se probó cada entrega está en [HISTORIAL.md](HISTORIAL.md).
 > Índice: [INDEX.md](INDEX.md).
 
-**Actualizado**: 28/11/2026.
+**Actualizado**: 29/11/2026.
 
 **En resumen**: el Catálogo funciona de punta a punta con imágenes: añadir y sincronizar carpetas, metadatos con ExifTool, miniaturas, cuadrícula y vista individual, clasificación (valoración, marca, color y selección rápida) guardada también en los archivos, palabras clave, colecciones (también inteligentes, con grupos de reglas), barra de filtros («Texto», «Atributos», «Metadatos» y ajustes personalizados) e inspector, que edita las palabras clave en todos los módulos y, en las fotos y vídeos de Imagen, el título, el pie, el creador, el copyright, la ubicación y el GPS (también guardados en los archivos). El módulo Imagen navega por carpetas, fechas y palabras clave. Vídeo, audio, GPX y ebooks se catalogan y se clasifican en bibliotecas. Música lee las etiquetas de las canciones (y las edita en el inspector y las escribe en el propio archivo: MP3, FLAC, Ogg, Opus y M4A) y tiene su sección «Audio» en el inspector, «Artistas» y «Años» en la barra, su orden y sus campos en los filtros y las colecciones; Vídeo muestra su biblioteca con la barra de Tracks (biblioteca, carpetas y fechas), a falta de su navegación propia. Lo siguiente, en [PENDIENTE.md](PENDIENTE.md).
 
 ## Pendiente de verificar en Windows (lo último entregado)
 
-| Entrega | Qué comprobar |
-|---|---|
-| **Ctrl+Intro en las cajas de varias líneas** (28/11/2026; `editable_row` 1.5.0) | En el comentario de «Audio» y en el pie de «Metadatos», Ctrl+Intro hace un salto de línea, como Mayús+Intro; Intro sigue aplicando |
+Nada por ahora: lo último entregado está verificado (29/11/2026).
 
 ## Comprobaciones sueltas
 
@@ -40,6 +38,7 @@ Detalles concretos de entregas ya verificadas que todavía no se han mirado. Se 
 
 ## Verificado por el autor (Windows)
 
+- **Ctrl+Intro en las cajas de varias líneas** (28/11/2026; `editable_row` 1.5.0; comprobado por el autor el 29/11/2026): en el comentario de «Audio» y en el pie de «Metadatos», Ctrl+Intro hace un salto de línea, como Mayús+Intro; Intro sigue aplicando.
 - **`MUS 7.1c`: la sección «Audio», editable** (28/11/2026; `audio_section` 1.1.1, `audio_values` 1.1.0, `editable_row` 1.4.0, `tag_map` 1.3.0, `tag_reader` 1.7.0 y los escritores; con ella, `MUS 7.1` completo; comprobado por el autor en la aplicación y en Mp3tag): las cajas con una canción y con varias, el aviso de lo que no vale (también en el GPS de «Metadatos»), la pista «01/50» y el comentario de dos líneas, que Mp3tag enseña así.
 - **`MUS 7.1b`: el escritor, la pista con dos cifras y los varios valores** (28/11/2026; `tag_map` 1.2.0, `write_base` 1.1.0, `id3_writer` 1.1.0, `vorbis_writer` 1.1.0, `tag_writer` 1.3.1; comprobado por el autor en Mp3tag): en las copias de la prueba, «03», «12» sin tocar, «12/15» con el disco «01/2», y en el FLAC «05» con «Rock» y «Pop».
 - **`MUS 7.1a`: el año, editable en el catálogo y en la cola** (28/11/2026; `editable_fields` 1.5.0, `media_queries` 2.8.0, `processor` 2.8.0, `sync` 1.14.0, `folder_file` 1.6.0, `audio_fields` 1.1.0; comprobado por el autor): en Mp3tag, el año 1999 en las copias de la prueba y lo demás como en su original; las fotos y los vídeos, con su fecha de captura.
