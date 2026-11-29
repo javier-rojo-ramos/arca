@@ -24,6 +24,16 @@ CÓMO ESCRIBE UN MP3 (docs/MOD_MUSICA.md §5; reglas acordadas con el autor el 1
       huella de todo lo que hay entre el ID3v2 y el ID3v1 (con un APEv2, si lo hay), igual
       que la del original.
 
+LA CARÁTULA (MUS 9.2a; 'write_base.CoverEdit'): se sustituye o se borra el APIC de la
+carátula (la primera portada o, si no hay, la primera imagen: 'tag_reader.cover_index');
+la nueva, de tipo «Portada» (3), con la descripción de la que sustituye (vacía si no
+había). Los demás APIC no se tocan. Si el archivo trae varias portadas, no se pone: al
+guardar, mutagen ordena los marcos por tamaño y no se sabría cuál queda primera (borrar
+sí se puede). Se comprueba en el temporal: las imágenes, las previstas (todas juntas: su
+tipo, su formato, su descripción y su huella; no marco a marco, porque dos imágenes con la
+misma descripción las guarda mutagen con las claves «APIC:» y «APIC: » según el orden en
+que las lee, y al guardar las ordena por tamaño), y la carátula, la nueva.
+
 Lo que se escribe va en la codificación de su versión: UTF-16 en v2.3 y UTF-8 en v2.4 (como
 Mp3tag). Varios valores («Rock; Pop») en el artista, el artista del álbum, el compositor y el
 género: en v2.4, valores separados; en v2.3, un texto tal cual (mutagen los uniría con «/», que
@@ -39,6 +49,7 @@ en un ID3v2 nuevo, aunque no se hayan editado (toda la etiqueta la escribe la ap
 Usa dos cosas internas de mutagen 1.48 (si cambian, falla la autoprueba): 'read_frames' y la
 cabecera ya leída, para saber si se perdería algún marco repetido.
 
+1.3.0 La carátula: poner una imagen nueva o borrarla ('cover'; MUS 9.2a).
 1.2.0 El comentario, con los saltos de línea de Windows («\r\n», como Mp3tag:
       'tag_map.tag_text'; MUS 7.1c).
 1.1.0 La pista y el disco, con dos cifras al menos («03/12»; 'tag_map.pair_number_text';
@@ -51,7 +62,7 @@ funciones del motor y de este módulo para simular fallos):
     python -m core.audio.tag_writer
 """
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 __all__ = ["Id3Writer"]
 
 # Librerías estándar
@@ -66,12 +77,24 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 # Librerías de terceros
-from mutagen.id3 import COMM, ID3, TDAT, TDRC, TYER, Encoding, Frames, ID3NoHeaderError, TextFrame
+from mutagen.id3 import (
+    APIC,
+    COMM,
+    ID3,
+    TDAT,
+    TDRC,
+    TYER,
+    Encoding,
+    Frames,
+    ID3NoHeaderError,
+    TextFrame,
+)
 from mutagen.id3._tags import read_frames
 from mutagen.mp3 import MP3
 
 # Módulos del proyecto
 from core.audio.id3v1 import ID3V1_SIZE, Id3v1Tag, apply_changes, build_id3v1, parse_id3v1
+from core.audio.picture_types import FRONT_COVER, picture_type_key
 from core.audio.tag_map import (
     COMMENT,
     DATE,
@@ -82,12 +105,21 @@ from core.audio.tag_map import (
     tag_field,
     tag_text,
 )
-from core.audio.tag_reader import AudioTags, parse_pair, tags_from_id3
+from core.audio.tag_reader import (
+    AudioPicture,
+    AudioTags,
+    cover_index,
+    parse_pair,
+    picture_digest,
+    pictures_from_id3,
+    tags_from_id3,
+)
 from core.audio.tag_set import TagSet
 from core.audio.write_base import (
     DATE_PATTERN,
     LIST_FIELDS,
     AudioWriteError,
+    CoverEdit,
     FormatWriter,
     PreparedWrite,
 )
@@ -106,6 +138,8 @@ _ID3V2_HEADER_SIZE = 10
 _ID3V2_FOOTER_FLAG = 0x10
 # Bloques de lectura para la huella del audio
 _CHUNK_SIZE = 1 << 20
+# El número de tipo de la portada en ID3 (APIC)
+_FRONT_COVER_TYPE = 3
 # Los campos de pareja (la pista y el disco)
 _PAIR_KEYS: tuple[str, ...] = tuple(field.key for field in TAG_FIELDS if field.kind == PAIR)
 
@@ -122,6 +156,11 @@ class _Id3Prepared(PreparedWrite):
     untouched: dict[str, str] | None
     unknown: list[bytes] | None
     audio_digest: str
+    # Solo si se edita la carátula: las imágenes previstas (no cuentan en 'untouched') y la
+    # huella de la carátula nueva (None al borrarla)
+    pictures_edited: bool
+    expected_pictures: list[tuple[str, str, str, str]] | None
+    expected_cover: str | None
 
 
 class Id3Writer(FormatWriter):
@@ -136,9 +175,14 @@ class Id3Writer(FormatWriter):
         return preferred_mp3
 
     def prepare(
-        self, path: Path, wanted: dict[str, Any], current: TagSet, target: TagSet
+        self,
+        path: Path,
+        wanted: dict[str, Any],
+        current: TagSet,
+        target: TagSet,
+        cover: CoverEdit | None = None,
     ) -> PreparedWrite | None:
-        return _prepare(path, wanted, current, target)
+        return _prepare(path, wanted, current, target, cover)
 
     def save(self, prepared: PreparedWrite, temp: Path) -> None:
         assert isinstance(prepared, _Id3Prepared)
@@ -159,10 +203,19 @@ class Id3Writer(FormatWriter):
         if _view(written) != prepared.expected_view:
             return "lo escrito no se lee como se pidió"
         if prepared.untouched is not None and (
-            _untouched_frames(written, prepared.wanted) != prepared.untouched
+            _untouched_frames(written, prepared.wanted, prepared.pictures_edited)
+            != prepared.untouched
             or list(written.unknown_frames) != prepared.unknown
         ):
             return "ha cambiado algo que no se había editado"
+        if prepared.expected_pictures is not None:
+            pictures = pictures_from_id3(written)
+            if _picture_list(pictures) != prepared.expected_pictures:
+                return "las imágenes no son las previstas"
+            if prepared.expected_cover is not None:
+                position = cover_index([picture.type_key for picture in pictures])
+                if position is None or pictures[position].digest != prepared.expected_cover:
+                    return "la carátula no es la prevista"
         expected_v1 = prepared.expected_v1
         if expected_v1 is not None and parse_id3v1(_tail(temp, ID3V1_SIZE)) != expected_v1:
             return "el ID3v1 no es el previsto"
@@ -172,12 +225,18 @@ class Id3Writer(FormatWriter):
 
 
 def _prepare(
-    path: Path, wanted: dict[str, Any], current: TagSet, target: TagSet
+    path: Path,
+    wanted: dict[str, Any],
+    current: TagSet,
+    target: TagSet,
+    cover: CoverEdit | None,
 ) -> _Id3Prepared | None:
-    """Prepara la etiqueta con lo editado y lo que se espera; None si ya lo tenía.
+    """Prepara la etiqueta con lo editado (y la carátula) y lo que se espera; None si ya
+    lo tenía.
 
     Raises:
-        AudioWriteError: Si la etiqueta tiene marcos que mutagen perdería.
+        AudioWriteError: Si la etiqueta tiene marcos que mutagen perdería, o varias portadas
+            y se pone una carátula.
     """
     version = target.id3v2
     assert version is not None  # la preferida de un MP3 lleva un ID3v2
@@ -195,11 +254,13 @@ def _prepare(
                 f"«{path.name}» tiene marcos repetidos que no se conservarían al escribir "
                 f"({', '.join(lost)}): no se escribe"
             )
-        untouched = _untouched_frames(tags, wanted)
+    if not creating:
+        untouched = _untouched_frames(tags, wanted, cover is not None)
         unknown = list(tags.unknown_frames)
 
     base_view = _view(tags)
     expected_view = replace(base_view, **_apply(tags, wanted, version, encoding))
+    cover_changed = cover is not None and _apply_cover(path, tags, cover, encoding)
     old_v1 = parse_id3v1(_tail(path, ID3V1_SIZE)) if current.id3v1 else None
     if not target.id3v1:
         expected_v1 = None
@@ -208,7 +269,7 @@ def _prepare(
     else:
         expected_v1 = apply_changes(None, _all_fields(expected_view))  # uno nuevo, completo
 
-    if not creating and expected_view == base_view and expected_v1 == old_v1:
+    if not creating and expected_view == base_view and expected_v1 == old_v1 and not cover_changed:
         return None  # ya tenía lo pedido: no se toca
     return _Id3Prepared(
         wanted=wanted,
@@ -221,6 +282,9 @@ def _prepare(
         untouched=untouched,
         unknown=unknown,
         audio_digest=_audio_digest(path, has_v1=current.id3v1),
+        pictures_edited=cover is not None,
+        expected_pictures=None if cover is None else _picture_list(pictures_from_id3(tags)),
+        expected_cover=None if cover is None or cover.data is None else picture_digest(cover.data),
     )
 
 
@@ -250,6 +314,67 @@ def _apply(
             _set_text(tags, field.id3, texts, encoding)
             expected[key] = value
     return expected
+
+
+def _cover_frame(tags: ID3) -> APIC | None:
+    """El APIC de la carátula (la primera portada o, si no hay, la primera imagen: la
+    regla de 'tag_reader.cover_index'); None si no tiene imágenes."""
+    frames = tags.getall("APIC")
+    position = cover_index([picture_type_key(frame.type) for frame in frames])
+    return None if position is None else frames[position]
+
+
+def _apply_cover(path: Path, tags: ID3, cover: CoverEdit, encoding: Encoding) -> bool:
+    """Pone o borra la carátula (ver el docstring del archivo); False si ya era así.
+
+    Raises:
+        AudioWriteError: Si se pone y el archivo tiene varias portadas.
+    """
+    old = _cover_frame(tags)
+    if cover.data is None:
+        if old is None:
+            return False
+        del tags[old.HashKey]
+        return True
+    fronts = [f for f in tags.getall("APIC") if picture_type_key(f.type) == FRONT_COVER]
+    if len(fronts) > 1:
+        raise AudioWriteError(
+            f"«{path.name}» tiene varias portadas: no se sabría cuál queda como carátula"
+        )
+    if old is not None:
+        if old.type == _FRONT_COVER_TYPE and old.mime == cover.mime and old.data == cover.data:
+            return False  # ya la tiene
+        del tags[old.HashKey]
+    description = old.desc if old is not None else ""
+    # La descripción (casi siempre vacía) en Latin-1 si cabe: la forma más sencilla de leer
+    text_encoding = Encoding.LATIN1 if _fits_latin1(description) else encoding
+    tags.add(
+        APIC(
+            encoding=text_encoding,
+            mime=cover.mime,
+            type=_FRONT_COVER_TYPE,
+            desc=description,
+            data=cover.data,
+        )
+    )
+    return True
+
+
+def _fits_latin1(text: str) -> bool:
+    """True si el texto se puede escribir en Latin-1."""
+    try:
+        text.encode("latin-1")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
+def _picture_list(pictures: tuple[AudioPicture, ...]) -> list[tuple[str, str, str, str]]:
+    """Las imágenes, para comparar antes y después sin depender de su orden (mutagen
+    ordena los marcos al guardar): su tipo, su tipo MIME, su descripción y su huella."""
+    return sorted(
+        (p.type_key or "", p.mime or "", p.description, p.digest or "") for p in pictures
+    )
 
 
 def _set_text(tags: ID3, frame_id: str, texts: list[str] | None, encoding: Encoding) -> None:
@@ -349,9 +474,12 @@ def _view(tags: ID3) -> AudioTags:
     return tags_from_id3(translated)
 
 
-def _untouched_frames(tags: ID3, wanted: Mapping[str, Any]) -> dict[str, str]:
+def _untouched_frames(
+    tags: ID3, wanted: Mapping[str, Any], skip_pictures: bool = False
+) -> dict[str, str]:
     """Los marcos que no son de lo editado, por su clave, con todo su contenido (su
-    'repr', con todos sus datos y su codificación): para comparar antes y después."""
+    'repr', con todos sus datos y su codificación): para comparar antes y después. Con
+    'skip_pictures' (se edita la carátula), tampoco las imágenes: se comparan aparte."""
     touched: set[str] = set()
     plain_comment = False
     for key in wanted:
@@ -367,6 +495,7 @@ def _untouched_frames(tags: ID3, wanted: Mapping[str, Any]) -> dict[str, str]:
         for frame in tags.values()
         if frame.FrameID not in touched
         and not (plain_comment and frame.FrameID == "COMM" and not frame.desc)
+        and not (skip_pictures and frame.FrameID == "APIC")
     }
 
 

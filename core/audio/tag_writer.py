@@ -9,9 +9,12 @@ Ogg Vorbis y Opus (comentarios Vorbis) y M4A (MP4).
     result.written         # False si ya tenía esos valores (el archivo no se toca)
     result.tags_before     # 'TagSet' de antes: ID3v1
     result.tags_after      # y el de después: ID3v2.3 + ID3v1
+    write_tags(path, {}, cover=CoverEdit(imagen, "image/jpeg"))   # la carátula (MUS 9.2)
 
 Lo editado ('changes'): ver 'write_base.py' (las claves de 'tag_map.TAG_FIELDS', None para
-vaciar; lo que no vale es 'ValueError' o 'TypeError').
+vaciar; lo que no vale es 'ValueError' o 'TypeError'). LA CARÁTULA ('cover', MUS 9.2;
+'write_base.CoverEdit'), aparte: una imagen nueva, ya preparada ('cover_image.py'), o
+borrarla; se escribe con el mismo recorrido (y con lo editado, si lo hay).
 
 DOS PARTES (MUS 6.3a): aquí, el recorrido común de toda escritura; lo propio de cada familia
 de etiquetas, en su módulo, con la interfaz 'write_base.FormatWriter': 'id3_writer.py' (el
@@ -35,6 +38,8 @@ CÓMO ESCRIBE (docs/MOD_MUSICA.md §5; reglas acordadas con el autor el 16 y el 
 Si algo falla, el original queda como estaba, el temporal se borra y se lanza
 'AudioWriteError'. La fecha de modificación del archivo cambia, como con las fotos.
 
+1.4.0 La carátula ('cover': poner una imagen nueva o borrarla; MUS 9.2a): de momento,
+      solo en los MP3.
 1.3.2 Autoprueba: los saltos de línea del comentario («\r\n» en el archivo; MUS 7.1c).
 1.3.1 Autoprueba: varios valores escritos a mano («Rock;Pop;») y la pista y el disco con
       dos cifras («04/12», MUS 7.1b).
@@ -49,7 +54,7 @@ carpeta temporal):
     python -m core.audio.tag_writer
 """
 
-__version__ = "1.3.2"
+__version__ = "1.4.0"
 __all__ = ["AudioWriteError", "TagWriteResult", "UnsupportedAudioWriteError", "write_tags"]
 
 # Librerías estándar
@@ -73,6 +78,7 @@ from core.audio.vorbis_writer import VorbisWriter
 from core.audio.write_base import (
     WRITE_ERRORS,
     AudioWriteError,
+    CoverEdit,
     FormatWriter,
     PreparedWrite,
     TagWriteResult,
@@ -105,7 +111,11 @@ class _VerifyError(AudioWriteError):
 
 
 def write_tags(
-    path: Path, changes: Mapping[str, Any], preferred: TagSet = DEFAULT_MP3_TAGS
+    path: Path,
+    changes: Mapping[str, Any],
+    preferred: TagSet = DEFAULT_MP3_TAGS,
+    *,
+    cover: CoverEdit | None = None,
 ) -> TagWriteResult:
     """Escribe lo editado en las etiquetas de una canción (ver el docstring del archivo).
 
@@ -114,10 +124,11 @@ def write_tags(
         changes: Lo editado (ver «Lo editado» en el docstring del archivo).
         preferred: La etiqueta preferida de los MP3 (la de las Opciones): la que se crea si
             le falta el ID3v2.
+        cover: La carátula editada (una imagen nueva o borrarla); None si no se toca.
 
     Raises:
         ValueError, TypeError: Si lo editado no vale o 'preferred' no es la de un MP3.
-        UnsupportedAudioWriteError: Si su formato todavía no se escribe.
+        UnsupportedAudioWriteError: Si su formato todavía no se escribe (o su carátula).
         AudioWriteError: Si no se ha podido escribir (el original queda como estaba).
     """
     wanted = clean_changes(changes)
@@ -141,7 +152,7 @@ def write_tags(
     current = tag_set_of(audio, path)
     target = tags_for_edit(current, writer.preferred(preferred))
     try:
-        prepared = writer.prepare(path, wanted, current, target)
+        prepared = writer.prepare(path, wanted, current, target, cover)
     except AudioWriteError:
         raise
     except WRITE_ERRORS as error:
@@ -943,6 +954,89 @@ if __name__ == "__main__":
         for song_path in (v24, rich_flac, padded):
             assert read_audio(song_path).tags.comment == "Una\nDos", song_path
             assert not write_tags(song_path, {"comment": "Una\nDos"}).written, song_path
+
+        # --- 10. La carátula de un MP3 (MUS 9.2a): se cambia LA carátula (la primera portada
+        #      o, si no hay, la primera imagen), como «Portada»; las demás imágenes, las
+        #      etiquetas, el ID3v1, el APEv2 y el audio, igual. Los bytes de la imagen no se
+        #      miran: los prepara antes 'cover_image.py'
+        from core.audio.tag_reader import read_cover
+
+        jpeg = b"\xff\xd8\xff\xe0" + b"nueva" * 50
+        new_cover = CoverEdit(jpeg, "image/jpeg")
+
+        def non_pictures(tags: ID3) -> dict[str, str]:
+            """Los marcos que no son imágenes, con todo su contenido."""
+            return {key: repr(frame) for key, frame in tags.items() if frame.FrameID != "APIC"}
+
+        before = raw(rich)
+        before_bytes = rich.read_bytes()
+        assert sorted(f.type for f in before.getall("APIC")) == [3, 4]  # portada y contra
+        result = write_tags(rich, {}, cover=new_cover)
+        assert result.written and not result.tags_changed
+        after = raw(rich)
+        assert non_pictures(after) == non_pictures(before)
+        assert after.unknown_frames == before.unknown_frames
+        assert sorted((f.type, f.data) for f in after.getall("APIC")) == [(3, jpeg), (4, b"contra")]
+        front = next(f for f in after.getall("APIC") if f.type == 3)
+        assert (front.mime, front.desc, front.encoding) == ("image/jpeg", "", Encoding.LATIN1)
+        assert read_cover(rich) == jpeg
+        data = rich.read_bytes()
+        assert AUDIO + APE_FOOTER in data and data[-ID3V1_SIZE:] == before_bytes[-ID3V1_SIZE:]
+        assert not write_tags(rich, {}, cover=new_cover).written  # ya la tiene: no se toca
+        # Borrarla: la portada se va y la contraportada pasa a ser la carátula
+        assert write_tags(rich, {}, cover=CoverEdit(None)).written
+        assert [(f.type, f.data) for f in raw(rich).getall("APIC")] == [(4, b"contra")]
+        assert read_cover(rich) == b"contra" and non_pictures(raw(rich)) == non_pictures(before)
+        # Sin portada, la carátula es la primera imagen: ponerla la sustituye, como «Portada»
+        png = b"\x89PNG\r\n\x1a\n" + b"x" * 40
+        assert write_tags(rich, {}, cover=CoverEdit(png, "image/png")).written
+        assert [(f.type, f.mime, f.data) for f in raw(rich).getall("APIC")] == [(3, "image/png", png)]
+        # Sin imágenes: borrar no hace nada; poner la añade (también con lo editado, a la vez)
+        assert not write_tags(bare24, {}, cover=CoverEdit(None)).written
+        result = write_tags(bare24, {"album": "Con carátula"}, cover=new_cover)
+        assert result.written and read_cover(bare24) == jpeg
+        assert raw(bare24)["TALB"].text == ["Con carátula"] and raw(bare24).version == (2, 4, 0)
+        # Solo con ID3v1: se crea el ID3v2 (completo, con la carátula) y el ID3v1 sigue
+        only_v1_cover = root / "solo_v1_caratula.mp3"
+        only_v1_cover.write_bytes(AUDIO + build_id3v1(old_tag))
+        result = write_tags(only_v1_cover, {}, cover=new_cover)
+        assert result.tags_after == TagSet(id3v2=3, id3v1=True) and read_cover(only_v1_cover) == jpeg
+        assert raw(only_v1_cover)["TIT2"].text == ["Antigua"]
+        assert parse_id3v1(only_v1_cover.read_bytes()[-ID3V1_SIZE:]) == old_tag
+        # Varias portadas: al guardar, mutagen ordena los marcos por tamaño y no se sabría cuál
+        # queda como carátula: no se pone (el archivo, como estaba); borrar, sí
+        two_fronts = root / "dos_portadas.mp3"
+        two_fronts.write_bytes(AUDIO)
+        tags = ID3()
+        tags.add(APIC(encoding=0, mime="image/jpeg", type=3, desc="a", data=b"uno"))
+        tags.add(APIC(encoding=0, mime="image/jpeg", type=3, desc="b", data=b"dos dos"))
+        tags.save(two_fronts, v2_version=3)
+        original = two_fronts.read_bytes()
+        try:
+            write_tags(two_fronts, {}, cover=new_cover)
+            raise AssertionError("debía fallar: varias portadas")
+        except AudioWriteError as error:
+            assert "varias portadas" in str(error), error
+        assert two_fronts.read_bytes() == original
+        assert write_tags(two_fronts, {}, cover=CoverEdit(None)).written
+        assert [f.data for f in raw(two_fronts).getall("APIC")] == [b"dos dos"]
+        # FLAC, Ogg, Opus y M4A, todavía no (MUS 9.2b); el archivo, como estaba
+        for song_path in (rich_flac, padded):
+            original = song_path.read_bytes()
+            try:
+                write_tags(song_path, {}, cover=new_cover)
+                raise AssertionError(f"debía fallar: {song_path.name}")
+            except UnsupportedAudioWriteError:
+                pass
+            assert song_path.read_bytes() == original
+        # Una carátula editada que no vale
+        for bad in ((b"", "image/jpeg"), (jpeg, "image/gif"), (jpeg, "")):
+            try:
+                CoverEdit(*bad)
+                raise AssertionError(f"debía fallar: {bad[1]!r}")
+            except ValueError:
+                pass
+        assert CoverEdit(None).removes and not new_cover.removes
 
         # Ningún temporal se ha quedado en la carpeta
         leftovers = list(root.glob(f"*{_TEMP_SUFFIX}"))

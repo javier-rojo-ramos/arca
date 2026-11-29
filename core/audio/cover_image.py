@@ -1,0 +1,247 @@
+"""La imagen de una carátula, preparada para guardarla dentro de una canción (MUS 9.2a).
+
+Este módulo NO depende de Qt ni de la base de datos: recibe los bytes de una imagen (de un
+archivo, del portapapeles, de otra canción) y devuelve los que se guardan en la etiqueta.
+Lo usa quien cambia la carátula (MUS 9.3), antes de llamar al motor de escritura
+('tag_writer.write_tags', con 'write_base.CoverEdit').
+
+    cover = cover_from_file(Path("portada.webp"))   # o prepare_cover(bytes)
+    cover.data, cover.mime                           # lo que se guarda: JPEG o PNG
+    cover.width, cover.height, cover.converted       # su tamaño; si se ha convertido
+
+REGLAS (acordadas con el autor el 29/11/2026; docs/MOD_MUSICA.md §6, M4):
+    - Como mucho 'MAX_COVER_SIDE' (1 200 px de lado), el tamaño «Vista previa» de las
+      miniaturas: el de la carátula del inspector, que así sale en la caché a su medida.
+    - TAL CUAL (los mismos bytes, sin recomprimir) un JPEG en color o en grises, o un PNG de
+      8 bits, que no pasen de ese tamaño y que se vean derechos (un JPEG con giro EXIF no:
+      los reproductores no lo giran).
+    - Lo demás (otro formato: WebP, BMP, GIF, TIFF...; un JPEG en CMYK o girado; un PNG de 16
+      bits; o más grande), CONVERTIDO a JPEG de calidad 'JPEG_QUALITY': derecho, en sRGB
+      (con su perfil de color convertido), reducido a 1 200 px como mucho, sin metadatos
+      (EXIF, XMP) y normal, no progresivo (lo leen todos los reproductores, también los de
+      los coches). La transparencia, sobre blanco. De una imagen animada, el primer
+      fotograma.
+    Las funciones de color y tamaño son las de las miniaturas ('core/thumbnails/imaging.py').
+
+Lo que no es una imagen (o está dañada) es 'CoverImageError'.
+
+1.0.0 Primera versión (29/11/2026; docs/MOD_MUSICA.md, paso MUS 9.2a).
+
+Prueba rápida (desde la raíz del proyecto; sin archivos):
+    python -m core.audio.cover_image
+"""
+
+__version__ = "1.0.0"
+__all__ = [
+    "JPEG_QUALITY",
+    "MAX_COVER_FILE_BYTES",
+    "MAX_COVER_SIDE",
+    "CoverImage",
+    "CoverImageError",
+    "cover_from_file",
+    "prepare_cover",
+]
+
+# Librerías estándar
+import io
+from dataclasses import dataclass
+from pathlib import Path
+
+# Librerías de terceros
+from PIL import Image, UnidentifiedImageError
+
+# Módulos del proyecto
+from core.thumbnails.imaging import (
+    apply_orientation,
+    read_orientation,
+    resize_to_long_side,
+    to_srgb,
+    to_working_mode,
+)
+
+# Lado mayor de una carátula (px): el tamaño «Vista previa» de las miniaturas (M4)
+MAX_COVER_SIDE = 1200
+# Calidad del JPEG de una carátula convertida
+JPEG_QUALITY = 90
+# Un archivo más grande no se intenta abrir como carátula (bytes)
+MAX_COVER_FILE_BYTES = 100 * 1024 * 1024
+
+# Los formatos que se guardan tal cual, con su tipo MIME, y en qué modos de color
+_KEPT_MIME: dict[str, str] = {"JPEG": "image/jpeg", "PNG": "image/png"}
+_KEPT_MODES: dict[str, tuple[str, ...]] = {
+    "JPEG": ("RGB", "L"),  # no CMYK: muchos reproductores lo enseñan con los colores mal
+    "PNG": ("RGB", "RGBA", "L", "LA", "P"),  # de 8 bits
+}
+# Fondo de la transparencia al convertir a JPEG
+_BACKGROUND: tuple[int, int, int] = (255, 255, 255)
+
+
+class CoverImageError(Exception):
+    """No es una imagen que se pueda usar como carátula (o está dañada)."""
+
+
+@dataclass(frozen=True, slots=True)
+class CoverImage:
+    """Una carátula lista para guardar (ver el docstring del archivo).
+
+    Attributes:
+        data: Los bytes de la imagen.
+        mime: Su tipo: «image/jpeg» o «image/png».
+        width, height: Su tamaño, en píxeles.
+        converted: True si se ha convertido (False: los bytes de partida, tal cual).
+    """
+
+    data: bytes
+    mime: str
+    width: int
+    height: int
+    converted: bool
+
+
+def prepare_cover(data: bytes) -> CoverImage:
+    """La carátula que se guarda a partir de los bytes de una imagen (ver las reglas).
+
+    Raises:
+        CoverImageError: Si no es una imagen o no se puede leer.
+    """
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            image.load()  # la lee entera: una imagen dañada falla aquí, no al guardarla
+            image_format = image.format or ""
+            orientation = read_orientation(image) if image_format == "JPEG" else 1
+            width, height = image.size
+            kept = (
+                image_format in _KEPT_MIME
+                and image.mode in _KEPT_MODES[image_format]
+                and max(width, height) <= MAX_COVER_SIDE
+                and orientation == 1
+            )
+            if kept:
+                return CoverImage(bytes(data), _KEPT_MIME[image_format], width, height, False)
+            return _converted(image, orientation)
+    except (UnidentifiedImageError, Image.DecompressionBombError) as error:
+        raise CoverImageError("No es una imagen que se pueda usar como carátula") from error
+    except (OSError, ValueError, SyntaxError, EOFError) as error:
+        raise CoverImageError(f"La imagen no se puede leer: {error}") from error
+
+
+def cover_from_file(path: Path) -> CoverImage:
+    """La carátula que se guarda a partir de un archivo de imagen ('prepare_cover').
+
+    Raises:
+        CoverImageError: Si no existe, es demasiado grande, no es una imagen o no se puede
+            leer.
+    """
+    try:
+        if path.stat().st_size > MAX_COVER_FILE_BYTES:
+            raise CoverImageError(f"«{path.name}» es demasiado grande para ser una carátula")
+        data = path.read_bytes()
+    except OSError as error:
+        raise CoverImageError(f"No se ha podido leer «{path.name}»: {error}") from error
+    return prepare_cover(data)
+
+
+def _converted(image: Image.Image, orientation: int) -> CoverImage:
+    """La imagen convertida a JPEG (ver las reglas del docstring del archivo)."""
+    icc_profile = image.info.get("icc_profile")
+    if getattr(image, "n_frames", 1) > 1:
+        image.seek(0)  # de una animada, el primer fotograma
+    picture = to_working_mode(apply_orientation(image, orientation))
+    if picture.mode == "RGBA":
+        # La transparencia, sobre blanco (las miniaturas la ponen sobre gris: allí es el
+        # fondo de la cuadrícula; aquí, una imagen que se guarda en el archivo)
+        flattened = Image.new("RGB", picture.size, _BACKGROUND)
+        flattened.paste(picture, mask=picture.getchannel("A"))
+        picture = flattened
+    picture = resize_to_long_side(to_srgb(picture, icc_profile), MAX_COVER_SIDE)
+    output = io.BytesIO()
+    # Sin 'exif' ni 'icc_profile': sin metadatos y en sRGB, que es lo que se supone sin perfil
+    picture.save(output, "JPEG", quality=JPEG_QUALITY, optimize=True, progressive=False)
+    return CoverImage(output.getvalue(), "image/jpeg", picture.width, picture.height, True)
+
+
+if __name__ == "__main__":
+    # Autoprueba con imágenes hechas en memoria (no toca el disco salvo una temporal).
+    # Ejecutar desde la raíz del proyecto:  python -m core.audio.cover_image
+    import tempfile
+
+    def encoded(image: Image.Image, image_format: str, **options: object) -> bytes:
+        buffer = io.BytesIO()
+        image.save(buffer, image_format, **options)
+        return buffer.getvalue()
+
+    def opened(cover: CoverImage) -> Image.Image:
+        image = Image.open(io.BytesIO(cover.data))
+        image.load()
+        return image
+
+    # --- Tal cual: un JPEG o un PNG pequeños, derechos (los mismos bytes)
+    small_jpeg = encoded(Image.new("RGB", (600, 600), (200, 30, 30)), "JPEG", quality=95)
+    cover = prepare_cover(small_jpeg)
+    assert cover == CoverImage(small_jpeg, "image/jpeg", 600, 600, False), cover
+    gray_jpeg = encoded(Image.new("L", (300, 300), 128), "JPEG")
+    assert prepare_cover(gray_jpeg).data == gray_jpeg
+    exact = encoded(Image.new("RGB", (1200, 800)), "JPEG")
+    assert not prepare_cover(exact).converted  # justo el máximo
+    for mode in ("RGB", "RGBA", "P"):
+        png = encoded(Image.new(mode, (500, 400)), "PNG")
+        cover = prepare_cover(png)
+        assert cover == CoverImage(png, "image/png", 500, 400, False), (mode, cover)
+    print("1. Tal cual: JPEG y PNG pequeños y derechos")
+
+    # --- Convertidos a JPEG: más grandes (reducidos a 1 200), otros formatos, CMYK, girados
+    big = prepare_cover(encoded(Image.new("RGB", (2400, 1600), (0, 90, 200)), "JPEG"))
+    assert big.converted and big.mime == "image/jpeg" and (big.width, big.height) == (1200, 800)
+    assert opened(big).format == "JPEG" and opened(big).size == (1200, 800)
+    assert not opened(big).info.get("progressive")  # JPEG normal, no progresivo
+    tall_png = prepare_cover(encoded(Image.new("RGB", (900, 1800)), "PNG"))
+    assert tall_png.mime == "image/jpeg" and (tall_png.width, tall_png.height) == (600, 1200)
+    for image_format in ("WEBP", "BMP", "GIF", "TIFF"):
+        other = prepare_cover(encoded(Image.new("RGB", (400, 300), (10, 200, 10)), image_format))
+        assert other.converted and other.mime == "image/jpeg", image_format
+        assert (other.width, other.height) == (400, 300), image_format  # no se amplía
+    cmyk = prepare_cover(encoded(Image.new("CMYK", (300, 300), (0, 255, 255, 0)), "JPEG"))
+    assert cmyk.converted and opened(cmyk).mode == "RGB"
+    r, g, b = opened(cmyk).getpixel((150, 150))
+    assert r > 200 and g < 60 and b < 60, (r, g, b)  # el rojo de CMYK, rojo en RGB
+    exif = Image.Exif()
+    exif[0x0112] = 6  # girada 90° (como las fotos del móvil)
+    rotated = prepare_cover(encoded(Image.new("RGB", (800, 400)), "JPEG", exif=exif.tobytes()))
+    assert rotated.converted and (rotated.width, rotated.height) == (400, 800)
+    assert 0x0112 not in opened(rotated).getexif()  # sin EXIF: ya derecha
+    deep = Image.new("I;16", (200, 200))
+    assert prepare_cover(encoded(deep, "PNG")).converted  # un PNG de 16 bits
+    print("2. Convertidos: grandes, otros formatos, CMYK, girados, 16 bits")
+
+    # --- La transparencia, sobre blanco; de una animada, el primer fotograma
+    clear = Image.new("RGBA", (1600, 1600), (0, 0, 0, 0))
+    clear.paste((255, 0, 0, 255), (0, 0, 800, 1600))
+    flat = opened(prepare_cover(encoded(clear, "PNG")))
+    assert flat.size == (1200, 1200) and flat.mode == "RGB"
+    assert min(flat.getpixel((1100, 600))) > 245  # lo transparente, blanco
+    assert flat.getpixel((100, 600))[0] > 240  # lo opaco, igual
+    frames = [Image.new("RGB", (100, 100), color) for color in ((0, 0, 255), (255, 255, 0))]
+    gif = encoded(frames[0], "GIF", save_all=True, append_images=frames[1:])
+    first = opened(prepare_cover(gif)).getpixel((50, 50))
+    assert first[2] > 200 and first[0] < 60, first  # el azul del primero, no el amarillo
+    print("3. Transparencia sobre blanco y el primer fotograma de una animada")
+
+    # --- Lo que no es una imagen
+    for bad in (b"", b"no es una imagen", small_jpeg[: len(small_jpeg) // 3]):
+        try:
+            prepare_cover(bad)
+            raise AssertionError(f"debía fallar: {bad[:20]!r}")
+        except CoverImageError:
+            pass
+    # --- Desde un archivo
+    with tempfile.TemporaryDirectory(prefix="arca_cover_image_") as folder:
+        path = Path(folder) / "portada.jpg"
+        path.write_bytes(small_jpeg)
+        assert cover_from_file(path).data == small_jpeg
+        try:
+            cover_from_file(Path(folder) / "no_existe.jpg")
+            raise AssertionError("debía fallar: no existe")
+        except CoverImageError:
+            pass
+    print("4. Lo que no es una imagen, y desde un archivo")
+    print("Autoprueba finalizada correctamente.")

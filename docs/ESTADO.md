@@ -9,7 +9,9 @@
 
 ## Pendiente de verificar en Windows (lo último entregado)
 
-Nada por ahora: lo último entregado está verificado (29/11/2026).
+| Entrega | Qué comprobar |
+|---|---|
+| **`MUS 9.2a`: el motor de la carátula, en los MP3** (29/11/2026; `core/audio/cover_image.py` 1.0.0, `id3_writer` 1.3.0, `write_base` 1.2.0, `tag_writer` 1.4.0; sin interfaz: nada que ver en la aplicación) | En Mp3tag, las copias de la carpeta de prueba del asistente (`C:\Users\javie\AppData\Local\Temp\claude\b0503c0570b94334\038662b7-2d2b-455a-92a3-91ab1e330f05\scratchpad\pruebas_caratula`; cada una, junto a su «ORIGINAL»): (1) «1 portada, nueva grande»: la carátula nueva (rayas amarillas sobre azul y un cuadrado blanco), «Portada», JPEG de 1 200 × 1 200; (2) «2 tipo Otra, nueva PNG pequeña»: un círculo blanco sobre rojo, «Portada», PNG de 500 × 500; (3) «3 portada, borrada»: sin carátula; en las tres, lo demás como en su original (las etiquetas, «Etiquetas extendidas», el códec y la tasa) y que suenan. Si se quiere, en foobar2000 o en el Explorador (la miniatura del archivo) |
 
 ## Comprobaciones sueltas
 
@@ -206,6 +208,7 @@ Detalles concretos de entregas ya verificadas que todavía no se han mirado. Se 
 
 Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HISTORIAL.md](HISTORIAL.md)).
 
+- 29/11/2026: hecho `MUS 9.2a`: el motor pone o borra la carátula de un MP3 (la imagen que enseña el inspector; la nueva, «Portada»), con el recorrido seguro de las etiquetas, y prepara la imagen (1 200 px como mucho; un JPEG o un PNG menor, tal cual). Sin interfaz (`MUS 9.3`). Probado con copias de 3 MP3 del autor.
 - 29/11/2026: aparcado `MUS 4.2` («Géneros» en la barra: lo hace ya la columna «Género» de «Metadatos»). Acordado el plan de `MUS 9.2`–`9.4` (cambiar las carátulas): al momento, como un trabajo; 1 200 px como mucho; el menú, como el de Mp3tag, con «Copiar carátula».
 - 29/11/2026: hecho y verificado `GEN 22.2` (con él, `GEN 22` completa): la caja de «Palabras clave», con la misma regla que las demás del inspector (con un clic fuera, el aviso «Metadatos modificados»).
 - 29/11/2026: hecho y verificado `GEN 22.1`: al salir de una caja del inspector («Metadatos» y «Audio») con un cambio sin pulsar Intro, según a dónde: con Tab o a otra caja del inspector, se guarda; con un clic fuera (otra tarjeta, la barra, el mapa...), se pregunta («Metadatos modificados»: «Guardar» o «Cancelar»); a otro programa, nada (antes se guardaba). Con su opción en Opciones > Metadatos (textos del autor). La caja de «Palabras clave», en `GEN 22.2`.
@@ -214,5 +217,4 @@ Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HIST
 - 28/11/2026: verificado `MUS 7.1c` (en la aplicación y en Mp3tag). En las cajas de varias líneas (el comentario de «Audio» y el pie de «Metadatos»), Ctrl+Intro hace también un salto de línea, como en Mp3tag (Mayús+Intro sigue valiendo).
 - 28/11/2026: al probar `MUS 7.1c`, el autor vio tres cosas. Un año no válido no avisaba: el aviso salía, pero Qt lo ocultaba al instante porque aplicar cambia el foco (pasaba también en el GPS de «Metadatos»); ahora el aviso de las cajas es propio (`editable_row` 1.4.0). La pista, en la caja, «03/12» (antes «03 / 12»). Y un comentario de dos líneas salía pegado en Mp3tag: Mp3tag usa «\r\n» (comprobado en una copia); ahora se escribe así y, al leer, los dos saltos son «\n» (las canciones se releen una vez al abrir el catálogo).
 - 28/11/2026: verificado `MUS 7.1b` (Mp3tag). Hecho `MUS 7.1c`: la sección «Audio» del inspector es editable, con una canción o con varias, como «Metadatos»: cajas (el comentario, de tres líneas), el año como año, la pista y el disco con su total y dos cifras («03 / 12»), varios valores con «; », los avisos acordados si algo no vale y «Edición múltiple» con «Varios». Con él, `MUS 7.1` completo: lo que se edita en el inspector va a las etiquetas de la canción.
-- 28/11/2026: hecho `MUS 7.1b`: la pista y el disco se escriben con dos cifras al menos («03», «12», «100»), como tiene el autor todas sus canciones (decidido con él: que mandara lo que se escribe pedía una migración y releer toda la música); y varios valores escritos a mano con «;» sin espacio o al final quedan con el separador de siempre («Rock;Pop;» → «Rock; Pop»). Probado con las autopruebas y con copias de 3 MP3 y 1 FLAC del autor.
 - 28/11/2026: verificado `MUS 6.4` (Mp3tag, carátulas y sonido; iTunSMPB y los demás campos de iTunes, comparados por el asistente). Acordado el plan de `MUS 7.1` (editar en el inspector), en tres pasos y con varias canciones a la vez desde el principio, y sus cinco decisiones. Hecho `MUS 7.1a`: el año de las canciones es un campo editable más (como un año: en la etiqueta, «1999»; en un WAV o un AIFF, en el `.arca.json`); su columna es la fecha de captura de las fotos, así que todo lo que guarda un campo editable mira ahora a qué tipos se aplica. Probado con las autopruebas y con copias de cuatro canciones del autor.

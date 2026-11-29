@@ -293,7 +293,7 @@ En el propio archivo, sin generar copias (regla del 16/11/2026). Sin interfaz: s
 Plan acordado con el autor el 29/11/2026 ([MOD_MUSICA.md](MOD_MUSICA.md), [DECISIONES.md](DECISIONES.md)):
 
 - **MUS 9.2** El motor, sin interfaz, en dos pasos: poner y borrar la carátula en el propio archivo, con el recorrido seguro de las etiquetas (temporal, comprobación, sustitución):
-  - **9.2a** La imagen preparada (`core/audio/cover_image.py`: un JPEG o un PNG de 1 200 px o menos, tal cual; lo demás, a JPEG de calidad 90 y 1 200 px como mucho) y el MP3 (APIC).
+  - ~~**9.2a** La imagen preparada (`core/audio/cover_image.py`: un JPEG o un PNG de 1 200 px o menos, tal cual; lo demás, a JPEG de calidad 90 y 1 200 px como mucho) y el MP3 (APIC)~~ (hecho el 29/11/2026).
   - **9.2b** FLAC (bloques PICTURE), Ogg y Opus (METADATA_BLOCK_PICTURE) y M4A (`covr`).
 - **MUS 9.3** Cambiarla y borrarla desde la aplicación: el trabajo «Cambiando la carátula» (al momento, como renombrar o mover; después, la relectura y las miniaturas); en la cabecera de la sección «Carátula», un botón con su menú («Añadir carátula…», «Pegar carátula», «Borrar carátula»; quizá «Usar la imagen de la carpeta»), y arrastrar una imagen sobre la carátula; a las canciones seleccionadas (un álbum: elegirlo en la vista de álbumes); con sus avisos.
 - **MUS 9.4** Sin escribir en la canción: «Copiar carátula» (pegada dentro de la aplicación, la imagen exacta) y «Extraer carátula…» (tal cual, como `cover.jpg` en su carpeta de partida).

@@ -10,6 +10,7 @@ de cada familia de etiquetas ('id3_writer.py', el MP3; 'vorbis_writer.py', FLAC,
     PreparedWrite     lo preparado para escribir un archivo (cada familia añade lo suyo)
     clean_changes     lo editado, comprobado y limpio: igual para todas las familias
     TagWriteResult, AudioWriteError, UnsupportedAudioWriteError
+    CoverEdit         la carátula editada: la imagen nueva o borrarla (MUS 9.2)
 
 LO EDITADO ('changes'): las claves de 'tag_map.TAG_FIELDS' y None para vaciar. Los textos y
 la fecha («2001», «2001-05» o «2001-05-04»), como texto; la pista y el disco, como la pareja
@@ -20,6 +21,8 @@ Varios valores («Rock; Pop») en el artista, el artista del álbum, el composit
 ('LIST_FIELDS'), separados por «;» con o sin espacios y sin repetidos ('tag_map.
 normalize_values': quedan con «; »); cada familia decide cómo los guarda.
 
+1.2.0 La carátula editada ('CoverEdit'; el parámetro 'cover' de 'FormatWriter.prepare';
+      MUS 9.2a).
 1.1.0 Varios valores, con 'tag_map.normalize_values' (MUS 7.1b): un «;» sin espacio
       detrás o al final ya no se queda pegado al valor («Rock;Pop», «Pop;»).
 1.0.1 Los comentarios, al día con las familias que se escriben (MUS 6.4).
@@ -31,12 +34,14 @@ Prueba rápida (desde la raíz del proyecto; sin archivos):
     python -m core.audio.write_base
 """
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 __all__ = [
+    "COVER_MIMES",
     "DATE_PATTERN",
     "LIST_FIELDS",
     "WRITE_ERRORS",
     "AudioWriteError",
+    "CoverEdit",
     "FormatWriter",
     "PreparedWrite",
     "TagWriteResult",
@@ -67,6 +72,8 @@ LIST_FIELDS: frozenset[str] = frozenset({"artist", "album_artist", "composer", "
 DATE_PATTERN = re.compile(r"(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?")
 # Un año menor no es un año («0000» es lo que escriben algunos programas sin dato)
 _FIRST_YEAR = 1000
+# Los tipos de imagen de una carátula que se escribe ('cover_image.py' solo da estos)
+COVER_MIMES: frozenset[str] = frozenset({"image/jpeg", "image/png"})
 
 # Errores que pueden dar mutagen o el disco al preparar o escribir (se dan como
 # 'AudioWriteError'; lo que no vale de lo editado se comprueba antes, como 'ValueError')
@@ -105,6 +112,36 @@ class TagWriteResult:
         return self.tags_before != self.tags_after
 
 
+@dataclass(frozen=True, slots=True)
+class CoverEdit:
+    """La carátula editada (MUS 9.2): una imagen nueva o borrarla.
+
+    Se cambia LA carátula, la imagen que enseña el inspector ('tag_reader.cover_index': la
+    primera portada o, si no hay, la primera imagen); la nueva, de tipo «Portada». Las
+    demás imágenes no se tocan. Reglas: docs/MOD_MUSICA.md §6.
+
+    Attributes:
+        data: Los bytes de la imagen nueva, ya preparada ('cover_image.prepare_cover');
+            None para borrar la carátula.
+        mime: Su tipo («image/jpeg» o «image/png»); vacío al borrar.
+
+    Raises:
+        ValueError: Si la imagen está vacía o su tipo no es uno de 'COVER_MIMES'.
+    """
+
+    data: bytes | None
+    mime: str = ""
+
+    def __post_init__(self) -> None:
+        if self.data is not None and (not self.data or self.mime not in COVER_MIMES):
+            raise ValueError(f"Carátula no válida: {len(self.data)} bytes, «{self.mime}»")
+
+    @property
+    def removes(self) -> bool:
+        """True si borra la carátula."""
+        return self.data is None
+
+
 @dataclass(slots=True)
 class PreparedWrite:
     """Lo preparado para escribir un archivo, lo común; cada familia lo amplía con lo suyo
@@ -137,12 +174,19 @@ class FormatWriter(ABC):
 
     @abstractmethod
     def prepare(
-        self, path: Path, wanted: dict[str, Any], current: TagSet, target: TagSet
+        self,
+        path: Path,
+        wanted: dict[str, Any],
+        current: TagSet,
+        target: TagSet,
+        cover: CoverEdit | None = None,
     ) -> PreparedWrite | None:
         """Prepara lo editado y lo que se espera encontrar después; None si el archivo ya
-        tenía lo pedido (entonces no se toca).
+        tenía lo pedido (entonces no se toca). 'cover': la carátula editada, o None si no
+        se toca.
 
         Raises:
+            UnsupportedAudioWriteError: Si la familia todavía no escribe carátulas.
             AudioWriteError: Si no se puede escribir sin perder algo. Los errores de
                 mutagen o del disco salen tal cual: el motor los da como 'AudioWriteError'.
         """

@@ -34,6 +34,8 @@ CÓMO ESCRIBE (docs/MOD_MUSICA.md, «Cómo se escribe en MP4»; acordado con el 
        pista...), y que cada trozo de audio, leído a través de sus tablas, es idéntico
        aunque esté en otro sitio.
 
+1.2.0 Acepta la carátula editada ('cover', MUS 9.2a), pero todavía no la escribe
+      ('UnsupportedAudioWriteError'; en MUS 9.2b).
 1.1.0 El comentario, con los saltos de línea de Windows («\r\n», como Mp3tag:
       'tag_map.tag_text'; MUS 7.1c).
 1.0.0 Primera versión (28/11/2026; docs/MOD_MUSICA.md, paso MUS 6.4).
@@ -42,7 +44,7 @@ Prueba: la del motor, de punta a punta con M4A mínimos:
     python -m core.audio.tag_writer
 """
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 __all__ = ["Mp4Writer"]
 
 # Librerías estándar
@@ -61,7 +63,13 @@ from mutagen.mp4 import MP4, Atoms
 from core.audio.tag_map import COMMENT, GENRE, MP4_GENRE_NUMBER, PAIR, tag_field, tag_text
 from core.audio.tag_reader import AudioTags, tags_from_mp4
 from core.audio.tag_set import TagSet
-from core.audio.write_base import AudioWriteError, FormatWriter, PreparedWrite
+from core.audio.write_base import (
+    AudioWriteError,
+    CoverEdit,
+    FormatWriter,
+    PreparedWrite,
+    UnsupportedAudioWriteError,
+)
 
 # La etiqueta de esta familia (no hay nada que elegir en las Opciones)
 _MP4_TAGS = TagSet(mp4=True)
@@ -104,8 +112,17 @@ class Mp4Writer(FormatWriter):
         return _MP4_TAGS
 
     def prepare(
-        self, path: Path, wanted: dict[str, Any], current: TagSet, target: TagSet
+        self,
+        path: Path,
+        wanted: dict[str, Any],
+        current: TagSet,
+        target: TagSet,
+        cover: CoverEdit | None = None,
     ) -> PreparedWrite | None:
+        if cover is not None:  # la carátula de esta familia, en MUS 9.2b
+            raise UnsupportedAudioWriteError(
+                f"Todavía no se escribe la carátula de «{path.name}» (de momento, solo la de los MP3)"
+            )
         audio = mutagen.File(path)
         if not isinstance(audio, MP4):
             raise AudioWriteError(f"«{path.name}» ya no es un M4A")
