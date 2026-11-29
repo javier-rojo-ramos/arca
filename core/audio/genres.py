@@ -9,6 +9,8 @@ Uso:
     GENRE_LIST[1]                  # Genre(name='Rock clásico', number=1, english='Classic Rock')
     id3v1_number("Rock clásico")   # 1 (también «Classic Rock» o «rock clasico»)
     id3v1_number("Opera Pop")      # None: no está en la lista
+    genre_choices(["Rock", "Opera Pop"])
+        # (('Opera Pop', 'Rock'), ('A capela', 'Acid', ...)): las dos partes del desplegable
 
 CÓMO SE USA EL GÉNERO (decidido con el autor el 29/11/2026; docs/DECISIONES.md):
     - En el archivo se escribe el TEXTO, tal cual se ve («Rock clásico»), nunca el número de
@@ -27,22 +29,28 @@ El número de ID3v1 de un nombre ('id3v1_number') reconoce el nombre en español
 el inglés de los 192 de ID3v1 (también los que no están en la lista), sin distinguir
 mayúsculas ni acentos.
 
+El DESPLEGABLE de la caja «Género» ('genre_choices'): primero los géneros que ya tiene el
+catálogo y, tras una raya, los de la lista que no están entre ellos; las dos partes, por
+orden alfabético (acordado con el autor el 29/11/2026).
+
 AÑADIR UN GÉNERO: una línea en '_TABLE', con su número y su nombre de ID3v1 si los tiene
 (si no, None y None: en un ID3v1 quedará sin género); si es uno de los que se quedaron
 fuera, se quita su número de '_LEFT_OUT'. La autoprueba comprueba que no se repite ni
 choca con otro.
 
+1.1.0 'genre_choices': las dos partes del desplegable de la caja «Género» (MUS 7.4b).
 1.0.0 Primera versión (29/11/2026; docs/MOD_MUSICA.md, paso MUS 7.4a).
 
 Prueba rápida (desde la raíz del proyecto):
     python -m core.audio.genres
 """
 
-__version__ = "1.0.0"
-__all__ = ["GENRE_LIST", "GENRE_NAMES", "Genre", "id3v1_number"]
+__version__ = "1.1.0"
+__all__ = ["GENRE_LIST", "GENRE_NAMES", "Genre", "genre_choices", "id3v1_number"]
 
 # Librerías estándar
 import unicodedata
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 # Librerías de terceros
@@ -244,6 +252,12 @@ def _fold(text: str) -> str:
     return "".join(char for char in decomposed if not unicodedata.combining(char)).casefold()
 
 
+def _alphabetical(name: str) -> tuple[str, str]:
+    """Clave del orden alfabético, sin mayúsculas ni acentos («Ópera», con la «o»)."""
+    # (el nombre, de segundo: dos que solo cambian en eso salen siempre en el mismo orden)
+    return _fold(name), name
+
+
 # La lista, por el número de ID3v1 (los que no lo tienen, al final)
 GENRE_LIST: tuple[Genre, ...] = tuple(
     Genre(name, number, english) for number, english, name in _TABLE
@@ -252,7 +266,7 @@ GENRE_LIST: tuple[Genre, ...] = tuple(
 # Los nombres, por orden alfabético (sin distinguir mayúsculas ni acentos): los del
 # desplegable de la caja «Género»
 GENRE_NAMES: tuple[str, ...] = tuple(
-    sorted((genre.name for genre in GENRE_LIST), key=lambda name: (_fold(name), name))
+    sorted((genre.name for genre in GENRE_LIST), key=_alphabetical)
 )
 
 # El número de ID3v1 de cada nombre, ya comparable: los 192 en inglés y los de la lista en
@@ -270,6 +284,23 @@ def id3v1_number(name: object) -> int | None:
     if not isinstance(name, str):
         return None
     return _NUMBERS.get(_fold(name))
+
+
+def genre_choices(used: Iterable[str]) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Las dos partes del desplegable de la caja «Género».
+
+    Args:
+        used: Los géneros del catálogo (uno por nombre, no «Rock; Pop»).
+
+    Returns:
+        (los del catálogo, los de la lista que no están entre ellos), cada parte por orden
+        alfabético (sin distinguir mayúsculas ni acentos) y sin repetidos. Solo se quitan
+        los IGUALES: «Opera» del catálogo y «Ópera» de la lista salen los dos, para que se
+        pueda elegir la forma de la lista (y dos formas en el catálogo se ven).
+    """
+    in_use = {name.strip() for name in used if isinstance(name, str) and name.strip()}
+    others = (name for name in GENRE_NAMES if name not in in_use)
+    return tuple(sorted(in_use, key=_alphabetical)), tuple(others)
 
 
 if __name__ == "__main__":
@@ -319,5 +350,16 @@ if __name__ == "__main__":
     assert id3v1_number("Psychadelic") is None  # la errata original: mutagen no la tiene
     assert id3v1_number("Opera Pop") is None and id3v1_number("Pop Folk") is None
     assert id3v1_number("") is None and id3v1_number(None) is None and id3v1_number(17) is None
+
+    # --- El desplegable: los del catálogo (por orden alfabético) y después los de la lista
+    # que no están entre ellos; solo se quitan los iguales
+    used_part, list_part = genre_choices(["Rock", "Pop", "Opera", "Rock", " ", "rock "])
+    assert used_part == ("Opera", "Pop", "Rock", "rock"), used_part
+    assert "Rock" not in list_part and "Pop" not in list_part
+    assert "Ópera" in list_part  # no es igual que «Opera»: se puede elegir
+    assert list_part[0] == "A capela" and "Rock clásico" in list_part
+    assert len(list_part) == len(GENRE_NAMES) - 2  # «Rock» y «Pop», ya arriba
+    assert list(list_part) == sorted(list_part, key=_alphabetical)
+    assert genre_choices([]) == ((), GENRE_NAMES)
 
     print("Autoprueba finalizada correctamente.")

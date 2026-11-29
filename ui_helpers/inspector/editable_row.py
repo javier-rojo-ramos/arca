@@ -30,6 +30,13 @@ Como en la caja de palabras clave ('keyword_editor_section.py'), las teclas se a
 en subclases ('keyPressEvent') y salir de la caja para abrir su menú contextual
 ('PopupFocusReason') no cuenta como salir.
 
+La caja de una línea puede tener una LISTA de sugerencias (la de 'choice_value.py', MUS
+7.4b: su 'popup'). Mientras está abierta, Intro, Tab y Esc son para ella (las atiende
+'QCompleter'; la caja no aplica ni deshace), y salir de la caja no aplica; ↓, Alt+↓ y F4
+piden abrirla ('list_requested').
+
+1.6.0 La caja de una línea, preparada para una lista de sugerencias ('popup',
+      'list_requested', 'chose_with_tab'; MUS 7.4b): las cajas sin lista, igual.
 1.5.0 Ctrl+Intro, también salto de línea en la caja de varias líneas, como Mayús+Intro (la
       de Mp3tag; pedido por el autor el 28/11/2026).
 1.4.0 El aviso de 'reject', propio ('_Notice', con la paleta y el marco de los textos
@@ -52,11 +59,11 @@ Prueba rápida (sin ventana; necesita PySide6):
     python -m ui_helpers.inspector.editable_row
 """
 
-__version__ = "1.5.0"
+__version__ = "1.6.0"
 __all__ = ["MULTI_LINE_ROWS", "REJECT_NOTICE_MS", "EditableValue"]
 
 # Librerías de terceros (Qt)
-from qtpy.QtCore import QPoint, Qt, QTimer, Signal
+from qtpy.QtCore import QEvent, QPoint, Qt, QTimer, Signal
 from qtpy.QtGui import QFocusEvent, QHideEvent, QKeyEvent, QPaintEvent, QPalette, QShowEvent
 from qtpy.QtWidgets import (
     QLabel,
@@ -80,20 +87,56 @@ MULTI_LINE_ROWS = 3
 _ENTER_KEYS = (Qt.Key.Key_Return, Qt.Key.Key_Enter)
 # Con Intro, hacen un salto de línea en la caja de varias líneas (sin ellas, Intro aplica)
 _NEW_LINE_MODIFIERS = Qt.KeyboardModifier.ShiftModifier | Qt.KeyboardModifier.ControlModifier
+# Con la lista de sugerencias abierta, son para ella (las atiende 'QCompleter')
+_POPUP_KEYS = (*_ENTER_KEYS, Qt.Key.Key_Tab, Qt.Key.Key_Backtab, Qt.Key.Key_Escape)
 
 # Cuánto tiempo se ve el aviso de un valor no válido (milisegundos)
 REJECT_NOTICE_MS = 6000
 
 
 class _LineEditor(QLineEdit):
-    """Caja de una línea: Intro aplica, Esc deshace, salir aplica."""
+    """Caja de una línea: Intro aplica, Esc deshace, salir aplica. Con una lista de
+    sugerencias abierta ('popup'), sus teclas son para ella (ver el docstring del módulo)."""
 
     enter_pressed = Signal()
     commit_requested = Signal()  # al salir de la caja
     revert_requested = Signal()
     focused = Signal()
+    list_requested = Signal()  # ↓, Alt+↓ o F4, en una caja con lista
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.popup: QWidget | None = None  # la lista de sugerencias, si la caja tiene una
+        self.chose_with_tab = False  # la última tecla que atendió la lista fue Tab
+
+    def popup_visible(self) -> bool:
+        """True si la caja tiene una lista de sugerencias y está abierta."""
+        try:
+            return self.popup is not None and self.popup.isVisible()
+        except RuntimeError:
+            return False  # la lista ya no existe (al cerrar, puede destruirse antes)
+
+    def event(self, event: QEvent) -> bool:
+        # 'QCompleter' reenvía aquí cada tecla ANTES de atenderla y solo la atiende si la
+        # caja no la acepta: con la lista abierta, Intro, Tab y Esc se ignoran (Intro no
+        # aplica: la lista elige; Esc no deshace: la cierra). Va aquí y no en
+        # 'keyPressEvent' porque Tab cambia de caja antes de llegar allí
+        if (
+            event.type() == QEvent.Type.KeyPress
+            and self.popup_visible()
+            and isinstance(event, QKeyEvent)
+            and event.key() in _POPUP_KEYS
+        ):
+            self.chose_with_tab = event.key() == Qt.Key.Key_Tab
+            event.ignore()
+            return False
+        return super().event(event)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
+        if self.popup is not None and _asks_for_list(event):
+            event.accept()
+            self.list_requested.emit()
+            return
         if event.key() in _ENTER_KEYS:
             event.accept()
             self.enter_pressed.emit()
@@ -110,9 +153,20 @@ class _LineEditor(QLineEdit):
 
     def focusOutEvent(self, event: QFocusEvent) -> None:
         super().focusOutEvent(event)
-        # Abrir el menú contextual de la caja no es salir de ella
-        if event.reason() != Qt.FocusReason.PopupFocusReason:
+        # Abrir el menú contextual de la caja, o su lista, no es salir de ella
+        if event.reason() != Qt.FocusReason.PopupFocusReason and not self.popup_visible():
             self.commit_requested.emit()
+
+
+def _asks_for_list(event: QKeyEvent) -> bool:
+    """↓ (sin modificadores o con Alt) o F4: las teclas que abren un desplegable."""
+    modifiers = event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
+    if event.key() == Qt.Key.Key_F4:
+        return modifiers == Qt.KeyboardModifier.NoModifier
+    return event.key() == Qt.Key.Key_Down and modifiers in (
+        Qt.KeyboardModifier.NoModifier,
+        Qt.KeyboardModifier.AltModifier,
+    )
 
 
 class _TextEditor(QPlainTextEdit):
@@ -552,7 +606,49 @@ if __name__ == "__main__":
     assert not notice.isVisible()
     print("7. Valor no válido: vuelve al de antes, con su aviso, aunque cambie el foco")
 
-    for widget in (line, text, nested, focused):
+    # 8. Con una lista de sugerencias: abierta, Intro, Tab y Esc son para ella (la caja ni
+    #    aplica ni deshace); salir no aplica; ↓, Alt+↓ y F4 la piden. Sin lista, como antes
+    received.clear()
+    listed = EditableValue()
+    listed.committed.connect(received.append)
+    listed.set_value("Rock")
+    box = listed.editor()
+    requests: list[bool] = []
+    box.list_requested.connect(lambda: requests.append(True))
+    QTest.keyClick(box, Qt.Key.Key_Down)
+    assert requests == []  # sin lista, ↓ no pide nada
+    popup = QWidget()
+    popup.resize(50, 50)
+    box.popup = popup
+    for key, modifiers in (
+        (Qt.Key.Key_Down, Qt.KeyboardModifier.NoModifier),
+        (Qt.Key.Key_Down, Qt.KeyboardModifier.AltModifier),
+        (Qt.Key.Key_F4, Qt.KeyboardModifier.NoModifier),
+    ):  # fmt: skip
+        QTest.keyClick(box, key, modifiers)
+    QTest.keyClick(box, Qt.Key.Key_Up)
+    QTest.keyClick(box, Qt.Key.Key_Down, Qt.KeyboardModifier.ControlModifier)
+    assert requests == [True, True, True], requests
+    popup.show()
+    box.setText("Ro")
+    for key in (Qt.Key.Key_Return, Qt.Key.Key_Tab, Qt.Key.Key_Escape):
+        press = QKeyEvent(QEvent.Type.KeyPress, key, Qt.KeyboardModifier.NoModifier)
+        box.event(press)  # lo que hace 'QCompleter' con cada tecla
+        assert not press.isAccepted(), key
+        assert box.chose_with_tab == (key == Qt.Key.Key_Tab)
+    assert received == [] and listed.text() == "Ro"  # ni aplica ni deshace
+    box.focusOutEvent(QFocusEvent(QEvent.Type.FocusOut, Qt.FocusReason.MouseFocusReason))
+    assert received == []  # con la lista abierta, salir no aplica
+    popup.hide()
+    box.focusOutEvent(QFocusEvent(QEvent.Type.FocusOut, Qt.FocusReason.MouseFocusReason))
+    assert received == ["Ro"]  # cerrada, sí
+    press = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier)
+    box.event(press)  # cerrada, Intro es de la caja
+    assert press.isAccepted()
+    popup.deleteLater()
+    print("8. Con una lista: sus teclas, abierta; ↓, Alt+↓ y F4 la piden")
+
+    for widget in (line, text, nested, focused, listed):
         widget.deleteLater()
     app.processEvents()
     print("Autoprueba finalizada correctamente.")

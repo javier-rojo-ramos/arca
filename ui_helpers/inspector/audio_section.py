@@ -39,6 +39,11 @@ antes se pregunta (el aviso «Edición múltiple» de «Metadatos»; con «Cance
 junto a la caja, sin preguntar ni guardar nada. Al refrescar, lo que el usuario está
 escribiendo no se pisa. Los datos técnicos, de debajo de la raya, de solo lectura.
 
+LA CAJA «GÉNERO» tiene su lista (MUS 7.4b; 'choice_value.ChoiceValue'): una flecha que
+abre los géneros del catálogo y, tras una raya, los de la lista de géneros
+('core/audio/genres.py'), y sugerencias al escribir (con varios géneros, del que se está
+escribiendo). Los géneros del catálogo llegan con los datos ('AudioStats.catalog_genres').
+
 Los valores NO están en el resumen de la selección: la sección los pide con
 'data_request' ('core/catalog/audio_stats.fetch_audio_stats', en segundo plano) y los
 escribe en 'show_data'. Mientras llegan, se ven los anteriores (sin parpadeo).
@@ -48,6 +53,8 @@ sección no cambia de alto al pasar de una canción a otra. «Artista del álbum
 etiqueta más larga del inspector, ensancha la columna de etiquetas de todas las
 secciones (aceptado por el autor el 26/11/2026).
 
+1.2.0 La caja «Género», con la lista de géneros: flecha, desplegable y sugerencias
+      (MUS 7.4b).
 1.1.1 La pista y el disco, «03/12» (sin espacios, pedido por el autor).
 1.1.0 Los diez campos de la canción, editables (MUS 7.1c): cajas, también con varias
       canciones («Varios» y el aviso «Edición múltiple»). Autoprueba sin ventana.
@@ -57,7 +64,7 @@ Prueba rápida (sin ventana; necesita PySide6):
     python -m ui_helpers.inspector.audio_section
 """
 
-__version__ = "1.1.1"
+__version__ = "1.2.0"
 __all__ = ["AudioSection"]
 
 # Librerías estándar
@@ -71,6 +78,8 @@ from qtpy.QtWidgets import QVBoxLayout, QWidget
 # Módulos del proyecto
 from config.app_config import config
 from config.app_constants import SETTING_CONFIRM_MULTI_EDIT
+from core.audio.genres import genre_choices
+from core.audio.tag_map import MULTI_VALUE_SEPARATOR
 from core.catalog.audio_stats import AudioStats, fetch_audio_stats
 from core.catalog.libraries import Library
 from core.catalog.media_queries import update_metadata_fields
@@ -84,6 +93,7 @@ from ui_helpers.inspector.base_section import (
     InspectorSection,
     set_secondary_text,
 )
+from ui_helpers.inspector.choice_value import ChoiceValue
 from ui_helpers.inspector.editable_row import EditableValue
 from ui_helpers.inspector.formatting import (
     format_audio_format,
@@ -115,6 +125,8 @@ _FIELD_ROWS: tuple[tuple[str, str], ...] = (
 
 # La caja de varias líneas (las demás, de una)
 _MULTILINE_KEYS = frozenset({"comment"})
+# La caja con su lista (MUS 7.4b)
+_GENRE_KEY = "genre"
 
 # Partes de «Calidad» que se comparan entre las canciones (la tasa va aparte: intervalo)
 _QUALITY_KEYS = ("bitrate_mode", "sample_rate", "bit_depth", "channels")
@@ -144,7 +156,11 @@ class AudioSection(InspectorSection):
         self._editors: dict[str, EditableValue] = {}
         for key, label in _FIELD_ROWS:
             multiline = key in _MULTILINE_KEYS
-            editor = EditableValue(multiline=multiline)
+            if key == _GENRE_KEY:
+                # Varios géneros, separados con «;» (el «; » de siempre, escrito a mano o no)
+                editor = ChoiceValue(separator=MULTI_VALUE_SEPARATOR.strip())
+            else:
+                editor = EditableValue(multiline=multiline)
             self._grid.add_editor_row(label, editor, align_top=multiline)
             editor.committed.connect(partial(self._on_committed, key, label, editor))
             self._editors[key] = editor
@@ -194,6 +210,9 @@ class AudioSection(InspectorSection):
                 continue
             text, mixed = editor_text(key, stats.value(key))
             editor.set_value(text, mixed=mixed)
+        genre = self._editors[_GENRE_KEY]
+        if isinstance(genre, ChoiceValue):
+            genre.set_choices(*genre_choices(stats.catalog_genres))
         self._show_duration(stats)
         self._show_field(self._format, stats.value("format"), format_audio_format)
         self._show_quality(stats)
@@ -312,6 +331,8 @@ if __name__ == "__main__":
     assert list(section._editors) == [key for key, _label in _FIELD_ROWS]
     assert section._editors["comment"].editor().__class__.__name__ == "_TextEditor"
     assert section._editors["title"].editor().__class__.__name__ == "_LineEditor"
+    assert isinstance(section._editors["genre"], ChoiceValue)  # con su lista
+    assert not isinstance(section._editors["album"], ChoiceValue)
     edits: list[tuple[Any, Any]] = []
     section.edit_requested.connect(lambda function, arguments: edits.append((function, arguments)))
     asked: list[tuple[str, int, str | None]] = []
@@ -334,8 +355,13 @@ if __name__ == "__main__":
         "year": FieldValue(VALUE, ("2001-01-01 00:00:00", "year")),
         "track": FieldValue(MIXED), "disc": FieldValue(VALUE, (1, 2)),
         "comment": FieldValue(VALUE, ("Una\nDos",)),
-    }))  # fmt: skip
+    }, catalog_genres=("Rock", "Pop Folk")))  # fmt: skip
     boxes = section._editors
+    # La lista de «Género»: los del catálogo, por orden alfabético, y después los demás
+    genre_box = boxes["genre"]
+    assert isinstance(genre_box, ChoiceValue)
+    assert genre_box._used == ("Pop Folk", "Rock") and genre_box._others[0] == "A capela"
+    assert "Rock" not in genre_box._others
     assert boxes["artist"].text() == "Estopa" and boxes["year"].text() == "2001"
     assert boxes["disc"].text() == "01/2" and boxes["comment"].text() == "Una\nDos"
     assert boxes["title"].mixed and boxes["track"].mixed and boxes["genre"].text() == ""

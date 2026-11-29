@@ -18,6 +18,9 @@ juntan:
     - La DURACIÓN se SUMA ('with_duration' dice cuántas la tienen).
     - La TASA DE BITS: la mínima y la máxima (con varias canciones, la fila «Calidad»
       enseña el intervalo; con una, las dos son la misma).
+    - Los GÉNEROS DEL CATÁLOGO (de todas las canciones, no solo de las seleccionadas), uno
+      por nombre y de más a menos usado: el desplegable de la caja «Género» (MUS 7.4b). Es
+      una consulta de milisegundos; así, uno recién escrito sale a la siguiente.
 
 Solo cuentan las canciones con sus datos ya leídos (una fila en 'audio_details'); los
 demás 'id' se ignoran.
@@ -32,15 +35,17 @@ Uso (el inspector lo lanza con 'execute_async'):
     stats = fetch_audio_stats(conn, [12, 15])
     stats.count, stats.duration_s, stats.bitrate_min, stats.bitrate_max
     stats.value("album")          # FieldValue(VALUE, ('Destrangis',)) o MIXED o EMPTY
+    stats.catalog_genres          # ('Rock', 'Pop', 'Chillout', ...)
 
+1.1.0 'catalog_genres': los géneros del catálogo, para la caja «Género» (MUS 7.4b).
 1.0.0 Primera versión (26/11/2026; docs/MOD_MUSICA.md, paso MUS 2.1).
 
 Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.audio_stats
 """
 
-__version__ = "1.0.0"
-__all__ = ["FIELD_KEYS", "AudioStats", "fetch_audio_stats"]
+__version__ = "1.1.0"
+__all__ = ["FIELD_KEYS", "AudioStats", "fetch_audio_stats", "fetch_catalog_genres"]
 
 # Librerías estándar
 import sqlite3
@@ -48,6 +53,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 # Módulos del proyecto
+from core.audio.tag_map import normalize_values
 from core.catalog.media_types import MediaType
 from core.catalog.selection_metadata import FieldSource, FieldValue, fetch_field_values
 
@@ -89,6 +95,8 @@ class AudioStats:
         with_duration: Cuántas tienen duración.
         bitrate_min: Tasa de bits más baja, en bits por segundo (None si ninguna la tiene).
         bitrate_max: Tasa de bits más alta.
+        catalog_genres: Los géneros de todas las canciones del catálogo, uno por nombre y
+            de más a menos usado (ver 'fetch_catalog_genres').
     """
 
     count: int = 0
@@ -97,6 +105,7 @@ class AudioStats:
     with_duration: int = 0
     bitrate_min: int | None = None
     bitrate_max: int | None = None
+    catalog_genres: tuple[str, ...] = ()
 
     def value(self, key: str) -> FieldValue:
         """El valor de un campo (vacío si no se ha pedido o no hay canciones)."""
@@ -139,7 +148,23 @@ def fetch_audio_stats(conn: sqlite3.Connection, media_ids: Sequence[int]) -> Aud
         with_duration=with_duration,
         bitrate_min=lowest,
         bitrate_max=highest,
+        catalog_genres=fetch_catalog_genres(conn),
     )
+
+
+def fetch_catalog_genres(conn: sqlite3.Connection) -> tuple[str, ...]:
+    """Los géneros de todas las canciones del catálogo, uno por nombre (los de «Rock; Pop»,
+    por separado) y de más a menos usado (a igualdad, por orden alfabético)."""
+    counts: dict[str, int] = {}
+    rows = conn.execute(
+        "SELECT genre, COUNT(*) FROM audio_details WHERE genre IS NOT NULL GROUP BY genre"
+    )
+    for text, count in rows:
+        # Guardados con el separador de siempre ('normalize_values', «; ») y sin vacíos
+        for name in (normalize_values(text) or "").split(";"):
+            if name.strip():
+                counts[name.strip()] = counts.get(name.strip(), 0) + count
+    return tuple(sorted(counts, key=lambda name: (-counts[name], name.casefold(), name)))
 
 
 if __name__ == "__main__":
@@ -226,6 +251,16 @@ if __name__ == "__main__":
     for nothing in ([], [4], [5], [999]):
         empty = fetch_audio_stats(db, nothing)
         assert empty == AudioStats() and empty.value("album") == FieldValue(EMPTY), nothing
+
+    # --- Los géneros del catálogo, de todas las canciones: uno por nombre, de más a menos
+    assert one.catalog_genres == ("Pop Folk",)  # el MP3 no tiene género
+    db.execute("UPDATE audio_details SET genre = 'Rock; Pop' WHERE media_id = 3")
+    db.execute("INSERT INTO audio_details(media_id, genre) VALUES (4, 'Rock;Blues;')")
+    genres = fetch_catalog_genres(db)
+    assert genres == ("Pop Folk", "Rock", "Blues", "Pop"), genres  # a igualdad, alfabético
+    assert fetch_audio_stats(db, [3]).catalog_genres == fetch_catalog_genres(db)
+    db.execute("DELETE FROM audio_details WHERE media_id = 4")
+    db.execute("UPDATE audio_details SET genre = NULL WHERE media_id = 3")
 
     # --- Muchos 'id' (más de los que caben en una consulta)
     assert fetch_audio_stats(db, [*range(1000, 2500), 1, 2]) == fetch_audio_stats(db, [1, 2])
