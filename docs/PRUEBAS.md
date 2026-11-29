@@ -194,6 +194,7 @@ python -m ui_helpers.layout.section_registry                   (registro de secc
 python -m ui_helpers.layout.section_layout                     (colocación de las secciones: mover, ocultar, plegar, restaurar, guardar y fusionar con el registro; sin Qt)
 python -m ui_helpers.layout.section_layout_model               (el modelo: guarda y avisa en cada cambio, con una configuración de mentira; sin ventana)
 python -m ui_helpers.inspector.editable_row                    (cajas editables; con una lista de sugerencias abierta, sus teclas; sin ventana)
+python -m ui_helpers.inspector.unapplied_edit                  (salir de una caja con un cambio sin aplicar: aplicar, preguntar o nada según por qué y a dónde va el foco; la pregunta con su opción, «Varios» y «No volver a mostrar»; sin ventana ni settings.json)
 python -m ui_helpers.inspector.choice_value                    (la caja con lista: las sugerencias sin mayúsculas ni acentos, con «;» las del valor que se escribe, Intro, Tab, Esc, lo escrito tal cual, la lista entera con su raya y el actual, el clic en una fila, F4, la flecha que cierra, «Varios»; sin ventana)
 python -m ui_helpers.inspector.formatting
 python -m ui_helpers.inspector.keyword_editor_section

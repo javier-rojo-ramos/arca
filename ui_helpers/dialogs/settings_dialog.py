@@ -22,6 +22,9 @@ leerlo en 'load()' y guardarlo en 'save()' (y añadir la clave a
 
 Los cambios se guardan solo al pulsar "Aceptar"; "Cancelar" no guarda nada.
 
+1.9.0 "Metadatos": opción «Preguntar antes de guardar metadatos modificados al salir
+      del editor» (el aviso «Metadatos modificados»; SETTING_CONFIRM_UNAPPLIED_EDIT;
+      GEN 22). Textos del autor.
 1.8.0 Sección «Música», detrás de «Tracks» (la etiqueta preferida de los MP3; en su propio
       archivo: 'music_settings_page.py'; docs/MOD_MUSICA.md, MUS 6.1d).
 1.7.2 La negrita de sus textos con HTML ('<b>'), en SemiBold (600) con
@@ -50,7 +53,7 @@ Los cambios se guardan solo al pulsar "Aceptar"; "Cancelar" no guarda nada.
 1.1.0 Sección "Catálogo": mostrar o no los elementos de las subcarpetas.
 """
 
-__version__ = "1.8.0"
+__version__ = "1.9.0"
 __all__ = [
     "PAGES",
     "CatalogPage",
@@ -92,6 +95,7 @@ from qtpy.QtWidgets import (
 from config import app_paths
 from config.app_constants import (
     SETTING_CONFIRM_MULTI_EDIT,
+    SETTING_CONFIRM_UNAPPLIED_EDIT,
     SETTING_GPU_RENDERING,
     SETTING_MAP_CACHE_MB,
     SETTING_MAP_GPU_RENDERING,
@@ -341,13 +345,32 @@ class MetadataPage(SettingsPage):
             )
         )
 
+        # El aviso «Metadatos modificados» (GEN 22; textos del autor)
+        self.check_confirm_unapplied_edit = QCheckBox(
+            "Preguntar antes de guardar metadatos modificados al salir del editor"
+        )
+        self.body.addWidget(self.check_confirm_unapplied_edit)
+        self.body.addWidget(
+            self.make_help_label(
+                "Si se modifica un metadato en el editor y, sin pulsar Intro ni Tab, se hace "
+                "clic fuera de él (en otra tarjeta, en la barra, en el mapa...), se pregunta si "
+                "se guarda el cambio."
+            )
+        )
+
     def load(self) -> None:
         self._load_bool(SETTING_WRITE_USER_DATA_TO_FILES, self.check_write_files, True)
         self._load_bool(SETTING_CONFIRM_MULTI_EDIT, self.check_confirm_multi_edit, True)
+        self._load_bool(
+            SETTING_CONFIRM_UNAPPLIED_EDIT, self.check_confirm_unapplied_edit, True
+        )
 
     def save(self) -> set[str]:
         changed = self._save_bool(SETTING_WRITE_USER_DATA_TO_FILES, self.check_write_files)
         changed |= self._save_bool(SETTING_CONFIRM_MULTI_EDIT, self.check_confirm_multi_edit)
+        changed |= self._save_bool(
+            SETTING_CONFIRM_UNAPPLIED_EDIT, self.check_confirm_unapplied_edit
+        )
         return changed
 
 

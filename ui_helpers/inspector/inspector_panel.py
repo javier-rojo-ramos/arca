@@ -48,6 +48,8 @@ Las secciones que no tienen nada que mostrar para lo seleccionado se ocultan ent
 El título de cada sección puede cambiar con lo que se ve ('InspectorSection.title_for'):
 p. ej. «SELECCIÓN» con algo seleccionado y «SELECCIÓN (VISTA ACTUAL)» sin selección.
 
+1.11.0 El panel marca la zona «dentro del editor» ('unapplied_edit.mark_edit_scope'):
+       pasar de una caja a otra no pregunta; salir fuera, sí (GEN 22).
 1.10.0 Sección «Carátula» (MUS 9.1) y lo que necesitan las secciones con imágenes de la
        caché: 'bind_thumbnails', 'thumbnails_changed' y 'shutdown'.
 1.9.0 Sección «Audio» (MUS 2.1).
@@ -78,7 +80,7 @@ El aspecto se define en la hoja de estilos global (ui_helpers/helpers/ui_theme.p
 nombres de objeto 'scroll_inspector', 'widget_inspector_content' y los 'lbl_inspector_*'.
 """
 
-__version__ = "1.10.0"
+__version__ = "1.11.0"
 __all__ = ["DEFAULT_SECTIONS", "InspectorPanel"]
 
 # Librerías estándar
@@ -103,6 +105,7 @@ from ui_helpers.inspector.keyword_list_section import KeywordListSection
 from ui_helpers.inspector.metadata_section import MetadataSection
 from ui_helpers.inspector.selection_section import SelectionSection
 from ui_helpers.inspector.track_section import TrackSection
+from ui_helpers.inspector.unapplied_edit import mark_edit_scope
 from ui_helpers.layout.section_layout_model import SectionLayoutModel
 from ui_helpers.layout.section_registry import Sidebar
 from ui_helpers.widgets.collapsible_section import CollapsibleSection
@@ -151,6 +154,9 @@ class InspectorPanel(QWidget):
             sections: Qué secciones lleva y en qué orden (por defecto, 'DEFAULT_SECTIONS').
         """
         super().__init__(parent)
+        # Lo de dentro es «el editor»: salir de una caja con un cambio sin aplicar hacia
+        # otra cosa del panel lo aplica; hacia fuera, pregunta ('unapplied_edit')
+        mark_edit_scope(self)
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)

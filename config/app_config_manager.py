@@ -5,6 +5,8 @@ cargar, guardar y mantener la configuración de la aplicación en un archivo JSO
 
 En DEFAULTS se establecen las variables que se guardarán en el archivo JSON.
 
+1.24 Se añade 'confirm_unapplied_edit' (aviso «Metadatos modificados» del inspector;
+      GEN 22).
 1.23 Se añaden 'audio_id3_version' y 'audio_include_id3v1' (la etiqueta preferida de los
       MP3; Opciones > Música).
 1.22 Se añaden 'map_search_history' (las últimas búsquedas de la caja del mapa) y
@@ -35,7 +37,7 @@ En DEFAULTS se establecen las variables que se guardarán en el archivo JSON.
 1.01 Se modifica el método 'set' para evitar restauraciones parciales.
 """
 
-__version__ = "1.23"
+__version__ = "1.24"
 __all__ = ["ConfigManager"]
 
 # Librerías estándar
@@ -55,6 +57,7 @@ from config.app_constants import (
     SETTING_AUDIO_ID3_VERSION,
     SETTING_AUDIO_INCLUDE_ID3V1,
     SETTING_CONFIRM_MULTI_EDIT,
+    SETTING_CONFIRM_UNAPPLIED_EDIT,
     SETTING_FILTER_METADATA_HEIGHT,
     SETTING_FILTER_PRESETS,
     SETTING_GEOCODING_URL,
@@ -101,6 +104,9 @@ class ConfigManager:
         # Preguntar antes de poner el mismo metadato a varios archivos que lo tienen distinto
         # (aviso «Edición múltiple»; Opciones > Metadatos)
         SETTING_CONFIRM_MULTI_EDIT: True,
+        # Preguntar antes de guardar un metadato modificado al salir del inspector sin
+        # pulsar Intro ni Tab (aviso «Metadatos modificados»; Opciones > Metadatos)
+        SETTING_CONFIRM_UNAPPLIED_EDIT: True,
         # Al elegir una carpeta, mostrar también sus subcarpetas (Opciones > Catálogo)
         SETTING_SHOW_SUBFOLDER_ITEMS: True,
         # Lo desplegado en la barra lateral, por catálogo (ver CatalogSidebar.save_state)

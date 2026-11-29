@@ -82,6 +82,13 @@ De [MOD_TRACKS.md](MOD_TRACKS.md) §10, «Después (sin fecha)»:
 - **GEN 8.3** Descarga de zonas para usarlas sin conexión.
 - **GEN 8.5** Rellenar la ubicación a partir del GPS (geocodificación inversa; anotado por el autor el 23/11/2026). Sobre los archivos elegidos y a petición, nunca al importar; las coordenadas cercanas, agrupadas en una sola petición, con caché en disco (las condiciones de Nominatim, en [TRAMPAS.md](TRAMPAS.md)); por la cola de cambios del inspector, como el mapa. Usa el mismo cliente (`geocoding_client.py`) y el mismo reparto de la dirección (`geocoding.address_from_nominatim`, provisional hasta este paso). En España, la inversa de CartoCiudad (`reverseGeocode`) da la dirección oficial del portal más cercano (hasta 350 m; probada el 23/11/2026): conviene usarla allí y Nominatim fuera. **Por decidir**: si rellena solo los campos vacíos o también los que tienen valor; el idioma del país («España» o «Spain»); el código de país (hoy, en mayúsculas); las comunidades de una sola provincia (Nominatim da «Comunidad de Madrid»; en las fotos del autor, «Madrid»). Mejor después de `GEN 15.4`: un trabajo largo ocuparía uno de los hilos de la base de datos.
 
+### Fase GEN 22 — Cambios sin aplicar en el inspector
+
+Acordado con el autor el 29/11/2026 ([DECISIONES.md](DECISIONES.md)): al salir de una caja del inspector con un cambio sin pulsar Intro, con Tab o a otra caja se guarda; con un clic fuera del inspector, se pregunta («Metadatos modificados»); a otro programa, nada.
+
+- ~~**GEN 22.1** Las cajas de «Metadatos» y «Audio» (`editable_row.py`, `unapplied_edit.py`), con su opción en Opciones > Metadatos~~ (hecho el 29/11/2026).
+- **GEN 22.2** La caja de «Palabras clave» (`keyword_editor_section.py`), con la misma regla.
+
 ### Fase GEN 10 — Optimizaciones (cuando se midan)
 
 Pedir a ExifTool solo las etiquetas necesarias, `-stay_open` o varios procesos; un grupo de hilos propio para los trabajos (hoy comparten los 4 del gestor de BD: metadatos o escritura, miniaturas y añadir carpeta pueden ocupar 3 a la vez); más índices (p. ej. por valoración).

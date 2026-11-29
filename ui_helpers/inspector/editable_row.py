@@ -11,7 +11,10 @@ común a todas:
       la selección ('mixed'), el texto de la caja es «Varios», en gris (como Lightroom): al
       entrar se selecciona entero y lo que se escribe lo sustituye.
     - Intro o salir de la caja: si el texto ha cambiado, señal 'committed(valor)' (None =
-      vacío). Un «Varios» sin tocar no cambia nada; borrado, sí (vaciar en todos). Quien
+      vacío). Al salir, según a dónde ('unapplied_edit.leave_action', GEN 22): con Tab
+      o a otra caja del inspector, se aplica; fuera del inspector, antes se pregunta
+      («Metadatos modificados»: 'confirm_unapplied'; con «Cancelar», la caja vuelve);
+      a otro programa, otra ventana o un menú, nada (al volver se sigue escribiendo). Un «Varios» sin tocar no cambia nada; borrado, sí (vaciar en todos). Quien
       la usa decide y responde con 'mark_applied()' (se aplica), 'revert()' (no) o
       'reject(aviso)' (no vale: vuelve y muestra el aviso debajo de la caja, unos
       segundos; es propio, '_Notice', no un texto emergente de Qt). Con
@@ -35,6 +38,10 @@ La caja de una línea puede tener una LISTA de sugerencias (la de 'choice_value.
 'QCompleter'; la caja no aplica ni deshace), y salir de la caja no aplica; ↓, Alt+↓ y F4
 piden abrirla ('list_requested').
 
+1.7.0 Salir de la caja con un cambio sin aplicar, según a dónde ('unapplied_edit',
+      GEN 22): a otra caja del inspector o con Tab, se aplica; fuera del inspector, se
+      pregunta («Metadatos modificados»; con «Cancelar», vuelve); a otro programa,
+      otra ventana o un menú, nada (antes se aplicaba).
 1.6.0 La caja de una línea, preparada para una lista de sugerencias ('popup',
       'list_requested', 'chose_with_tab'; MUS 7.4b): las cajas sin lista, igual.
 1.5.0 Ctrl+Intro, también salto de línea en la caja de varias líneas, como Mayús+Intro (la
@@ -59,13 +66,17 @@ Prueba rápida (sin ventana; necesita PySide6):
     python -m ui_helpers.inspector.editable_row
 """
 
-__version__ = "1.6.0"
+__version__ = "1.7.0"
 __all__ = ["MULTI_LINE_ROWS", "REJECT_NOTICE_MS", "EditableValue"]
+
+# Librerías estándar
+from collections.abc import Callable
 
 # Librerías de terceros (Qt)
 from qtpy.QtCore import QEvent, QPoint, Qt, QTimer, Signal
 from qtpy.QtGui import QFocusEvent, QHideEvent, QKeyEvent, QPaintEvent, QPalette, QShowEvent
 from qtpy.QtWidgets import (
+    QApplication,
     QLabel,
     QLineEdit,
     QPlainTextEdit,
@@ -79,6 +90,7 @@ from qtpy.QtWidgets import (
 
 # Módulos del proyecto
 from ui_helpers.inspector.metadata_fields import MIXED_TEXT
+from ui_helpers.inspector.unapplied_edit import ASK, STAY, confirm_unapplied, leave_action
 
 # Líneas a la vista de una caja de varias líneas (decidido por el autor: 3 fijas, así la
 # sección no cambia de alto)
@@ -108,6 +120,7 @@ class _LineEditor(QLineEdit):
         super().__init__(parent)
         self.popup: QWidget | None = None  # la lista de sugerencias, si la caja tiene una
         self.chose_with_tab = False  # la última tecla que atendió la lista fue Tab
+        self.leaving_outside = False  # el 'commit_requested' en curso es al salir fuera
 
     def popup_visible(self) -> bool:
         """True si la caja tiene una lista de sugerencias y está abierta."""
@@ -153,9 +166,23 @@ class _LineEditor(QLineEdit):
 
     def focusOutEvent(self, event: QFocusEvent) -> None:
         super().focusOutEvent(event)
-        # Abrir el menú contextual de la caja, o su lista, no es salir de ella
-        if event.reason() != Qt.FocusReason.PopupFocusReason and not self.popup_visible():
-            self.commit_requested.emit()
+        if self.popup_visible():
+            return  # abrir su lista no es salir de la caja
+        _request_commit(self, event)
+
+
+def _request_commit(editor: "_LineEditor | _TextEditor", event: QFocusEvent) -> None:
+    """Al salir de la caja: pide aplicar, salvo que no sea dejarla (otro programa, otra
+    ventana, un menú: 'STAY'); 'leaving_outside' dice si se va fuera del inspector ('ASK').
+    Qt ya ha puesto como 'focusWidget' a dónde va el foco."""
+    action = leave_action(editor, event.reason(), QApplication.focusWidget())
+    if action == STAY:
+        return
+    editor.leaving_outside = action == ASK
+    try:
+        editor.commit_requested.emit()
+    finally:
+        editor.leaving_outside = False
 
 
 def _asks_for_list(event: QKeyEvent) -> bool:
@@ -177,6 +204,10 @@ class _TextEditor(QPlainTextEdit):
     commit_requested = Signal()  # al salir de la caja
     revert_requested = Signal()
     focused = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.leaving_outside = False  # el 'commit_requested' en curso es al salir fuera
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         if event.key() in _ENTER_KEYS:
@@ -201,8 +232,7 @@ class _TextEditor(QPlainTextEdit):
 
     def focusOutEvent(self, event: QFocusEvent) -> None:
         super().focusOutEvent(event)
-        if event.reason() != Qt.FocusReason.PopupFocusReason:
-            self.commit_requested.emit()
+        _request_commit(self, event)
 
 
 class _Notice(QLabel):
@@ -263,6 +293,9 @@ class EditableValue(QWidget):
         self._updating = False  # el texto lo está poniendo el programa
         self._busy = False  # avisando de un cambio (p. ej. con un aviso abierto)
         self._notice: _Notice | None = None  # el aviso de 'reject' (se crea al usarlo)
+        # Pregunta si se guarda un cambio al salir fuera del inspector ('mixed' -> sí/no).
+        # Se puede sustituir (p. ej. en las pruebas)
+        self.confirm_unapplied: Callable[[bool], bool] = self._ask_unapplied
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -383,17 +416,27 @@ class EditableValue(QWidget):
             self._busy = False
 
     def _on_commit_requested(self) -> None:
-        """Intro o salir de la caja: avisa si el texto ha cambiado."""
+        """Intro o salir de la caja: avisa si el texto ha cambiado. Si se sale fuera del
+        inspector, antes se pregunta (con «Cancelar», la caja vuelve a lo mostrado)."""
         if self._busy:
             return  # p. ej. el foco se va al aviso que abre quien escucha
         text = self.text()
         if text == self._shown:
             return
+        outside = getattr(self._editor, "leaving_outside", False)
         self._busy = True
         try:
+            if outside and not self.confirm_unapplied(self._mixed):
+                self.revert()
+                return
             self.committed.emit(text if text.strip() else None)
         finally:
             self._busy = False
+
+    def _ask_unapplied(self, mixed: bool) -> bool:
+        """El aviso «Metadatos modificados» ('unapplied_edit.confirm_unapplied', que recibe
+        'mixed' solo por su nombre)."""
+        return confirm_unapplied(self, mixed=mixed)
 
     def _set_mixed_style(self, mixed: bool) -> None:
         """«Varios» en gris (propiedad 'mixed' del QSS; hay que volver a aplicar el estilo)."""
@@ -648,7 +691,77 @@ if __name__ == "__main__":
     popup.deleteLater()
     print("8. Con una lista: sus teclas, abierta; ↓, Alt+↓ y F4 la piden")
 
-    for widget in (line, text, nested, focused, listed):
+    # 9. Salir con un cambio sin aplicar (GEN 22; a dónde va el foco lo decide
+    #    'unapplied_edit.leave_action', con su autoprueba): fuera del inspector, se pregunta
+    #    («Cancelar»: la caja vuelve); con Tab, se aplica; a otro programa, nada
+    received.clear()
+    edited = EditableValue()
+    edited.committed.connect(received.append)
+    asked: list[bool] = []
+    answers: list[bool] = []
+
+    def fake_confirm(mixed: bool) -> bool:
+        asked.append(mixed)
+        return answers.pop(0)
+
+    edited.confirm_unapplied = fake_confirm
+    edited.show()
+    app.processEvents()
+    ed = edited.editor()
+
+    def leave_outside() -> None:
+        ed.leaving_outside = True  # lo que pone '_request_commit' al salir fuera
+        try:
+            ed.commit_requested.emit()
+        finally:
+            ed.leaving_outside = False
+
+    edited.set_value("Rock")
+    ed.setText("")
+    answers.append(False)
+    leave_outside()
+    assert asked == [False] and received == [] and edited.text() == "Rock"  # «Cancelar»
+    ed.setText("")
+    answers.append(True)
+    leave_outside()
+    assert asked == [False, False] and received == [None]  # «Guardar»
+    edited.mark_applied()
+    edited.set_value("Rock")
+    ed.setText("Pop")
+    ed.focusOutEvent(QFocusEvent(QEvent.Type.FocusOut, Qt.FocusReason.ActiveWindowFocusReason))
+    assert received == [None] and edited.text() == "Pop"  # otro programa: se sigue
+    ed.focusOutEvent(QFocusEvent(QEvent.Type.FocusOut, Qt.FocusReason.TabFocusReason))
+    assert received == [None, "Pop"] and len(asked) == 2  # Tab: se aplica sin preguntar
+    edited.set_value("", mixed=True)
+    ed.setText("Jazz")
+    answers.append(True)
+    leave_outside()
+    assert asked[-1] is True and received[-1] == "Jazz"  # con «Varios», se le dice
+    # Y con la pregunta DE VERDAD (la de 'unapplied_edit', sustituida solo su función, con
+    # la misma firma: 'mixed', por su nombre): el 29/11/2026, una llamada con 'mixed' por
+    # posición fallaba en la aplicación y la prueba, con la falsa de arriba, no lo veía
+    real_calls: list[tuple[object, bool]] = []
+    original = globals()["confirm_unapplied"]
+
+    def same_signature(parent: QWidget, *, mixed: bool) -> bool:
+        real_calls.append((parent, mixed))
+        return True
+
+    globals()["confirm_unapplied"] = same_signature
+    try:
+        wired = EditableValue()
+        wired.committed.connect(received.append)
+        wired.set_value("Rock")
+        wired.editor().setText("Pop")
+        wired.editor().leaving_outside = True
+        wired.editor().commit_requested.emit()
+        assert real_calls == [(wired, False)] and received[-1] == "Pop", (real_calls, received)
+    finally:
+        globals()["confirm_unapplied"] = original
+        wired.editor().leaving_outside = False
+    print("9. Salir con un cambio sin aplicar: preguntar, aplicar o nada")
+
+    for widget in (line, text, nested, focused, listed, edited, wired):
         widget.deleteLater()
     app.processEvents()
     print("Autoprueba finalizada correctamente.")

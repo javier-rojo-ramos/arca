@@ -15,6 +15,7 @@ Incluye:
 __all__ = [
     "AppIcons",
     "SETTING_CONFIRM_MULTI_EDIT",
+    "SETTING_CONFIRM_UNAPPLIED_EDIT",
     "SETTING_INSPECTOR_METADATA_PRESET",
     "SETTING_INSPECTOR_SECTIONS",
     "SETTING_FILTER_METADATA_HEIGHT",
@@ -145,6 +146,10 @@ SETTING_INSPECTOR_METADATA_PRESET = "inspector_metadata_preset"
 # Preguntar antes de poner el mismo metadato (título, pie...) a varios archivos que tienen
 # valores distintos (aviso «Edición múltiple»; False = «No volver a mostrar»). True si no consta
 SETTING_CONFIRM_MULTI_EDIT = "confirm_multi_edit"
+# Preguntar antes de guardar un metadato modificado en el inspector al salir de él sin
+# pulsar Intro ni Tab (aviso «Metadatos modificados»; GEN 22; False = «No volver a
+# mostrar»). True si no consta
+SETTING_CONFIRM_UNAPPLIED_EDIT = "confirm_unapplied_edit"
 
 # Lo plegado dentro de las secciones del inspector: hoy, solo «Últimas palabras clave»
 # ('keyword_editor.recent'). Antes guardaba también las secciones plegadas ({clave: bool}):
