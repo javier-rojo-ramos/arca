@@ -32,8 +32,10 @@ CÓMO SE ADAPTA LO EDITADO (decidido con el autor el 27/11/2026; docs/MOD_MUSICA
       empieza por un año, vacío.
     - La pista: el número, de 1 a 255 (el total no cabe); si no, sin pista.
     - El género: su número en la lista de ID3v1 (la de Winamp, 192, la misma de mutagen que
-      usa el lector), sin distinguir mayúsculas; con varios («Rock; Pop»), el primero. Si no
-      está en la lista («Pop Folk», «BSO»), sin género.
+      usa el lector), por su nombre en inglés o por el español de la lista de géneros de la
+      aplicación ('genres.py': «Rock clásico» o «Classic Rock», 1; «BSO», 24), sin
+      distinguir mayúsculas ni acentos; con varios («Rock; Pop»), el primero. Si no es
+      ninguno de los dos («Pop Folk», «Opera Pop»), sin género.
 SOLO CAMBIA LO EDITADO: lo demás se queda como estaba en el archivo, byte a byte en el
 contenido (también un texto en otra codificación o un género fuera de la lista). La única
 excepción la pone el formato: si se añade una pista a un ID3v1.0 con un comentario de más de
@@ -45,13 +47,15 @@ ya adaptado, no contra el editado.
 
 No se lee ni se toca la etiqueta ampliada «TAG+» (227 bytes antes del ID3v1; muy rara).
 
+1.1.0 El género, también por su nombre en español de la lista de géneros ('genres.py') y
+      sin distinguir acentos (29/11/2026; MUS 7.4a).
 1.0.0 Primera versión (27/11/2026; docs/MOD_MUSICA.md, paso MUS 6.1b).
 
 Prueba rápida (desde la raíz del proyecto):
     python -m core.audio.id3v1
 """
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 __all__ = [
     "ID3V1_FIELDS",
     "ID3V1_SIZE",
@@ -76,6 +80,7 @@ from typing import Any
 from mutagen._constants import GENRES
 
 # Módulos del proyecto
+from core.audio.genres import id3v1_number
 from core.audio.tag_map import MULTI_VALUE_SEPARATOR
 
 # Tamaño de la etiqueta y su marca
@@ -108,8 +113,6 @@ _EQUIVALENTS: dict[int, str] = str.maketrans({
 _UNKNOWN = "?"
 # El año al principio de una fecha
 _YEAR_PATTERN = re.compile(r"\s*(\d{4})")
-# El número de cada género de la lista, sin distinguir mayúsculas
-_GENRE_NUMBERS: dict[str, int] = {name.casefold(): number for number, name in enumerate(GENRES)}
 
 
 @dataclass(frozen=True, slots=True)
@@ -284,11 +287,13 @@ def _without_accent(character: str) -> str:
 
 def genre_index(value: object) -> int:
     """El byte del género de un texto: su número en la lista de ID3v1 (con varios, el
-    primero), sin distinguir mayúsculas; 'NO_GENRE' si no está o no hay."""
+    primero), por su nombre en inglés o en español ('genres.id3v1_number', sin distinguir
+    mayúsculas ni acentos); 'NO_GENRE' si no es ninguno de los dos o no hay."""
     if value is None:
         return NO_GENRE
     first = str(value).split(MULTI_VALUE_SEPARATOR, 1)[0].strip()
-    return _GENRE_NUMBERS.get(first.casefold(), NO_GENRE)
+    number = id3v1_number(first)
+    return NO_GENRE if number is None else number
 
 
 def _year(value: object) -> str:
@@ -358,6 +363,11 @@ if __name__ == "__main__":
     assert genre_index("rock") == 17 and genre_index("Rock; Pop") == 17
     assert genre_index("Pop Folk") == NO_GENRE and genre_index(None) == NO_GENRE
     assert genre_index("Hip-Hop") == 7 and genre_index("Psybient") == 191
+    # En español (la lista de 'genres.py') y sin distinguir acentos
+    assert genre_index("Rock clásico") == 1 and genre_index("rock clasico; Pop") == 1
+    assert genre_index("BSO") == 24 and genre_index("Ópera") == genre_index("opera") == 103
+    assert genre_index("Opera Pop") == NO_GENRE
+    assert apply_changes(None, {"genre": "Electrónica"}).genre == 52
     assert _year("2001-05-04") == "2001" and _year("1999") == "1999"
     assert _year("abc") == "" and _year(None) == "" and _year("01/02/2003") == ""
     assert _track((3, 12)) == 3 and _track((None, 12)) is None and _track((300, None)) is None

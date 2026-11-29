@@ -9,7 +9,9 @@
 
 ## Pendiente de verificar en Windows (lo último entregado)
 
-Nada por ahora: lo último entregado está verificado (29/11/2026).
+| Entrega | Qué comprobar |
+|---|---|
+| **`MUS 7.4a`: la lista de géneros** (29/11/2026; `core/audio/genres.py` 1.0.0, `id3v1` 1.1.0) | Nada que ver en la aplicación: la lista se verá en la caja «Género» con `7.4b`. Si se quiere, repasar los nombres en `core/audio/genres.py` (`_TABLE`) |
 
 ## Comprobaciones sueltas
 
@@ -202,6 +204,7 @@ Detalles concretos de entregas ya verificadas que todavía no se han mirado. Se 
 
 Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HISTORIAL.md](HISTORIAL.md)).
 
+- 29/11/2026: verificado Ctrl+Intro en las cajas de varias líneas. Acordada la lista de géneros (`MUS 7.4`): en español, una selección de la de ID3v1, y en el archivo el texto tal cual, nunca el número «(17)». Hecho `MUS 7.4a`: la lista (158 géneros, `core/audio/genres.py`), que el ID3v1 usa también para los nombres en español («Rock clásico» es el 1). Nada cambia en la aplicación hasta `7.4b`.
 - 28/11/2026: verificado `MUS 7.1c` (en la aplicación y en Mp3tag). En las cajas de varias líneas (el comentario de «Audio» y el pie de «Metadatos»), Ctrl+Intro hace también un salto de línea, como en Mp3tag (Mayús+Intro sigue valiendo).
 - 28/11/2026: al probar `MUS 7.1c`, el autor vio tres cosas. Un año no válido no avisaba: el aviso salía, pero Qt lo ocultaba al instante porque aplicar cambia el foco (pasaba también en el GPS de «Metadatos»); ahora el aviso de las cajas es propio (`editable_row` 1.4.0). La pista, en la caja, «03/12» (antes «03 / 12»). Y un comentario de dos líneas salía pegado en Mp3tag: Mp3tag usa «\r\n» (comprobado en una copia); ahora se escribe así y, al leer, los dos saltos son «\n» (las canciones se releen una vez al abrir el catálogo).
 - 28/11/2026: verificado `MUS 7.1b` (Mp3tag). Hecho `MUS 7.1c`: la sección «Audio» del inspector es editable, con una canción o con varias, como «Metadatos»: cajas (el comentario, de tres líneas), el año como año, la pista y el disco con su total y dos cifras («03 / 12»), varios valores con «; », los avisos acordados si algo no vale y «Edición múltiple» con «Varios». Con él, `MUS 7.1` completo: lo que se edita en el inspector va a las etiquetas de la canción.
@@ -211,4 +214,3 @@ Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HIST
 - 28/11/2026: hecho `MUS 6.3b`: FLAC, Ogg Vorbis y Opus escriben lo editado en sus comentarios Vorbis (`vorbis_writer.py`), con las reglas acordadas (los otros nombres de cada campo, al día; la pista y su total; varios valores); comprobado que el audio no cambia (las tramas del FLAC, los paquetes del Ogg). Probado con archivos mínimos y con copias de 3 FLAC y 3 Ogg del autor.
 - 28/11/2026: verificados `MUS 6.1d` y `MUS 6.2b`. Acordados el orden (`MUS 6.3`, Vorbis, y `6.4`, MP4, antes de editar en el inspector: así no hay que migrar nada) y las reglas de Vorbis. Hecho `MUS 6.3a`: el motor de escritura, por familias (lo común en `tag_writer.py`; el MP3, en `id3_writer.py`). Nada cambia.
 - 28/11/2026: verificado `MUS 6.2a`. Hecho `MUS 6.2b`: el MP3 es el primer formato partido (lo editado de sus etiquetas, en el propio archivo; la valoración, la marca, el color y las palabras clave, en el `.arca.json`), con su escritor en la cola de escritura y la etiqueta preferida de las Opciones. Nada lo edita todavía (`MUS 7`). Probado de ida y vuelta (autoprueba) y con copias de tres canciones del autor.
-- 28/11/2026: acordado con el autor el plan de `MUS 6.2` (el escritor de MP3 en la cola), en dos pasos, y sus decisiones (el año, con `MUS 7.1` y como un año; el total, solo con el número; un MP3 sin leer espera a su primera lectura). Hecho `MUS 6.2a`: «¿su destino es `FOLDER_FILE`?» respondía a la vez a tres preguntas y, con el MP3 partido (etiquetas en el archivo, valoración en el `.arca.json`), al recrear el catálogo se habría perdido su valoración; ahora son preguntas separadas en `policy.py`. Nada cambia.

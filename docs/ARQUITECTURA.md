@@ -296,6 +296,7 @@ core/
     tag_map.py                       ► TABLA campo ↔ etiqueta (ID3, Vorbis, MP4): TAG_FIELDS (la misma para leer y, desde MUS 6, para escribir), MULTI_VALUE_SEPARATOR («; »)
     tag_reader.py                      read_audio -> AudioInfo: campos (AudioTags), datos técnicos aparte (AudioTechnical), tipo de etiqueta e imágenes sin sus bytes (AudioPicture, con su tamaño leído con Pillow); tags_from_id3/vorbis/mp4, sin archivo
     id3v1.py                           El ID3v1 (los 128 bytes del final de un MP3): parse_id3v1, build_id3v1 y apply_changes (solo lo editado, adaptado a sus límites: Latin-1, 30 caracteres, género de la lista)
+    genres.py                          La lista de géneros (MUS 7.4): GENRE_LIST (158, en español, con su número y su nombre de ID3v1), GENRE_NAMES (por orden alfabético, para la caja «Género») e id3v1_number (el número de un nombre, en español o en inglés)
     tag_writer.py                    ► ESCRIBIR las etiquetas de una canción (write_tags): el recorrido común (la familia del archivo, en qué etiquetas, el temporal, comprobar y sustituir conservando la fecha de creación); lo usa la cola de escritura (core/userdata/audio_writer.py)
     write_base.py                      Lo común a las familias de etiquetas: FormatWriter (la interfaz de una familia), PreparedWrite, TagWriteResult, los errores y clean_changes (lo editado, comprobado)
     id3_writer.py                      La familia ID3 (MP3): Id3Writer, con el ID3v2 sin convertir, el ID3v1 y su comprobación (marco a marco y el audio)
