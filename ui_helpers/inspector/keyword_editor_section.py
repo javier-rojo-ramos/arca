@@ -16,7 +16,10 @@ Como el panel «Palabras clave» de Lightroom, pero en una sola caja:
     - La caja muestra las palabras de lo seleccionado separadas por comas; las que no
       tienen todos llevan un asterisco. Si dos palabras se llaman igual, con su ruta
       («Amigos > Ana»).
-    - Se edita como texto y se aplica al pulsar Intro o al salir de la caja (Esc deshace):
+    - Se edita como texto y se aplica al pulsar Intro o al salir de la caja (Esc deshace;
+      al salir, según a dónde, como las demás cajas del inspector: 'unapplied_edit', GEN 22:
+      con Tab o a otra caja del inspector, se aplica; con un clic fuera, antes se pregunta,
+      «Metadatos modificados»; a otro programa, otra ventana o un menú, nada):
         · borrar una palabra la QUITA de todos los seleccionados;
         · quitarle el asterisco la ASIGNA a todos;
         · escribir una nueva la asigna a todos (si no existe, se crea; «Coche > Seat
@@ -46,9 +49,12 @@ La sección no toca la base de datos: lee con 'data_request'
 ('keywords.fetch_keyword_editor_data') y pide los cambios con 'edit_requested'
 ('keywords.apply_keyword_changes'), que atiende el controlador del inspector.
 
-Solo aparece en el módulo Imagen ('modules'); en los demás está la de solo lectura
-('keywords_section.py').
+Está en todos los módulos, también el Catálogo (desde la 1.3.0).
 
+1.4.0 Salir de la caja con un cambio sin aplicar, según a dónde (GEN 22.2;
+      'unapplied_edit'): con Tab o a otra caja del inspector, se aplica; con un clic fuera
+      del inspector, se pregunta («Metadatos modificados»; con «Cancelar», vuelve lo que
+      había); a otro programa, otra ventana o un menú, nada (antes se aplicaba).
 1.3.3 Sin margen propio arriba (antes, 6): los 8 px desde la cabecera los pone ya el cuerpo
       de la sección, en todas (26/11/2026). Se ve igual.
 1.3.2 La caja, a 8 px de la cabecera de la sección (antes, 4), como de los lados.
@@ -61,11 +67,11 @@ Solo aparece en el módulo Imagen ('modules'); en los demás está la de solo le
       no mete un salto de línea ni deja la lista a la vista); al abrirse la lista no se
       aplica lo escrito; la lista se cierra al aplicar. El árbol pasa a su propia sección.
 
-Prueba rápida de la lógica (sin Qt):
+Prueba rápida (sin ventana; necesita PySide6):
     python -m ui_helpers.inspector.keyword_editor_section
 """
 
-__version__ = "1.3.3"
+__version__ = "1.4.0"
 __all__ = ["KeywordEditorSection", "KeywordTextEdit", "completion_names", "current_token_bounds"]
 
 # Librerías estándar
@@ -76,7 +82,7 @@ from typing import Any
 # Librerías de terceros (Qt)
 from qtpy.QtCore import QStringListModel, Qt, QTimer, Signal
 from qtpy.QtGui import QFocusEvent, QKeyEvent, QKeySequence, QShortcut, QTextCursor
-from qtpy.QtWidgets import QCompleter, QPlainTextEdit, QVBoxLayout, QWidget
+from qtpy.QtWidgets import QApplication, QCompleter, QPlainTextEdit, QVBoxLayout, QWidget
 
 # Módulos del proyecto
 from config.app_config import config
@@ -96,6 +102,7 @@ from core.catalog.keywords import (
 )
 from core.catalog.selection_summary import SelectionSummary
 from ui_helpers.inspector.base_section import InspectorSection
+from ui_helpers.inspector.unapplied_edit import ASK, STAY, confirm_unapplied, leave_action
 from ui_helpers.widgets.recent_keywords import RecentKeywords
 
 # Atajo para ir a la caja de texto (el de Lightroom para «Añadir palabras clave»)
@@ -162,6 +169,7 @@ class KeywordTextEdit(QPlainTextEdit):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._completer: QCompleter | None = None
+        self.leaving_outside = False  # el 'commit_requested' en curso es al salir fuera
 
     def set_completer(self, completer: QCompleter) -> None:
         """La lista de sugerencias de la caja (para saber si está abierta)."""
@@ -203,9 +211,19 @@ class KeywordTextEdit(QPlainTextEdit):
     def focusOutEvent(self, event: QFocusEvent) -> None:  # nombre de Qt
         super().focusOutEvent(event)
         # Al abrirse la lista de sugerencias la caja pierde el foco: eso no es salir
-        if event.reason() == Qt.FocusReason.PopupFocusReason or self.popup_visible():
+        if self.popup_visible():
             return
-        self.commit_requested.emit()
+        # Según a dónde va el foco (GEN 22; Qt ya lo ha puesto como 'focusWidget'): a otro
+        # programa, otra ventana, un menú o la lista ('PopupFocusReason'), nada; fuera del
+        # inspector, se aplica preguntando antes ('leaving_outside')
+        action = leave_action(self, event.reason(), QApplication.focusWidget())
+        if action == STAY:
+            return
+        self.leaving_outside = action == ASK
+        try:
+            self.commit_requested.emit()
+        finally:
+            self.leaving_outside = False
 
 
 class KeywordEditorSection(InspectorSection):
@@ -220,6 +238,9 @@ class KeywordEditorSection(InspectorSection):
         self._selection = SelectionKeywords()      # lo que muestra la caja
         self._shown_text = ""                      # el texto tal como se puso
         self._updating = False                     # el texto lo está poniendo el programa
+        # Pregunta si se guarda un cambio al salir fuera del inspector (sí/no). Se puede
+        # sustituir (p. ej. en las pruebas)
+        self.confirm_unapplied: Callable[[], bool] = self._ask_unapplied
 
         layout = QVBoxLayout(self)
         # A los lados, los de las filas de las demás secciones ('InfoGrid'). Arriba, nada:
@@ -315,6 +336,11 @@ class KeywordEditorSection(InspectorSection):
             # Solo cambió la forma (espacios, mayúsculas...): se vuelve a mostrar bien
             self._set_text(self._shown_text)
             return
+        # Al salir fuera del inspector sin aplicar, antes se pregunta (GEN 22); con
+        # «Cancelar», la caja vuelve a lo que había
+        if self._text.leaving_outside and not self.confirm_unapplied():
+            self.revert_text()
+            return
         self.edit_requested.emit(apply_keyword_changes, (list(self._ids), changes))
         # Hasta que llegue la respuesta, se queda lo escrito; al refrescar se pone limpio
         self._shown_text = text
@@ -340,6 +366,11 @@ class KeywordEditorSection(InspectorSection):
     # -------------------------------------------------------------------------
     # Interno
     # -------------------------------------------------------------------------
+
+    def _ask_unapplied(self) -> bool:
+        """El aviso «Metadatos modificados» ('unapplied_edit.confirm_unapplied', que recibe
+        'mixed' solo por su nombre; aquí no hay «Varios»: las palabras de unos llevan «*»)."""
+        return confirm_unapplied(self, mixed=False)
 
     def _on_recent_clicked(self, keyword_id: int, assign: bool) -> None:
         """Botón de «Últimas palabras clave»: ponerla a todos o quitarla de todos."""
@@ -428,8 +459,16 @@ class KeywordEditorSection(InspectorSection):
 
 
 if __name__ == "__main__":
-    # Autoprueba de la lógica (no necesita Qt real). Desde la raíz del proyecto:
-    #     python -m ui_helpers.inspector.keyword_editor_section
+    # Autoprueba sin ventana (plataforma 'offscreen' de Qt; no se escribe settings.json).
+    # Desde la raíz del proyecto:  python -m ui_helpers.inspector.keyword_editor_section
+    import os
+    import sys
+
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+    from qtpy.QtCore import QEvent
+
+    # 1. La lógica de las sugerencias
     tree = (
         KeywordTreeNode(1, "Amigos", 0, 0, False, (KeywordTreeNode(2, "Ana", 0, 0, False, ()),)),
         KeywordTreeNode(3, "Coche", 0, 0, False, (KeywordTreeNode(4, "Opel Astra", 0, 0, False, ()),)),
@@ -441,4 +480,81 @@ if __name__ == "__main__":
     assert current_token_bounds("Playa, Opel", 11) == (7, 11)
     assert current_token_bounds("Opel", 4) == (0, 4)
     assert current_token_bounds("Playa,", 6) == (6, 6)
+    print("1. Las sugerencias y la palabra que se está escribiendo")
+
+    # 2. Salir de la caja con un cambio sin aplicar (GEN 22; a dónde va el foco lo decide
+    #    'unapplied_edit.leave_action', con su autoprueba): fuera del inspector, se
+    #    pregunta («Cancelar»: vuelve lo que había); con Tab, se aplica; a otro programa,
+    #    nada; si solo cambió la forma, no se pregunta
+    app = QApplication.instance() or QApplication(sys.argv)
+    edits: list[tuple[Any, Any]] = []
+    asked: list[bool] = []
+    answers: list[bool] = []
+
+    def fake_confirm() -> bool:
+        asked.append(True)
+        return answers.pop(0)
+
+    section = KeywordEditorSection()
+    section.edit_requested.connect(lambda function, arguments: edits.append((function, arguments)))
+    section.confirm_unapplied = fake_confirm
+    section.show()
+    app.processEvents()
+    box = section._text
+
+    def typed(text: str) -> None:
+        """Dos fotos sin palabras y, en la caja, 'text' escrito sin aplicar."""
+        section._ids = (1, 2)
+        section._selection = SelectionKeywords(total=2)
+        section._set_text("")
+        box.setPlainText(text)
+
+    def leave_outside() -> None:
+        box.leaving_outside = True  # lo que pone 'focusOutEvent' al salir fuera
+        try:
+            box.commit_requested.emit()
+        finally:
+            box.leaving_outside = False
+
+    def leave(reason: Qt.FocusReason) -> None:
+        box.focusOutEvent(QFocusEvent(QEvent.Type.FocusOut, reason))
+
+    typed("Playa")
+    answers.append(False)
+    leave_outside()
+    assert asked == [True] and edits == [] and box.toPlainText() == ""  # «Cancelar»
+    typed("Playa")
+    answers.append(True)
+    leave_outside()
+    assert len(asked) == 2 and len(edits) == 1  # «Guardar»
+    assert edits[-1][0] is apply_keyword_changes and edits[-1][1][0] == [1, 2]
+    typed("Playa")
+    leave(Qt.FocusReason.ActiveWindowFocusReason)
+    assert len(edits) == 1 and box.toPlainText() == "Playa"  # otro programa: se sigue
+    leave(Qt.FocusReason.TabFocusReason)
+    assert len(edits) == 2 and len(asked) == 2  # Tab: se aplica sin preguntar
+    typed("  ")
+    leave_outside()
+    assert len(asked) == 2 and len(edits) == 2  # solo la forma: ni pregunta ni cambia
+    # Y con la pregunta DE VERDAD (la de 'unapplied_edit', sustituida solo su función, con
+    # su misma firma: 'mixed', por su nombre; ver 'editable_row', prueba 9)
+    real_calls: list[tuple[object, bool]] = []
+    original = globals()["confirm_unapplied"]
+
+    def same_signature(parent: QWidget, *, mixed: bool) -> bool:
+        real_calls.append((parent, mixed))
+        return True
+
+    globals()["confirm_unapplied"] = same_signature
+    try:
+        section.confirm_unapplied = section._ask_unapplied
+        typed("Nieve")
+        leave_outside()
+        assert real_calls == [(section, False)] and len(edits) == 3, (real_calls, edits)
+    finally:
+        globals()["confirm_unapplied"] = original
+    print("2. Salir con un cambio sin aplicar: preguntar, aplicar o nada")
+
+    section.deleteLater()
+    app.processEvents()
     print("Autoprueba finalizada correctamente.")

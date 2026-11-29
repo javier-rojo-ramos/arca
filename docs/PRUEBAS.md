@@ -197,7 +197,7 @@ python -m ui_helpers.inspector.editable_row                    (cajas editables;
 python -m ui_helpers.inspector.unapplied_edit                  (salir de una caja con un cambio sin aplicar: aplicar, preguntar o nada según por qué y a dónde va el foco; la pregunta con su opción, «Varios» y «No volver a mostrar»; sin ventana ni settings.json)
 python -m ui_helpers.inspector.choice_value                    (la caja con lista: las sugerencias sin mayúsculas ni acentos, con «;» las del valor que se escribe, Intro, Tab, Esc, lo escrito tal cual, la lista entera con su raya y el actual, el clic en una fila, F4, la flecha que cierra, «Varios»; sin ventana)
 python -m ui_helpers.inspector.formatting
-python -m ui_helpers.inspector.keyword_editor_section
+python -m ui_helpers.inspector.keyword_editor_section         (las sugerencias; salir con un cambio sin aplicar: preguntar, «Cancelar», Tab, otro programa, solo la forma; sin ventana)
 python -m ui_helpers.inspector.keywords_section
 python -m ui_helpers.inspector.metadata_fields                 (todas las vistas sobre una foto y un vídeo de ejemplo)
 python -m ui_helpers.inspector.metadata_section                (su aviso «Edición múltiple»; sin ventana)

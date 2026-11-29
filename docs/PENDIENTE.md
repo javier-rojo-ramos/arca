@@ -87,7 +87,7 @@ De [MOD_TRACKS.md](MOD_TRACKS.md) §10, «Después (sin fecha)»:
 Acordado con el autor el 29/11/2026 ([DECISIONES.md](DECISIONES.md)): al salir de una caja del inspector con un cambio sin pulsar Intro, con Tab o a otra caja se guarda; con un clic fuera del inspector, se pregunta («Metadatos modificados»); a otro programa, nada.
 
 - ~~**GEN 22.1** Las cajas de «Metadatos» y «Audio» (`editable_row.py`, `unapplied_edit.py`), con su opción en Opciones > Metadatos~~ (hecho el 29/11/2026).
-- **GEN 22.2** La caja de «Palabras clave» (`keyword_editor_section.py`), con la misma regla.
+- ~~**GEN 22.2** La caja de «Palabras clave» (`keyword_editor_section.py`), con la misma regla~~ (hecho el 29/11/2026: `GEN 22`, completa).
 
 ### Fase GEN 10 — Optimizaciones (cuando se midan)
 
