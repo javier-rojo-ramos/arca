@@ -52,6 +52,8 @@ inspector se recalcula. «Borrar» una palabra clave llega primero como un recue
 1.5.0 Reenvía 'navigate_requested' de las secciones.
 1.4.0 Tarjetas soltadas en una sección ('drop_edit_requested'), con la comprobación de
       que son del catálogo abierto.
+1.13.0 Reenvía 'cover_requested' de la sección «Carátula» (cambiarla o borrarla, MUS 9.3b):
+       lo atiende 'controllers/cover_actions.py'.
 1.12.0 Las secciones con imágenes, con la caché de miniaturas y sus avisos ('bind_thumbnails'
        y 'thumbnails_changed' del panel); 'shutdown' (la carátula, MUS 9.1).
 1.11.0 'request_edit(..., on_done)': quien pide un cambio puede recibir su resultado al
@@ -73,7 +75,7 @@ le pasa los avisos del modelo cuando se regeneran ('thumbnails_changed'). Al cer
 aplicación, 'shutdown' para sus lecturas.
 """
 
-__version__ = "1.12.0"
+__version__ = "1.13.0"
 __all__ = ["STATE_KEY", "InspectorController"]
 
 # Librerías estándar
@@ -98,6 +100,7 @@ from ui_helpers.helpers.keyword_expansion import INSPECTOR, keyword_expansion
 from ui_helpers.helpers.keyword_menu import ask_keyword_purge, confirm_keyword_deletion
 from ui_helpers.helpers.ui_file_manager import FILE_MANAGER_NAME, reveal_in_file_manager
 from ui_helpers.helpers.ui_message import MessageBoxHelper
+from ui_helpers.inspector.cover_section import CoverSection
 from ui_helpers.inspector.inspector_panel import InspectorPanel
 from ui_helpers.models.media_grid_model import MediaGridModel
 from ui_helpers.models.media_roles import ROLE_AVAILABILITY
@@ -121,11 +124,14 @@ class InspectorController(QObject):
         edit_finished(): ha terminado un cambio (haya cambiado algún archivo o no).
         navigate_requested(object): una sección quiere que la cuadrícula muestre otro
             origen ('GridSource'); lo atiende el controlador principal (módulo activo).
+        cover_requested(object): la sección «Carátula» pide cambiarla o borrarla (un
+            'CoverRequest'); lo atiende 'controllers/cover_actions.py'.
     """
 
     user_data_changed = Signal(int)
     edit_finished = Signal()
     navigate_requested = Signal(object)
+    cover_requested = Signal(object)
 
     def __init__(
         self,
@@ -176,6 +182,9 @@ class InspectorController(QObject):
         panel.edit_requested.connect(self._on_edit_requested)
         panel.drop_edit_requested.connect(self._on_drop_edit_requested)
         panel.navigate_requested.connect(self.navigate_requested)
+        for section in panel.sections():
+            if isinstance(section, CoverSection):
+                section.cover_requested.connect(self.cover_requested)
 
         # Las secciones con imágenes (la carátula) las leen de la caché de la cuadrícula;
         # si se regeneran (o se generan las que faltaban), las vuelven a leer

@@ -41,12 +41,17 @@ Qué pasa con cada archivo:
     - No trae imagen (una canción sin carátula; 'NoImageError') -> status 2, como un fallo
                                (su tarjeta lleva el marcador y no se reintenta hasta que el
                                archivo cambie), pero SIN error en 'scan_errors': no es un error.
-                               Se cuenta aparte («sin carátula»).
+                               Se cuenta aparte («sin carátula»). Si tenía miniaturas (se le
+                               ha borrado la carátula, MUS 9.3), se BORRAN de la caché y su 'id'
+                               va en 'generated_ids', para que la tarjeta pase al marcador.
     - Ya no existe           -> 'is_missing = 1'.
     - Su unidad no está conectada -> no se toca (sigue pendiente) y se cuenta aparte.
     - La caché no se puede escribir (disco lleno...) -> el trabajo se ABORTA sin marcar nada
                                como fallido: no es culpa de los archivos.
 
+1.2.0 Un archivo que se queda sin imagen (se le ha borrado la carátula, MUS 9.3): sus
+      miniaturas de antes se borran de la caché y su 'id' va en 'generated_ids' (antes, la
+      tarjeta seguía con la carátula vieja; visto por el autor el 29/11/2026).
 1.1.0 «Sin carátula»: un archivo que no trae imagen ('NoImageError') no es un error (status
       2 sin fila en 'scan_errors'; 'ThumbnailJobResult.without_image'). Las canciones, con
       su carátula como miniatura (MUS 3.1).
@@ -55,7 +60,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m core.thumbnails.job
 """
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 __all__ = [
     "DEFAULT_BATCH_SIZE",
     "SCAN_STAGE_THUMBNAIL",
@@ -124,7 +129,9 @@ class ThumbnailJobResult:
         missing: Archivos que ya no existen en disco (marcados 'is_missing').
         skipped_offline: Archivos sin tocar porque su unidad no está conectada.
         cancelled: True si el trabajo se interrumpió antes de terminar.
-        generated_ids: 'id' de los archivos generados (para que la interfaz refresque esas tarjetas).
+        generated_ids: 'id' de los archivos cuya miniatura ha cambiado (para que la interfaz
+            refresque esas tarjetas): las generadas y las que se han quedado sin imagen
+            (sus miniaturas de antes, borradas).
         unsupported_extensions: Extensiones de los archivos 'unsupported'.
         without_image: Archivos que no traen imagen (canciones sin carátula): llevan su
             marcador; no son errores.
@@ -294,6 +301,7 @@ def generate_pending_thumbnails(
         if not rows:
             break
         last_id = rows[-1][0]
+        media_types = {row[0]: row[3] for row in rows}
 
         if cancel_event is not None and cancel_event.is_set():
             cancelled = True
@@ -314,6 +322,12 @@ def generate_pending_thumbnails(
                 if outcome.kind == _UNSUPPORTED:
                     unsupported_extensions[outcome.extension or "(sin extensión)"] += 1
                 if outcome.kind == _OK:
+                    generated_ids.append(outcome.media_id)
+                elif outcome.kind == _NO_IMAGE and cache.delete(
+                    media_types[outcome.media_id], outcome.media_id
+                ):
+                    # Tenía miniaturas (se le ha borrado la carátula): fuera de la caché, y
+                    # la interfaz vuelve a leer su tarjeta (el marcador)
                     generated_ids.append(outcome.media_id)
                 done += 1
                 _notify(progress, done, total)
@@ -834,6 +848,21 @@ if __name__ == "__main__":
             result = generate_pending_thumbnails(conn, registry=songs)
             assert (result.generated, result.without_image) == (1, 0)
             assert state(conn, "sin.mp3") == (1, THUMBNAIL_VERSION, "audio_cover", 0)
+            # Se le borra la carátula: sus miniaturas, fuera de la caché, y la tarjeta se
+            # vuelve a leer (el marcador); la que nunca tuvo, no se avisa
+            bare_id = media_id(conn, "sin.mp3")
+            assert cache.existing("audio", bare_id)
+            write_song("sin.mp3", [])
+            os.utime(music / "sin.mp3", ns=(10_000_000_000, 10_000_000_000))
+            add_folder(conn, music)
+            result = generate_pending_thumbnails(conn, registry=songs)
+            assert result.without_image == 1 and result.generated_ids == (bare_id,), result
+            assert not cache.existing("audio", bare_id)
+            assert state(conn, "sin.mp3") == (2, THUMBNAIL_VERSION, None, 0)
+            conn.execute("UPDATE media_items SET thumbnail_status = 0 WHERE id = ?", (bare_id,))
+            conn.commit()
+            again = generate_pending_thumbnails(conn, registry=songs)
+            assert again.without_image == 1 and again.generated_ids == ()  # ya no tenía
             print("10. Canciones: la carátula, con los cuatro tamaños; sin carátula, el marcador y sin error")
 
             # ---- 9. Sin orígenes registrados no se hace nada; una base en memoria se rechaza ----

@@ -30,6 +30,9 @@ Sustituye al 'QStandardItemModel' del prototipo. Qué hace:
 Reglas de hilos: todo lo de este módulo se usa desde el hilo principal, salvo
 '_LoadTask.run', que solo lee un archivo y devuelve una QImage por señal.
 
+1.18.1 Una miniatura que se vuelve a leer y ya no existe (p. ej. se le ha borrado la
+       carátula a una canción, MUS 9.3) quita la de antes: la tarjeta pasa al marcador
+       (antes seguía con la vieja; visto por el autor el 29/11/2026).
 1.18.0 Filas agrupadas ('set_grouping', 'grouping', 'group_source'; 'set_view' con
        'grouping'): la vista de álbumes de Música, una fila por álbum que representa a sus
        canciones (MUS 5.3).
@@ -69,7 +72,7 @@ Reglas de hilos: todo lo de este módulo se usa desde el hilo principal, salvo
       lateral del catálogo decide qué filas se cargan.
 """
 
-__version__ = "1.18.0"
+__version__ = "1.18.1"
 __all__ = ["QUICK_SELECTION_FIELD", "MediaGridModel"]
 
 # Librerías estándar
@@ -647,6 +650,10 @@ class MediaGridModel(QAbstractListModel):
             return
         if image.isNull():
             self._no_thumb.add(media_id)  # aún no existe (o falló): se queda el hueco
+            if self._pixmaps.pop(media_id, None) is not None:
+                # Tenía una (la de antes, que se volvía a leer) y ya no hay ninguna: p. ej. se
+                # le ha borrado la carátula. Fuera, y la tarjeta se pinta con el marcador
+                self._notify_row(row, [_DECORATION])
             return
         self._pixmaps[media_id] = (QPixmap.fromImage(image), loaded_side)
         self._pixmaps.move_to_end(media_id)

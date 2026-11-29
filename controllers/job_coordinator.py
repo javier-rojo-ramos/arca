@@ -12,7 +12,7 @@ Trabajos (su nombre en el 'JobManager' y el título de su barra en la barra de e
     files       «Moviendo archivos»          renombrar o mover archivos ('start_file_job';
                                              'core/file_ops/moves.execute_file_moves')
     covers      «Cambiando la carátula»      la carátula de unas canciones ('start_cover_job';
-                                             'core/catalog/cover_changes.change_covers')
+                                             'cover_changes.change_covers_from_image')
 
 Reglas del encadenado:
     - Al abrir un catálogo, al añadir o sincronizar una carpeta y al volver archivos que
@@ -46,6 +46,8 @@ Uso (en el controlador principal, que solo lo crea, lo conecta y le pasa cada ca
     self.job_coordinator.start_metadata()
     self.job_coordinator.detach()             # al cerrarlo (cancela lo que haya en marcha)
 
+1.3.1 'start_cover_job' recibe la imagen sin preparar (se prepara en el trabajo:
+      'change_covers_from_image'; MUS 9.3b).
 1.3.0 Trabajo 'covers' («Cambiando la carátula», MUS 9.3a): la carátula de unas canciones,
       con las mismas reglas que mover archivos ('start_cover_job', 'covers_finished',
       'covers_failed'); al terminar, la relectura de las cambiadas y sus miniaturas.
@@ -60,7 +62,7 @@ Prueba rápida (desde la raíz del proyecto; sin ventana):
     python -m controllers.job_coordinator
 """
 
-__version__ = "1.3.0"
+__version__ = "1.3.1"
 __all__ = [
     "JOB_COVERS",
     "JOB_FILES",
@@ -79,6 +81,7 @@ __all__ = [
 import time
 from collections.abc import Callable, Sequence
 from functools import partial
+from pathlib import Path
 from typing import Any
 
 # Librerías de terceros
@@ -97,8 +100,7 @@ from config.app_constants import (
 )
 from controllers.metadata_progress import MetadataProgress
 from core.audio.tag_set import TagSet, mp3_tags_from_settings
-from core.audio.write_base import CoverEdit
-from core.catalog.cover_changes import change_covers
+from core.catalog.cover_changes import change_covers_from_image
 from core.jobs.progress import JobProgress
 from core.metadata.processor import process_pending_metadata
 from core.thumbnails.job import generate_pending_thumbnails, invalidate_thumbnails
@@ -477,9 +479,10 @@ class JobCoordinator(QObject):
         if self._jobs is not None:
             self._jobs.start(JOB_FILES, job, *args, **kwargs)
 
-    def start_cover_job(self, media_ids: Sequence[int], cover: CoverEdit) -> None:
-        """Lanza el trabajo de cambiar (o borrar) la carátula de unas canciones
-        ('change_covers', con la etiqueta preferida de los MP3 de las Opciones).
+    def start_cover_job(self, media_ids: Sequence[int], image: bytes | Path | None) -> None:
+        """Lanza el trabajo de cambiar (o borrar, con 'image' None) la carátula de unas
+        canciones ('change_covers_from_image': la imagen, sus bytes o su archivo, se
+        prepara en el trabajo; con la etiqueta preferida de los MP3 de las Opciones).
 
         Con el nombre JOB_COVERS y las mismas reglas que mover archivos: mientras dura, lo
         demás espera; al terminar se avisa con 'covers_finished', se releen las canciones
@@ -488,7 +491,9 @@ class JobCoordinator(QObject):
         """
         if self._jobs is not None:
             preferred = self._preferred_mp3()
-            self._jobs.start(JOB_COVERS, change_covers, list(media_ids), cover, preferred)
+            self._jobs.start(
+                JOB_COVERS, change_covers_from_image, list(media_ids), image, preferred
+            )
 
     def _exclusive_job_running(self) -> bool:
         """True mientras se elimina o se renombran o mueven archivos (lo demás espera)."""
@@ -957,10 +962,10 @@ if __name__ == "__main__":
     #     canciones cambiadas, se releen (y después, las miniaturas); sin cambios, nada
     coordinator.covers_finished.connect(lambda result: events.append(("covers", result.changed)))
     coordinator.covers_failed.connect(lambda: events.append(("covers_failed",)))
-    edit = CoverEdit(b"jpeg", "image/jpeg")
+    edit = b"bytes de una imagen"
     coordinator.start_cover_job([3, 4], edit)
     name, function, arguments, _options = jobs.started[-1]
-    assert (name, function, arguments[:2]) == ("covers", change_covers, ([3, 4], edit))
+    assert (name, function, arguments[:2]) == ("covers", change_covers_from_image, ([3, 4], edit))
     assert isinstance(arguments[2], TagSet)  # la etiqueta preferida de las Opciones
     assert coordinator.busy_reason() == "Hay un trabajo en marcha: «Cambiando la carátula»."
     waiting_from = len(jobs.started)

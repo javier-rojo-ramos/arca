@@ -7,11 +7,13 @@ entre canción y canción. Lo lanza el coordinador de trabajos («Cambiando la c
 terminar, relee las canciones cambiadas y rehace sus miniaturas.
 
     result = change_covers(conn, [12, 15], CoverEdit(imagen, "image/jpeg"), preferida)
+    result = change_covers_from_image(conn, [12, 15], Path("portada.webp"), preferida)
     result.changed      # los 'id' cuya carátula ha cambiado
     result.unchanged    # los que ya la tenían así (el archivo no se toca)
     result.skipped      # (id, nombre, motivo): no se han intentado
     result.errors       # (id, nombre, motivo): no se ha podido (el archivo, como estaba)
     result.cancelled
+    result.image_error  # la imagen no se ha podido usar (con 'change_covers_from_image')
 
     cover_skip_reason(media_type, extension, is_missing, is_online)   # el motivo, o None
 
@@ -29,14 +31,21 @@ POR CADA CANCIÓN (docs/MOD_MUSICA.md §6, «Al guardarla»; acordado con el aut
       contenido, a NULL. Como cuando la escritura ve un cambio de fuera ('sync', 'rescan').
 Nunca lanza una excepción por una canción: lo que falla se anota y el resto sigue.
 
+LA IMAGEN SIN PREPARAR ('change_covers_from_image', MUS 9.3b): la que elige el usuario
+(un archivo, el portapapeles...) se prepara ('cover_image.prepare_cover') en el hilo del
+trabajo, no en el de la ventana: una foto grande tarda. Si no se puede usar, no se toca
+ninguna canción y el motivo va a 'image_error'.
+
+1.1.0 'change_covers_from_image': la imagen se prepara en el trabajo; 'image_error'
+      (MUS 9.3b).
 1.0.0 Primera versión (29/11/2026; docs/MOD_MUSICA.md, paso MUS 9.3a).
 
 Prueba rápida (desde la raíz del proyecto; un catálogo temporal con MP3 mínimos):
     python -m core.catalog.cover_changes
 """
 
-__version__ = "1.0.0"
-__all__ = ["CoverChangeResult", "change_covers", "cover_skip_reason"]
+__version__ = "1.1.0"
+__all__ = ["CoverChangeResult", "change_covers", "change_covers_from_image", "cover_skip_reason"]
 
 # Librerías estándar
 import sqlite3
@@ -49,6 +58,7 @@ from pathlib import Path
 from loguru import logger
 
 # Módulos del proyecto
+from core.audio.cover_image import CoverImageError, cover_from_file, prepare_cover
 from core.audio.tag_set import DEFAULT_MP3_TAGS, TagSet
 from core.audio.tag_writer import AudioWriteError, write_tags
 from core.audio.write_base import CoverEdit
@@ -73,6 +83,8 @@ class CoverChangeResult:
         skipped: (id, nombre del archivo, motivo) de los que no se han intentado.
         errors: (id, nombre del archivo, motivo) de los que no se ha podido.
         cancelled: True si se canceló (lo que faltaba, sin tocar).
+        image_error: Por qué la imagen no se ha podido usar (no se ha tocado ninguna); None
+            si se ha podido.
     """
 
     removes: bool = False
@@ -81,14 +93,17 @@ class CoverChangeResult:
     skipped: list[tuple[int, str, str]] = field(default_factory=list)
     errors: list[tuple[int, str, str]] = field(default_factory=list)
     cancelled: bool = False
+    image_error: str | None = None
 
     @property
     def has_warnings(self) -> bool:
         """True si algo no se ha podido (se avisa con otro icono)."""
-        return bool(self.errors)
+        return bool(self.errors) or self.image_error is not None
 
     def status_text(self) -> str:
         """El mensaje de la barra de estado al terminar (vacío si no había nada que hacer)."""
+        if self.image_error is not None:
+            return "La imagen no se puede usar como carátula"
         done = len(self.changed)
         if done:
             verb = "borrada" if self.removes else "cambiada"
@@ -197,6 +212,36 @@ def change_covers(
     for _media_id, name, reason in result.errors:
         logger.warning(f"Carátula: no se pudo en {name}: {reason}")
     return result
+
+
+def change_covers_from_image(
+    conn: sqlite3.Connection,
+    media_ids: Sequence[int],
+    image: bytes | Path | None,
+    preferred: TagSet = DEFAULT_MP3_TAGS,
+    *,
+    progress: Callable[[JobProgress], None] | None = None,
+    cancel_event: threading.Event | None = None,
+) -> CoverChangeResult:
+    """Lo mismo que 'change_covers', preparando antes la imagen en el hilo del trabajo.
+
+    Args:
+        image: La imagen que ha elegido el usuario (sus bytes o su archivo), sin preparar;
+            None para borrar la carátula. Si no se puede usar, no se toca ninguna canción
+            ('image_error').
+    """
+    if image is None:
+        cover = CoverEdit(None)
+    else:
+        try:
+            prepared = cover_from_file(image) if isinstance(image, Path) else prepare_cover(image)
+        except CoverImageError as error:
+            logger.warning(f"Carátula: la imagen no se puede usar: {error}")
+            return CoverChangeResult(image_error=str(error))
+        cover = CoverEdit(prepared.data, prepared.mime)
+    return change_covers(
+        conn, media_ids, cover, preferred, progress=progress, cancel_event=cancel_event
+    )
 
 
 def _songs(conn: sqlite3.Connection, media_ids: Sequence[int]) -> list[_Song]:
@@ -346,6 +391,30 @@ if __name__ == "__main__":
         assert aiff == "no se escribe la carátula de los AIFF", aiff
         assert cover_skip_reason("video", "mp4", False, True) == "no es una canción"
         print("3. Por qué no se puede")
+
+        # --- 4. Con la imagen sin preparar (MUS 9.3b): un archivo o unos bytes, preparados
+        #     en el trabajo; lo que no es una imagen, sin tocar ninguna canción
+        import io
+
+        from PIL import Image
+
+        buffer = io.BytesIO()
+        Image.new("RGB", (2400, 2400), (0, 90, 200)).save(buffer, "JPEG")
+        big_path = root / "portada_grande.jpg"
+        big_path.write_bytes(buffer.getvalue())
+        from_file = change_covers_from_image(db, [1], big_path)
+        assert from_file.changed == [1] and from_file.image_error is None
+        with Image.open(io.BytesIO(read_cover(first))) as written:
+            assert written.size == (1200, 1200)  # preparada: reducida a 1 200
+        removed_again = change_covers_from_image(db, [1], None)
+        assert removed_again.changed == [1] and read_cover(first) is None
+        bad = change_covers_from_image(db, [1, 2], b"no es una imagen")
+        assert bad.image_error and bad.changed == [] and bad.has_warnings
+        assert bad.status_text() == "La imagen no se puede usar como carátula"
+        assert read_cover(second) == jpeg  # sin tocar
+        missing_file = change_covers_from_image(db, [2], root / "no_existe.png")
+        assert missing_file.image_error and read_cover(second) == jpeg
+        print("4. Con la imagen sin preparar: un archivo, borrar y lo que no es una imagen")
         os.chmod(locked, stat.S_IREAD | stat.S_IWRITE)  # para poder borrar la carpeta
         db.close()
     print("Autoprueba finalizada correctamente.")

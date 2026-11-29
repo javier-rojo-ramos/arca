@@ -41,6 +41,7 @@ from controllers.app_modules.center_views import CenterView
 from controllers.app_modules.module_host import ModuleHost
 from controllers.app_modules.registry import create_modules
 from controllers.center_view_controller import CenterViewController
+from controllers.cover_actions import CoverActions
 from controllers.file_actions import FileActions
 from controllers.filter_controller import FilterController
 from controllers.filter_preset_controller import FilterPresetController
@@ -216,6 +217,8 @@ class MainWindowController(QMainWindow, Ui_MainWindow, WindowSnapMixin):
         self.module_host: ModuleHost | None = None
         # Inspector (panel derecho): se crea en '_configurar_modulos'
         self.inspector: InspectorController | None = None
+        # Cambiar o borrar la carátula desde el inspector (MUS 9.3b): se crea con él
+        self.cover_actions: CoverActions | None = None
         # Panel «Metadatos» de la barra de filtros (recuentos): se crea en '_conectar_filtros'
         self.metadata_filters: MetadataFilterController | None = None
         # Vista «Mapa» del centro: se crea en '_conectar_vistas'
@@ -940,6 +943,14 @@ class MainWindowController(QMainWindow, Ui_MainWindow, WindowSnapMixin):
             self.message_box,
             parent=self,
         )
+        # «Carátula»: cambiarla o borrarla (los avisos y el trabajo, en 'cover_actions.py')
+        self.cover_actions = CoverActions(
+            self.message_box,
+            self.job_coordinator,
+            busy_reason=self.remove_actions.busy_reason,
+            parent=self,
+        )
+        self.inspector.cover_requested.connect(self.cover_actions.request)
         # Lo que se cambia desde el inspector (p. ej. las palabras clave del módulo Imagen)
         # se trata como los demás cambios del usuario: escritura diferida y contadores
         self.inspector.user_data_changed.connect(self._on_user_field_saved)

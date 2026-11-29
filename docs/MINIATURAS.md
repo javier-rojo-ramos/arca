@@ -34,7 +34,7 @@ Reglas:
 
 **Estado y trabajo**: columnas en [MODELO_DE_DATOS.md](MODELO_DE_DATOS.md); flujo y regeneración en [FLUJOS.md §5](FLUJOS.md). `THUMBNAIL_VERSION` (en `generator.py`) se sube cuando cambia el RESULTADO (tamaños, calidad, formato, color, elección de la imagen de partida); la autoprueba de `job.py` avisa si se cambian tamaños, calidad o formato sin subirla.
 
-**Sin miniatura** (vídeo, ebook y track; o una foto o una canción con la miniatura pendiente de generar o con error, o una canción sin carátula): la cuadrícula dibuja un marcador por tipo y, en vídeo y audio, la duración ([FLUJOS.md §6](FLUJOS.md)). No se guarda ningún archivo por elemento.
+**Sin miniatura** (vídeo, ebook y track; o una foto o una canción con la miniatura pendiente de generar o con error, o una canción sin carátula): la cuadrícula dibuja un marcador por tipo y, en vídeo y audio, la duración ([FLUJOS.md §6](FLUJOS.md)). No se guarda ningún archivo por elemento. Si una canción se queda sin carátula (se le borra, `MUS 9.3`), el trabajo de miniaturas borra de la caché las que tenía y avisa a la cuadrícula, que pasa al marcador (`core/thumbnails/job.py` 1.2.0, `media_grid_model` 1.18.1).
 
 **Canciones** (26/11/2026, `MUS 3.1`): su carátula, con los cuatro tamaños, como las fotos (elegido por el autor, por si se amplía a 1:1). Lo que ocupa: con la música del autor (4 876 canciones con 287 carátulas distintas), unos 220–270 KB por canción con los cuatro tamaños: entre 1,1 y 1,3 GB en total; sin el de 2560, unos 730 MB; con una sola copia por carátula, unos 76 MB ([MOD_MUSICA.md](MOD_MUSICA.md) §6; la copia única, `MUS 3.3`, opcional).
 

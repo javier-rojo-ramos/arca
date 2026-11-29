@@ -9,6 +9,9 @@ Lo usa quien cambia la carátula (MUS 9.3), antes de llamar al motor de escritur
     cover.data, cover.mime                           # lo que se guarda: JPEG o PNG
     cover.width, cover.height, cover.converted       # su tamaño; si se ha convertido
     image_geometry(cover.data)                       # (ancho, alto, bits, colores)
+    is_image(Path("portada.webp"))                  # ¿es una imagen? (rápido)
+    image_size(Path("portada.webp"))                # (1500, 1000), también rápido
+    is_roughly_square((1500, 1000))                  # False: avisar antes de usarla
 
 REGLAS (acordadas con el autor el 29/11/2026; docs/MOD_MUSICA.md §6, M4):
     - Como mucho 'MAX_COVER_SIDE' (1 200 px de lado), el tamaño «Vista previa» de las
@@ -26,6 +29,11 @@ REGLAS (acordadas con el autor el 29/11/2026; docs/MOD_MUSICA.md §6, M4):
 
 Lo que no es una imagen (o está dañada) es 'CoverImageError'.
 
+1.3.0 'image_size' (el tamaño, de la cabecera) e 'is_roughly_square' (más de un 10 % de
+      diferencia entre los lados: se avisa antes de usarla; acordado con el autor el
+      29/11/2026).
+1.2.0 'is_image': si unos bytes o un archivo son una imagen, mirando solo su cabecera
+      (rápido: para avisar antes de lanzar el trabajo; MUS 9.3b).
 1.1.0 'image_geometry': el ancho, el alto, los bits por píxel y los colores de una
       imagen, lo que pide un bloque PICTURE de FLAC (MUS 9.2b).
 1.0.0 Primera versión (29/11/2026; docs/MOD_MUSICA.md, paso MUS 9.2a).
@@ -34,15 +42,19 @@ Prueba rápida (desde la raíz del proyecto; sin archivos):
     python -m core.audio.cover_image
 """
 
-__version__ = "1.1.0"
+__version__ = "1.3.0"
 __all__ = [
     "JPEG_QUALITY",
     "MAX_COVER_FILE_BYTES",
     "MAX_COVER_SIDE",
+    "SQUARE_TOLERANCE",
     "CoverImage",
     "CoverImageError",
     "cover_from_file",
     "image_geometry",
+    "image_size",
+    "is_image",
+    "is_roughly_square",
     "prepare_cover",
 ]
 
@@ -67,6 +79,10 @@ from core.thumbnails.imaging import (
 MAX_COVER_SIDE = 1200
 # Calidad del JPEG de una carátula convertida
 JPEG_QUALITY = 90
+# Una carátula es «cuadrada» si su lado mayor no pasa del menor en más de esto (un 10 %:
+# las escaneadas se pasan unos píxeles; una 3:2, un 50 %). Acordado con el autor el
+# 29/11/2026: con sus 289 carátulas distintas, 8 se pasan del 10 %
+SQUARE_TOLERANCE = 1.10
 # Un archivo más grande no se intenta abrir como carátula (bytes)
 MAX_COVER_FILE_BYTES = 100 * 1024 * 1024
 
@@ -160,6 +176,46 @@ def image_geometry(data: bytes) -> tuple[int, int, int, int]:
             return width, height, _DEPTHS.get(image.mode, 24), colors
     except (UnidentifiedImageError, OSError, ValueError, SyntaxError):
         return 0, 0, 0, 0
+
+
+def image_size(source: bytes | Path) -> tuple[int, int] | None:
+    """El ancho y el alto de una imagen (sus bytes o su archivo), mirando solo su cabecera
+    (rápido); None si no es una imagen. Tal como está guardada: un giro EXIF no cambia lo
+    alargada que es."""
+    try:
+        if isinstance(source, Path):
+            if source.stat().st_size > MAX_COVER_FILE_BYTES:
+                return None
+            with Image.open(source) as image:
+                return image.size
+        with Image.open(io.BytesIO(source)) as image:
+            return image.size
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError, SyntaxError):
+        return None
+
+
+def is_roughly_square(size: tuple[int, int]) -> bool:
+    """True si una imagen de ese tamaño es cuadrada, con 'SQUARE_TOLERANCE' de margen."""
+    width, height = size
+    if width <= 0 or height <= 0:
+        return True  # sin tamaño no se avisa
+    return max(width, height) / min(width, height) <= SQUARE_TOLERANCE
+
+
+def is_image(source: bytes | Path) -> bool:
+    """True si unos bytes o un archivo son una imagen que Pillow sabe abrir. Solo mira la
+    cabecera (no la lee entera): es rápido, para avisar en el momento de lo que no es una
+    imagen; 'prepare_cover' la lee entera después (y puede fallar si está dañada)."""
+    try:
+        if isinstance(source, Path):
+            if source.stat().st_size > MAX_COVER_FILE_BYTES:
+                return False
+            with Image.open(source):
+                return True
+        with Image.open(io.BytesIO(source)):
+            return True
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError, SyntaxError):
+        return False
 
 
 def _converted(image: Image.Image, orientation: int) -> CoverImage:
@@ -274,4 +330,24 @@ if __name__ == "__main__":
     assert image_geometry(encoded(paletted, "PNG"))[2:] == (8, 2)
     assert image_geometry(b"no es una imagen") == (0, 0, 0, 0)
     print("5. Su tamaño y profundidad")
+
+    # --- ¿Es una imagen? (solo la cabecera)
+    assert is_image(small_jpeg) and is_image(encoded(Image.new("RGB", (5, 5)), "WEBP"))
+    assert not is_image(b"no es una imagen") and not is_image(b"")
+    with tempfile.TemporaryDirectory(prefix="arca_cover_image_") as folder:
+        image_path, text_path = Path(folder) / "a.png", Path(folder) / "a.txt"
+        image_path.write_bytes(encoded(Image.new("RGB", (5, 5)), "PNG"))
+        text_path.write_text("hola")
+        assert is_image(image_path) and not is_image(text_path)
+        assert not is_image(Path(folder) / "no_existe.png")
+    print("6. ¿Es una imagen?")
+
+    # --- Su tamaño (la cabecera) y si es cuadrada, con un 10 % de margen
+    assert image_size(small_jpeg) == (600, 600) and image_size(b"nada") is None
+    assert image_size(encoded(Image.new("RGB", (1500, 1000)), "PNG")) == (1500, 1000)
+    assert is_roughly_square((600, 600)) and is_roughly_square((1200, 1100))  # 9 %
+    assert is_roughly_square((1000, 1100)) and not is_roughly_square((1200, 1080))  # 11 %
+    assert not is_roughly_square((1500, 1000)) and not is_roughly_square((1000, 1500))
+    assert is_roughly_square((0, 0))
+    print("7. Su tamaño y si es cuadrada")
     print("Autoprueba finalizada correctamente.")

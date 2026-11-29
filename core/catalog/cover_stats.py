@@ -24,19 +24,25 @@ imagen). Aquí solo se LEEN y, si hay varias canciones, se juntan con las reglas
 Solo cuentan las canciones con sus datos ya leídos (una fila en 'audio_details'); los
 demás 'id' se ignoran.
 
+PARA CAMBIARLA (MUS 9.3b), de TODOS los 'id' recibidos: 'problem', por qué no se puede
+('cover_changes.cover_skip_reason' de la primera que no se puede, con su título si son
+varias: «Vino Tinto»: su disco no está conectado (y 2 más)»; None si se puede en
+todas); y 'title', el de la canción si es una sola (para los avisos).
+
 Uso (el inspector lo lanza con 'execute_async'):
     stats = fetch_cover_stats(conn, [12, 15])
     stats.shown_id                 # 12 (o None)
     stats.cover_type               # FieldValue(VALUE, ('cover_front',)), MIXED o EMPTY
     stats.image                    # FieldValue(VALUE, ('image/jpeg', 600, 600, 25000))...
 
+1.1.0 'problem' y 'title', para cambiar la carátula (MUS 9.3b).
 1.0.0 Primera versión (26/11/2026; docs/MOD_MUSICA.md, paso MUS 9.1).
 
 Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.cover_stats
 """
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 __all__ = ["CoverStats", "fetch_cover_stats"]
 
 # Librerías estándar
@@ -46,6 +52,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 # Módulos del proyecto
+from core.catalog.cover_changes import cover_skip_reason
 from core.catalog.media_types import MediaType
 from core.catalog.selection_metadata import EMPTY, MIXED, VALUE, FieldValue
 
@@ -65,6 +72,9 @@ class CoverStats:
         cover_type: El tipo de la carátula en la selección.
         image: Formato, ancho, alto y peso de la carátula común.
         most_pictures: El mayor número de imágenes que trae una de las canciones.
+        problem: Por qué no se puede cambiar la carátula de lo seleccionado (de todos los
+            'id' recibidos); None si se puede en todas.
+        title: El título de la canción, si es una sola (vacío si son varias).
     """
 
     count: int = 0
@@ -74,6 +84,8 @@ class CoverStats:
     cover_type: FieldValue = field(default_factory=FieldValue)
     image: FieldValue = field(default_factory=FieldValue)
     most_pictures: int = 0
+    problem: str | None = None
+    title: str = ""
 
 
 def _merged(values: Sequence[Any]) -> FieldValue:
@@ -105,8 +117,9 @@ def fetch_cover_stats(conn: sqlite3.Connection, media_ids: Sequence[int]) -> Cov
             (MediaType.AUDIO.value, *chunk),
         ):
             rows[row[0]] = row[1:]
+    problem, title = _change_problem(conn, ids)
     if not rows:
-        return CoverStats()
+        return CoverStats(problem=problem)
 
     # En el orden recibido (el de la cuadrícula): la primera con la carátula común se enseña
     songs = [(media_id, rows[media_id]) for media_id in ids if media_id in rows]
@@ -128,7 +141,45 @@ def fetch_cover_stats(conn: sqlite3.Connection, media_ids: Sequence[int]) -> Cov
         cover_type=_merged(types),
         image=image_value,
         most_pictures=max((values[0] or 0 for _media_id, values in songs), default=0),
+        problem=problem,
+        title=title if len(songs) == 1 else "",
     )
+
+
+def _change_problem(conn: sqlite3.Connection, ids: Sequence[int]) -> tuple[str | None, str]:
+    """Por qué no se puede cambiar la carátula de esos 'id' (ver el docstring del archivo)
+    y el título del primero (el de la canción, si es una sola)."""
+    problems: list[tuple[str, str]] = []
+    first_title = ""
+    for start in range(0, len(ids), _CHUNK):
+        chunk = ids[start : start + _CHUNK]
+        marks = ",".join("?" * len(chunk))
+        rows = {
+            row[0]: row[1:]
+            for row in conn.execute(
+                f"""SELECT m.id, m.title, m.file_name, m.media_type, m.file_extension,
+                           m.is_missing, l.is_online
+                      FROM media_items AS m
+                      JOIN storage_locations AS l ON l.id = m.storage_location_id
+                     WHERE m.id IN ({marks})""",  # solo se interpolan '?'
+                chunk,
+            )
+        }
+        for media_id in chunk:
+            if media_id not in rows:
+                continue
+            title, name, media_type, extension, missing, online = rows[media_id]
+            first_title = first_title or title or name
+            reason = cover_skip_reason(media_type, extension, bool(missing), bool(online))
+            if reason is not None:
+                problems.append((title or name, reason))
+    if not problems:
+        return None, first_title
+    if len(ids) == 1:
+        return problems[0][1], first_title
+    name, reason = problems[0]
+    more = f" (y {len(problems) - 1} más)" if len(problems) > 1 else ""
+    return f"«{name}»: {reason}{more}", first_title
 
 
 if __name__ == "__main__":
@@ -147,9 +198,9 @@ if __name__ == "__main__":
         (tipo, formato, ancho, alto, peso y huella) o sin ella."""
         media_id = int(db.execute(
             """INSERT INTO media_items(storage_location_id, relative_path, file_name,
-                   media_type, mime_type, file_size, file_mtime_ns, title)
-               VALUES (1, ?, ?, ?, 'x', 1, 0, 't')""",
-            (name, name, media_type),
+                   media_type, mime_type, file_size, file_mtime_ns, title, file_extension)
+               VALUES (1, ?, ?, ?, 'x', 1, 0, 't', ?)""",
+            (name, name, media_type, name.rsplit(".", 1)[-1]),
         ).lastrowid)  # fmt: skip
         if media_type == "audio":
             columns = cover or (None,) * 6
@@ -173,8 +224,8 @@ if __name__ == "__main__":
     photo = add("6.jpg", "photo")
     pending = int(db.execute(  # una canción sin sus datos leídos todavía
         """INSERT INTO media_items(storage_location_id, relative_path, file_name, media_type,
-               mime_type, file_size, file_mtime_ns, title)
-           VALUES (1, '7.mp3', '7.mp3', 'audio', 'x', 1, 0, 't')"""
+               mime_type, file_size, file_mtime_ns, title, file_extension)
+           VALUES (1, '7.mp3', '7.mp3', 'audio', 'x', 1, 0, 't', 'mp3')"""
     ).lastrowid)
 
     # 1. Una canción: su carátula, su tipo y la que se enseña
@@ -210,9 +261,28 @@ if __name__ == "__main__":
     assert retyped.cover_type.state == MIXED
 
     # 7. Lo que no son canciones con sus datos, fuera; sin canciones, vacío
-    assert fetch_cover_stats(db, [first, photo, pending, 999]) == one
-    assert fetch_cover_stats(db, [photo, pending]) == CoverStats()
+    # (con lo que no es una canción, 'problem' lo dice: aquí no se mira)
+    from dataclasses import replace
+
+    assert replace(fetch_cover_stats(db, [first, photo, pending, 999]), problem=None) == one
+    assert replace(fetch_cover_stats(db, [photo, pending]), problem=None) == CoverStats()
     assert fetch_cover_stats(db, []) == CoverStats()
+
+    # 8b. Para cambiarla: por qué no se puede y el título de una sola (MUS 9.3b)
+    assert one.problem is None and one.title == "t" and album.title == ""
+    wav = add("8.wav", cover=front)
+    db.execute("UPDATE media_items SET title = 'Sonido' WHERE id = ?", (wav,))
+    assert fetch_cover_stats(db, [wav]).problem == "no se escribe la carátula de los WAV"
+    assert fetch_cover_stats(db, [wav]).title == "Sonido"
+    two_problem = fetch_cover_stats(db, [first, wav]).problem
+    assert two_problem == "«Sonido»: no se escribe la carátula de los WAV", two_problem
+    assert fetch_cover_stats(db, [first, wav, photo]).problem == (
+        "«Sonido»: no se escribe la carátula de los WAV (y 1 más)"
+    )
+    db.execute("UPDATE media_items SET is_missing = 1 WHERE id = ?", (bare,))
+    assert fetch_cover_stats(db, [bare]).problem == "no se encuentra su archivo"
+    db.execute("UPDATE media_items SET is_missing = 0 WHERE id = ?", (bare,))
+    assert fetch_cover_stats(db, [photo]) == CoverStats(problem="no es una canción")
 
     # 8. Más de 500 'id' (en trozos): el mismo resultado
     assert fetch_cover_stats(db, [*range(1000, 2500), second, first]) == album

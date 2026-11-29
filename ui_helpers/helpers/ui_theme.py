@@ -21,6 +21,8 @@ arrancar. Al ser una hoja de estilos de aplicación, también afecta a las
 ventanas que se creen después (ajustes, diálogos...) sin que sus controladores
 tengan que hacer nada.
 
+1.28.0 El «+» de la sección «Carátula» del inspector ('#btn_inspector_cover_add', MUS 9.3b),
+       como el de «Colecciones».
 1.27.0 Las cabeceras de las secciones, con su propio color ('COLORS.bg_header': oscuras,
        como la toolbar; antes, 'palette(button)', el de los botones). El autor, 26/11/2026.
 1.26.0 La flecha de «Personalizado» y del campo de una columna de «Metadatos», la de
@@ -84,7 +86,7 @@ tengan que hacer nada.
       (QSS) se repasa en T2 y las tarjetas en T3.
 """
 
-__version__ = "1.27.0"
+__version__ = "1.28.0"
 __all__ = [
     "ACCENT_COLOR",
     "BAR_ICON_SIZE",
@@ -481,11 +483,13 @@ QFrame#frame_section_drop_indicator {{
     border: none;
 }}
 
-/* Botones "+" de las cabeceras de Carpetas y Colecciones: sin marco ni relleno, solo el
-   icono (o el signo, si falta el SVG). El de Colecciones abre un menú: se oculta su
+/* Botones "+" de las cabeceras de Carpetas y Colecciones (y de «Carátula» en el
+   inspector): sin marco ni relleno, solo el icono (o el signo, si falta el SVG). El de
+   Colecciones (y el de «Carátula») abre un menú: se oculta su
    flechita. Al pasar el ratón, el icono toma el color de acento (ver catalog_sidebar.py) */
 QToolButton#btn_sidebar_add_folder,
-QToolButton#btn_sidebar_add_collection {{
+QToolButton#btn_sidebar_add_collection,
+QToolButton#btn_inspector_cover_add {{
     border: none;
     background: transparent;
     font-weight: {SEMIBOLD_CSS};
@@ -493,10 +497,12 @@ QToolButton#btn_sidebar_add_collection {{
     padding: 0px;
 }}
 QToolButton#btn_sidebar_add_folder:hover,
-QToolButton#btn_sidebar_add_collection:hover {{
+QToolButton#btn_sidebar_add_collection:hover,
+QToolButton#btn_inspector_cover_add:hover {{
     color: {ACCENT_COLOR};
 }}
-QToolButton#btn_sidebar_add_collection::menu-indicator {{
+QToolButton#btn_sidebar_add_collection::menu-indicator,
+QToolButton#btn_inspector_cover_add::menu-indicator {{
     image: none;
     width: 0px;
 }}

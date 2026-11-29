@@ -64,6 +64,8 @@ constructor solo recibe el widget padre.
 El aspecto se define en la hoja de estilos global (ui_helpers/helpers/ui_theme.py) con los
 nombres de objeto 'scroll_catalog_sidebar' y 'widget_catalog_sidebar_content'.
 
+1.19.2 El aspecto del «+» de las cabeceras, el común ('header_buttons.style_add_button',
+       también en el inspector; MUS 9.3b). Se ve igual.
 1.19.1 Las carpetas que no se pueden mover (la raíz de una ubicación, una desconectada, una
        que falta) también se arrastran, con el cursor de prohibido: al pulsar en ellas y mover
        el ratón ya no se van eligiendo las filas de debajo (lo vio el autor).
@@ -129,7 +131,7 @@ nombres de objeto 'scroll_catalog_sidebar' y 'widget_catalog_sidebar_content'.
 1.1.0 Sección Carpetas: árbol de ubicaciones y carpetas con contadores, y botón "+".
 """
 
-__version__ = "1.19.1"
+__version__ = "1.19.2"
 __all__ = ["CatalogSidebar"]
 
 # Librerías estándar
@@ -141,13 +143,11 @@ from pathlib import Path
 # Librerías de terceros (Qt)
 from qtpy.QtCore import (
     QEvent,
-    QFile,
     QItemSelection,
     QItemSelectionModel,
     QModelIndex,
     QObject,
     QPoint,
-    QSize,
     Qt,
     Signal,
 )
@@ -163,7 +163,6 @@ from qtpy.QtWidgets import (
 )
 
 # Módulos del proyecto
-from config.app_constants import AppIcons
 from core.catalog.folder_tree import FolderNode, LocationNode
 from core.catalog.grid_source import (
     ALL_ITEMS,
@@ -181,6 +180,7 @@ from core.catalog.smart_rules import describe_rules
 from core.catalog.system_collections import SYSTEM_COLLECTIONS, SystemCollection
 from core.catalog.user_collections import KIND_SET, KIND_SMART, KIND_STATIC, CollectionNode
 from core.file_ops.moves import renamed_folder_path
+from ui_helpers.helpers.header_buttons import style_add_button
 from ui_helpers.helpers.sidebar_icons import (
     MISSING_FOLDER_NOTE,
     MISSING_FOLDER_TOOLTIP,
@@ -188,8 +188,6 @@ from ui_helpers.helpers.sidebar_icons import (
 )
 from ui_helpers.helpers.ui_color_labels import label_icon
 from ui_helpers.helpers.ui_file_manager import FILE_MANAGER_NAME
-from ui_helpers.helpers.ui_icons import tinted_icon
-from ui_helpers.helpers.ui_theme import ACCENT_COLOR
 from ui_helpers.layout.section_layout_model import SectionLayoutModel
 from ui_helpers.layout.section_registry import Sidebar
 from ui_helpers.models.media_mime import MEDIA_IDS_MIME, decode_media_ids
@@ -491,15 +489,8 @@ class CatalogSidebar(QWidget):
 
     @staticmethod
     def _style_add_button(button: QToolButton) -> None:
-        """Aspecto del "+" de una cabecera: icono SVG (acento al pasar el ratón) o el signo."""
-        path = getattr(AppIcons, "ADD", "")
-        if path and QFile.exists(path):
-            button.setIcon(tinted_icon(path, hover_color=ACCENT_COLOR))
-            button.setIconSize(QSize(18, 18))
-            button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
-        else:
-            button.setText("+")  # sin el SVG: el signo, en grande (ver ui_theme.py)
-        button.setAutoRaise(True)
+        """Aspecto del "+" de una cabecera: el común ('header_buttons.style_add_button')."""
+        style_add_button(button)
 
     def _add_system_collections(
         self, parent: QStandardItem, collections: tuple[SystemCollection, ...]
