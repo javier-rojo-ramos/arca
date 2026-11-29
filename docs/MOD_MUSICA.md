@@ -177,11 +177,16 @@ Un archivo puede traer varios géneros o varios artistas. En la primera versión
   - **Cómo quedó en `MUS 9.1`** (26/11/2026, con el autor): el recuadro, siempre cuadrado (la sección no cambia de alto al pasar de una canción a otra), con las no cuadradas centradas y las pequeñas ampliadas hasta llenarlo (a prueba: `ENLARGE_SMALL`); una raya fina alrededor (`BORDER`; el autor la dejó al verificarla); «Tipo», como texto (el desplegable, cuando se pueda cambiar); «Imagen» en una fila (a 354 px cabe; más estrecho, se recorta, como «Calidad»). Con varias canciones, cada fila con su regla, como «Audio» (`core/catalog/cover_stats.py`): «Tipo», el común o «Varios»; «Imagen», la común o «Varios», con el porqué al pasar el ratón («2 carátulas distintas», «1 canción sin carátula»); la imagen, solo si es la misma en todas (si no, el marcador). Sin carátula, el marcador y «Sin carátula». Si el archivo trae varias imágenes, «Tipo» lo dice al pasar el ratón. Mientras se genera la miniatura, el marcador; la carátula llega sola.
   - **Tipos** (los de ID3 y FLAC, en el orden de Mp3tag; textos propuestos, M7): Portada, Contraportada, Otra, Icono, Folleto, Soporte (CD, vinilo), Solista, Artista, Director, Grupo, Compositor, Letrista, Lugar de la grabación, Durante la grabación, Durante la actuación, Captura de vídeo, Ilustración, Logotipo del grupo y Logotipo de la discográfica. M4A no tiene tipos: sus imágenes se leen como «Portada», como Mp3tag (decidido por el autor el 25/11/2026), y el desplegable sale desactivado.
   - **Dónde va** (M8, decidida el 26/11/2026): en su propia sección «Carátula», detrás de «Audio» (se pliega, se oculta y se mueve como las demás); sus acciones (añadir, quitar, cambiar el tipo, extraer...), en un botón de su cabecera, con `MUS 9.2`–`9.4`.
-- **Al guardarla**: se prepara como JPEG con un tamaño máximo (por decidir: 1000–1400 px) y sustituye a la portada frontal que hubiera. Se escribe por la misma cola que las etiquetas y se rehacen sus miniaturas.
+- **Al guardarla** (plan acordado con el autor el 29/11/2026; [DECISIONES.md](DECISIONES.md)):
+  - **Se escribe al momento, como un trabajo** («Cambiando la carátula»), igual que renombrar o mover, y no por la cola de escritura: el catálogo no guarda imágenes (con la cola, cada imagen nueva tendría que esperar en una carpeta del catálogo, con otra marca de pendiente y su miniatura sacada de ahí). No corre a la vez que la lectura ni que la escritura; también con «Escribir los cambios en los archivos» desactivada (es una acción que pide el usuario, como renombrar). Con el recorrido seguro de las etiquetas (temporal, comprobación, sustitución). Después, el catálogo relee esas canciones y rehace sus miniaturas.
+  - **Qué cambia**: la carátula (la imagen que enseña el inspector: la primera portada o, si no hay, la primera imagen); la nueva, de tipo «Portada». Las demás imágenes, las etiquetas y el audio no se tocan (y se comprueba). «Borrar» quita esa imagen.
+  - **La imagen** (M4, decidida): como mucho **1 200 px**, el tamaño «Vista previa» de las miniaturas (el de la carátula del inspector: así, en la caché, a su medida, sin reescalar). Un JPEG o un PNG que no pase de ahí, tal cual (sin recomprimir); lo demás (WebP, BMP...) o lo más grande, a JPEG de calidad 90, reducido a 1 200 px. Las del autor (29/11/2026: 4 876 canciones, todas con una sola imagen, 287 distintas, casi todas JPEG; 4 551 «Portada» y 325 «Otra»): casi todas entre 300 y 1 000 px; 328, de 1 400; unas pocas, hasta 2 200; la mediana, 102 KB.
+  - **Avisos** (acordados): con una canción, cambiarla no pregunta (como Mp3tag: se ve al momento); con varias, «¿Poner esta carátula a 12 canciones? Se sustituirá la que tienen.»; borrar, siempre, «¿Quitar la carátula de 12 canciones? Se borrará de los archivos.». Los textos definitivos, con los del menú, en `MUS 9.3`.
+  - **El menú**, como el de Mp3tag (captura del autor, 29/11/2026: «Añadir carátula…», «Borrar carátula», «Extraer carátula…», «Ajusta carátula…», «Establecer tipo de carátula», «Establecer descripción de carátula…», «Cortar», «Copiar» y «Pegar carátula», «Corregir relación de aspecto»): aquí, «Añadir», «Pegar» y «Borrar» (`9.3`), y «Copiar» y «Extraer» (`9.4`). Fuera, de momento: el tipo (el desplegable de «Tipo»), la descripción, «Ajusta» (al añadirla se ajusta sola), «Cortar», el botón de hacerla cuadrada (M9) y guardar `folder.jpg` aparte.
 
 ## 7. Interfaz
 
-- **Barra izquierda** (`MUS 4`): «Biblioteca», «Artistas», «Carpetas», «Años» y «Géneros»; sin «Fechas». Cómo es, en §7.2.
+- **Barra izquierda** (`MUS 4`): «Biblioteca», «Carpetas», «Artistas» y «Años»; sin «Fechas» («Géneros», aparcada el 29/11/2026). Cómo es, en §7.2.
 - **Centro**: la cuadrícula (con la carátula) y la **vista de lista** (`GEN 18`, común a todos los módulos; lo de Música, en `MUS 5`), estilo Mp3tag: columnas a elegir, orden por columna y selección múltiple, compartida con la cuadrícula. La **vista de álbumes** (desde `MUS 5.3`): §7.5.
 - **Inspector**: sección «Audio» (`MUS 2`), primero de solo lectura; con `MUS 7`, editable, también con varias canciones («Varios» y el aviso «Edición múltiple», como en «Metadatos»). Palabras clave y clasificación, como en todos los módulos. Cómo es, en §7.1.
 - **Ventanas, solo para lo pesado o por lotes** (plan de interfaz): las herramientas de `MUS 8`.
@@ -229,7 +234,7 @@ Acordada con el autor el 26/11/2026 (el porqué, en [DECISIONES.md](DECISIONES.m
 | «Carpetas» | Como hoy | Visible | — |
 | «Artistas» | Artista del álbum ▸ álbum | Visible, debajo de «Carpetas» | `MUS 4.1` |
 | «Años» | Año ▸ «Artista - Álbum» | Plegada | `MUS 4.1` |
-| «Géneros» | Una lista simple | Por decidir en su paso | `MUS 4.2` |
+| «Géneros» | Una lista simple | **Aparcada** (29/11/2026): la columna «Género» de «Metadatos» ya lo hace | `MUS 4.2` |
 
 - **«Fechas» sale de Música**: su año ▸ mes ▸ día no sirve con canciones que casi siempre solo tienen el año. Sigue en Tracks y en Vídeo, donde el día sí importa.
 - **Los álbumes de un artista, por año** (la discografía en orden): «2001 · Destrangis», «2003 · Estopa Grandes Éxitos». Un álbum con canciones de varios años, con los dos extremos: «1974 – 2011 · Grandes Éxitos» (pedido por el autor al aprobar el plan); para ordenar, el más antiguo. Sin año, solo el nombre, al final.
@@ -342,7 +347,7 @@ Códigos de [PENDIENTE.md](PENDIENTE.md). El orden es el de las fases; dentro de
 | Paso | Objetivo | Archivos | Aceptación |
 |---|---|---|---|
 | ~~**MUS 4.1** «Artistas» y «Años»~~ (hecho el 26/11/2026) | Artista del álbum ▸ álbum y año ▸ álbum, con recuentos (§7.2); «Fechas» sale de Música | Nuevas secciones en `ui_helpers/sidebars/sections/`; consultas en `core/catalog/`; `section_registry.py`; `audio_module.py` | Elegir un álbum muestra sus canciones |
-| **MUS 4.2** «Géneros» | Una lista simple, con recuentos | Lo mismo | Elegir un género muestra sus canciones |
+| **MUS 4.2** «Géneros» (**aparcado** el 29/11/2026: duplicaría la columna «Género» de «Metadatos») | Una lista simple, con recuentos | Lo mismo | Elegir un género muestra sus canciones |
 | **MUS 4.3** Listas que se recorren con las flechas | Ver la nota de abajo | `SidebarTreeView`, `CenterViewController` | Recorrer los álbumes con el teclado |
 
 **Nota de `MUS 4.3`** (pregunta del autor el 12/11/2026): hoy los árboles de las barras no cogen el teclado (`SidebarTreeView`, `NoFocus`) y los atajos solo actúan con la cuadrícula o la vista individual enfocadas. Si la lista está en el centro (vista de lista o de carátulas), ya tiene el teclado; los atajos se le enganchan con `GridActions.watch`. Si está en la barra izquierda: ese árbol, y solo ese, aceptaría el teclado (una opción de `SidebarTreeView`); `CenterViewController._on_source_chosen` no debe llevarse el teclado al centro cuando se elige desde él (cada flecha sacaría de la lista); decidir qué hace un atajo («3») con la lista activa y, si se quiere, la búsqueda al teclear (las letras dejarían de ser atajos mientras la lista tenga el teclado). Vale también para las películas (`VID 5.4`).
@@ -429,9 +434,13 @@ En una ventana, sobre la selección, con vista previa de lo que va a cambiar; ca
 ### Fase MUS 9 — Carátulas: cambiarlas y guardarlas
 
 - ~~**MUS 9.1** La carátula en grande en el inspector~~ (hecho el 26/11/2026, adelantado: la sección «Carátula», de solo lectura; §6).
-- **MUS 9.2** Escribir la carátula (`APIC`; después, FLAC y M4A) por la cola, con el tamaño máximo decidido; se rehacen las miniaturas.
-- **MUS 9.3** Cambiarla: arrastrar, «Elegir…», pegar o `folder.jpg`; para una canción, la selección o el álbum.
-- **MUS 9.4** Extraerla a un archivo; quitarla. Opcional: guardar también `folder.jpg`.
+Plan acordado con el autor el 29/11/2026 (el detalle, en §6, «Al guardarla»):
+
+- **MUS 9.2** El motor, sin interfaz, en dos pasos: poner y borrar la carátula en el propio archivo, con el recorrido seguro de las etiquetas (temporal, comprobación, sustitución):
+  - **9.2a** La imagen preparada (`core/audio/cover_image.py`: un JPEG o un PNG de 1 200 px o menos, tal cual; lo demás, a JPEG de calidad 90 y 1 200 px como mucho) y el MP3 (APIC).
+  - **9.2b** FLAC (bloques PICTURE), Ogg y Opus (METADATA_BLOCK_PICTURE) y M4A (`covr`).
+- **MUS 9.3** Cambiarla y borrarla desde la aplicación: el trabajo «Cambiando la carátula» (al momento, como renombrar o mover; después, la relectura y las miniaturas); en la cabecera de la sección «Carátula», un botón con su menú («Añadir carátula…», «Pegar carátula», «Borrar carátula»; quizá «Usar la imagen de la carpeta»), y arrastrar una imagen sobre la carátula; a las canciones seleccionadas (un álbum: elegirlo en la vista de álbumes); con sus avisos.
+- **MUS 9.4** Sin escribir en la canción: «Copiar carátula» (pegada dentro de la aplicación, la imagen exacta) y «Extraer carátula…» (tal cual, como `cover.jpg` en su carpeta de partida).
 
 ### Fase MUS 10 — Internet
 
@@ -444,10 +453,10 @@ Descargar etiquetas y carátulas (MusicBrainz y Cover Art Archive, sin clave). L
 | ~~**M1**~~ | `MUS 1.4` | Decidida el 26/11/2026: como texto (ningún valor múltiple en las 4 876 canciones del autor; §3.4) |
 | **M2** | `MUS 3.2` | `folder.jpg` / `cover.jpg` como carátula de reserva |
 | ~~**M3**~~ | `MUS 6.1` | Decidida el 16/11/2026: archivo temporal, comprobación y sustitución (§5) |
-| **M4** | `MUS 9.2` | Tamaño máximo de la carátula (1000–1400 px) |
+| ~~**M4**~~ | `MUS 9.2` | Decidida el 29/11/2026: 1 200 px, el tamaño «Vista previa» de las miniaturas; un JPEG o un PNG menor, tal cual (§6) |
 | **M5** | Después de `MUS 6` | La valoración, también en POPM (hoy, solo en el `.arca.json`: un solo destino por dato) |
 | **M6** | `MUS 8.3` | Renombrar archivos desde las etiquetas |
 | **M7** | Cada paso | Los textos del módulo y, si se quiere, llamarlo «Música» también en la interfaz |
 | ~~**M8**~~ | `MUS 9.1` | Decidida el 26/11/2026: en su propia sección «Carátula», detrás de «Audio», con sus acciones en un botón de la cabecera (§6) |
-| **M9** | `MUS 9` | El botón de hacer cuadrada la carátula: si se hace, recortando o rellenando (cambia la imagen guardada en el archivo) |
+| **M9** | Después de `MUS 9` | El botón de hacer cuadrada la carátula: si se hace, recortando o rellenando (cambia la imagen guardada en el archivo). Fuera de `MUS 9` (29/11/2026) |
 | ~~**M10**~~ | `MUS 7`, `MUS 8.1` | El formato de la pista y el disco al escribir: hoy, el número tal cual («7/15»); las canciones del autor la guardan con cero delante («01»), y algunos reproductores ordenan como texto. Decidida el 28/11/2026 (con `MUS 7.1`): siempre con dos cifras al menos («03», «12», «100»), como todas las canciones del autor; el total, sin ceros ([DECISIONES.md](DECISIONES.md)); hecho en `MUS 7.1b` (visto el 27/11/2026, al comprobar `MUS 6.1c` en Mp3tag) |
