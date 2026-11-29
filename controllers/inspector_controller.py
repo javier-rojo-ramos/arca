@@ -52,6 +52,8 @@ inspector se recalcula. «Borrar» una palabra clave llega primero como un recue
 1.5.0 Reenvía 'navigate_requested' de las secciones.
 1.4.0 Tarjetas soltadas en una sección ('drop_edit_requested'), con la comprobación de
       que son del catálogo abierto.
+1.14.0 Reenvía 'cover_export_requested' de la sección «Carátula» (copiarla o extraerla,
+       MUS 9.4): lo atiende 'controllers/cover_actions.py'.
 1.13.0 Reenvía 'cover_requested' de la sección «Carátula» (cambiarla o borrarla, MUS 9.3b):
        lo atiende 'controllers/cover_actions.py'.
 1.12.0 Las secciones con imágenes, con la caché de miniaturas y sus avisos ('bind_thumbnails'
@@ -75,7 +77,7 @@ le pasa los avisos del modelo cuando se regeneran ('thumbnails_changed'). Al cer
 aplicación, 'shutdown' para sus lecturas.
 """
 
-__version__ = "1.13.0"
+__version__ = "1.14.0"
 __all__ = ["STATE_KEY", "InspectorController"]
 
 # Librerías estándar
@@ -126,12 +128,15 @@ class InspectorController(QObject):
             origen ('GridSource'); lo atiende el controlador principal (módulo activo).
         cover_requested(object): la sección «Carátula» pide cambiarla o borrarla (un
             'CoverRequest'); lo atiende 'controllers/cover_actions.py'.
+        cover_export_requested(object): la sección «Carátula» pide copiarla o extraerla
+            (un 'CoverExport'); lo atiende 'controllers/cover_actions.py'.
     """
 
     user_data_changed = Signal(int)
     edit_finished = Signal()
     navigate_requested = Signal(object)
     cover_requested = Signal(object)
+    cover_export_requested = Signal(object)
 
     def __init__(
         self,
@@ -185,6 +190,7 @@ class InspectorController(QObject):
         for section in panel.sections():
             if isinstance(section, CoverSection):
                 section.cover_requested.connect(self.cover_requested)
+                section.cover_export_requested.connect(self.cover_export_requested)
 
         # Las secciones con imágenes (la carátula) las leen de la caché de la cuadrícula;
         # si se regeneran (o se generan las que faltaban), las vuelven a leer

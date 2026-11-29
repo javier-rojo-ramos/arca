@@ -7,7 +7,13 @@ dónde sale:
 
     image_from_mime(mime)      # Path (un archivo de imagen), bytes (una imagen) o None
     clipboard_image()          # lo mismo, del portapapeles
+    copy_cover(datos)          # «Copiar carátula»: al portapapeles (MUS 9.4)
 
+    - UNA CARÁTULA COPIADA EN LA APLICACIÓN («Copiar carátula», 'copy_cover'): sus bytes
+      TAL CUAL, los de su archivo ('ARCA_COVER_MIME'): pegada en otras canciones, es la
+      misma imagen (si no pasa de 1 200 px, 'prepare_cover' la deja tal cual: la misma
+      huella, y un álbum queda con una sola carátula). Va también como imagen, para pegarla
+      en otros programas.
     - ARCHIVOS (lo que se arrastra o se copia en el Explorador): el primero que sea una
       imagen ('cover_image.is_image', que solo mira su cabecera): su ruta (se lee en el
       trabajo). Los que no son imágenes (una canción, un texto) no cuentan.
@@ -17,14 +23,22 @@ dónde sale:
 
 'IMAGE_FILE_FILTER': el filtro de la ventana de «Añadir carátula…».
 
+1.1.0 «Copiar carátula» ('copy_cover', 'ARCA_COVER_MIME'): pegada en la aplicación, la
+      imagen exacta (MUS 9.4).
 1.0.0 Primera versión (29/11/2026; docs/MOD_MUSICA.md, paso MUS 9.3b).
 
 Prueba rápida (sin ventana; necesita PySide6):
     python -m ui_helpers.helpers.image_sources
 """
 
-__version__ = "1.0.0"
-__all__ = ["IMAGE_FILE_FILTER", "clipboard_image", "image_from_mime"]
+__version__ = "1.1.0"
+__all__ = [
+    "ARCA_COVER_MIME",
+    "IMAGE_FILE_FILTER",
+    "clipboard_image",
+    "copy_cover",
+    "image_from_mime",
+]
 
 # Librerías estándar
 from pathlib import Path
@@ -36,6 +50,9 @@ from qtpy.QtGui import QGuiApplication, QImage
 # Módulos del proyecto
 from core.audio.cover_image import is_image
 
+# El tipo propio de una carátula copiada en la aplicación (sus bytes, tal cual)
+ARCA_COVER_MIME = "application/x-arca-cover"
+
 # El filtro de la ventana de «Añadir carátula…» (lo que Pillow sabe abrir y es habitual)
 IMAGE_FILE_FILTER = (
     "Imágenes (*.jpg *.jpeg *.png *.webp *.bmp *.gif *.tif *.tiff);;Todos los archivos (*)"
@@ -46,6 +63,10 @@ def image_from_mime(mime: QMimeData | None) -> Path | bytes | None:
     """La imagen de lo que se suelta o se pega (ver el docstring del archivo)."""
     if mime is None:
         return None
+    if mime.hasFormat(ARCA_COVER_MIME):
+        data = bytes(mime.data(ARCA_COVER_MIME).data())
+        if data:
+            return data  # una carátula copiada en la aplicación: tal cual
     if mime.hasUrls():
         for url in mime.urls():
             if url.isLocalFile():
@@ -62,6 +83,19 @@ def image_from_mime(mime: QMimeData | None) -> Path | bytes | None:
 def clipboard_image() -> Path | bytes | None:
     """La imagen del portapapeles ('image_from_mime'), o None si no hay ninguna."""
     return image_from_mime(QGuiApplication.clipboard().mimeData())
+
+
+def copy_cover(data: bytes) -> bool:
+    """«Copiar carátula»: la imagen al portapapeles, con sus bytes tal cual (para pegarla
+    en la aplicación) y como imagen (para otros programas). False si no es una imagen."""
+    image = QImage()
+    if not image.loadFromData(data):
+        return False
+    mime = QMimeData()
+    mime.setData(ARCA_COVER_MIME, QByteArray(data))
+    mime.setImageData(image)
+    QGuiApplication.clipboard().setMimeData(mime)
+    return True
 
 
 def _png_bytes(image: QImage) -> bytes | None:
@@ -115,4 +149,16 @@ if __name__ == "__main__":
         text.setText("hola")
         assert image_from_mime(text) is None and image_from_mime(QMimeData()) is None
         assert image_from_mime(None) is None
+        # 4. Una carátula copiada en la aplicación: pegada, sus bytes tal cual (no en PNG)
+        jpeg = QByteArray()
+        jpeg_buffer = QBuffer(jpeg)
+        jpeg_buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+        picture.save(jpeg_buffer, "JPEG")
+        jpeg_buffer.close()
+        original = bytes(jpeg.data())
+        assert copy_cover(original)
+        assert clipboard_image() == original  # el portapapeles de 'offscreen', no el del sistema
+        assert QGuiApplication.clipboard().mimeData().hasImage()  # y como imagen
+        assert not copy_cover(b"no es una imagen")
+        QGuiApplication.clipboard().clear()
     print("Autoprueba finalizada correctamente.")

@@ -1,4 +1,4 @@
-"""Cambiar o borrar la carátula desde el inspector: los avisos y el trabajo (MUS 9.3b).
+"""Cambiar, borrar, copiar o extraer la carátula desde el inspector (MUS 9.3b y 9.4).
 
 La sección «Carátula» pide el cambio (un 'CoverRequest', que reenvía
 'InspectorController.cover_requested'); aquí se atiende:
@@ -31,8 +31,26 @@ La sección «Carátula» pide el cambio (un 'CoverRequest', que reenvía
        se ha podido, «No se ha podido cambiar la carátula de 2 canciones.», con los motivos
        en «Mostrar los detalles...». Cómo ha ido, en la barra de estado (el coordinador).
 
-No sabe nada de la sección: recibe el 'CoverRequest' y usa el coordinador y los mensajes.
+COPIARLA O EXTRAERLA (MUS 9.4; 'export', con un 'CoverExport' que reenvía
+'InspectorController.cover_export_requested'): se lee la carátula del archivo, tal cual
+('core/catalog/cover_export.fetch_song_cover', en segundo plano) y:
+    - «Copiar carátula»: al portapapeles ('image_sources.copy_cover': pegada en la
+      aplicación, la misma imagen; en otros programas, como imagen); «Carátula copiada» en
+      la barra de estado.
+    - «Extraer carátula…»: la ventana de guardar, en la carpeta de la canción y con
+      «folder.jpg» (o la extensión que tenga; pedido por el autor el 29/11/2026). Si ya
+      existe, la ventana pregunta. Se guarda tal cual ('save_cover_file', sin quedar a
+      medias); «Carátula extraída: «folder.jpg»» en la barra de estado.
+    - Si no se puede leer: «No se ha podido copiar la carátula: su disco no está
+      conectado.» (o «extraer»; el porqué, de 'CoverUnavailableError'). Si no se puede
+      guardar: «No se ha podido guardar la carátula en «folder.jpg».», con el error en
+      «Mostrar los detalles...».
+No hace falta que se pueda escribir la canción (un WAV, p. ej.), ni espera a otros trabajos.
 
+No sabe nada de la sección: recibe el 'CoverRequest' o el 'CoverExport' y usa el
+coordinador, la base de datos y los mensajes.
+
+1.2.0 Copiar y extraer la carátula ('export', MUS 9.4): 'get_db' y 'window', nuevos.
 1.1.0 El aviso de una imagen que no es cuadrada (acordado con el autor el 29/11/2026).
 1.0.0 Primera versión (29/11/2026; docs/MOD_MUSICA.md, paso MUS 9.3b).
 
@@ -40,13 +58,15 @@ Prueba rápida (sin ventana; necesita PySide6):
     python -m controllers.cover_actions
 """
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 __all__ = [
     "CHANGE_TITLE",
+    "EXTRACT_TITLE",
     "NOT_SQUARE_TITLE",
     "REMOVE_TITLE",
     "CoverActions",
     "change_question",
+    "export_failed_text",
     "failed_text",
     "not_square_note",
     "not_square_question",
@@ -58,13 +78,26 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+# Librerías de terceros
+from loguru import logger
+
 # Librerías de terceros (Qt)
 from qtpy.QtCore import QObject
+from qtpy.QtWidgets import QWidget
 
 # Módulos del proyecto
 from core.audio.cover_image import image_size, is_image, is_roughly_square
+from core.catalog.cover_export import (
+    CoverUnavailableError,
+    SongCover,
+    fetch_song_cover,
+    save_cover_file,
+)
+from ui_helpers.helpers.image_sources import copy_cover
+from ui_helpers.helpers.ui_file_dialogs import save_file
 from ui_helpers.helpers.ui_message import MessageBoxHelper
-from ui_helpers.inspector.cover_section import CoverRequest
+from ui_helpers.helpers.ui_status import message_bar
+from ui_helpers.inspector.cover_section import CoverExport, CoverRequest
 
 # Los avisos (textos del autor y del asistente, 29/11/2026)
 CHANGE_TITLE = "Cambiar la carátula"
@@ -75,6 +108,10 @@ _ASSIGN_BUTTON = "Asignar"
 _REMOVE_BUTTON = "Borrar"
 _CANCEL_BUTTON = "Cancelar"
 _BAD_IMAGE_TEXT = "La imagen no se puede usar como carátula."
+# Copiarla y extraerla (MUS 9.4)
+EXTRACT_TITLE = "Extraer carátula"
+_COPIED_TEXT = "Carátula copiada"
+_UNREADABLE_REASON = "no se puede leer su archivo"
 
 
 def _songs(count: int) -> str:
@@ -122,6 +159,12 @@ def remove_question(count: int, title: str) -> str:
     return f"¿Borrar la carátula de {_songs(count)}? Se borrará de los archivos."
 
 
+def export_failed_text(to_file: bool, reason: str) -> str:
+    """El aviso de una carátula que no se puede copiar o extraer, con el porqué."""
+    verb = "extraer" if to_file else "copiar"
+    return f"No se ha podido {verb} la carátula: {reason}."
+
+
 def failed_text(count: int, removes: bool) -> str:
     """El aviso de las canciones que no se han podido."""
     verb = "borrar" if removes else "cambiar"
@@ -129,7 +172,7 @@ def failed_text(count: int, removes: bool) -> str:
 
 
 class CoverActions(QObject):
-    """Cambiar o borrar la carátula: avisos y trabajo (ver el docstring del módulo)."""
+    """Cambiar, borrar, copiar o extraer la carátula (ver el docstring del módulo)."""
 
     def __init__(
         self,
@@ -137,18 +180,25 @@ class CoverActions(QObject):
         jobs: Any,
         *,
         busy_reason: Callable[[], str | None],
+        get_db: Callable[[], Any],
+        window: QWidget | None,
         parent: QObject | None = None,
     ) -> None:
         """Args:
         message_box: Ayudante de mensajes de la ventana.
         jobs: El coordinador de los trabajos ('JobCoordinator').
         busy_reason: Por qué ahora no se puede (algo en marcha), o None si se puede.
+        get_db: Devuelve el gestor de la base de datos del catálogo abierto, o None.
+        window: La ventana principal (la de guardar se centra en ella; su barra de
+            estado). None en las autopruebas: sin barra de estado.
         parent: Objeto padre.
         """
         super().__init__(parent)
         self._message_box = message_box
         self._jobs = jobs
         self._busy_reason = busy_reason
+        self._get_db = get_db
+        self._window = window
         jobs.covers_finished.connect(self._on_finished)
 
     def request(self, request: object) -> None:
@@ -196,6 +246,80 @@ class CoverActions(QObject):
             text, title=CHANGE_TITLE, buttons=[_CHANGE_BUTTON, _CANCEL_BUTTON]
         )
         return clicked == _CHANGE_BUTTON
+
+    # -------------------------------------------------------------------------
+    # Copiarla o extraerla (MUS 9.4)
+    # -------------------------------------------------------------------------
+
+    def export(self, request: object) -> None:
+        """La sección pide copiar o extraer la carátula (un 'CoverExport'): se lee del
+        archivo en segundo plano."""
+        if not isinstance(request, CoverExport):
+            return
+        db = self._get_db()
+        if db is None:
+            return
+        to_file = request.to_file
+        db.execute_async(
+            fetch_song_cover,
+            request.media_id,
+            on_result=lambda cover: self._on_cover(cover, to_file),
+            on_error=lambda error: self._on_cover_error(error, to_file),
+        )
+
+    def _on_cover(self, cover: SongCover, to_file: bool) -> None:
+        """Ha llegado la carátula: al portapapeles o, con la ventana de guardar, a un
+        archivo."""
+        if self._get_db() is None:
+            return  # el catálogo se ha cerrado mientras tanto
+        if not to_file:
+            if copy_cover(cover.data):
+                self._status(_COPIED_TEXT)
+            else:  # Qt no sabe abrirla (Pillow sí): no debería pasar
+                self._message_box.warning(export_failed_text(False, "no es una imagen conocida"))
+            return
+        kind = cover.mime.split("/")[-1].upper()  # «JPEG»
+        chosen = save_file(
+            self._window,
+            EXTRACT_TITLE,
+            f"Imagen {kind} (*.{cover.extension})",
+            initial_path=str(cover.folder / cover.file_name),
+        )
+        if not chosen:
+            return
+        path = Path(chosen)
+        if not path.suffix:  # sin extensión (otros sistemas no la añaden): la suya
+            path = path.with_name(f"{path.name}.{cover.extension}")
+        try:
+            save_cover_file(path, cover.data)
+        except OSError as error:
+            logger.warning(f"No se ha podido guardar la carátula en {path}: {error}")
+            self._message_box.warning(
+                f"No se ha podido guardar la carátula en «{path.name}».", details=str(error)
+            )
+            return
+        logger.info(f"Carátula extraída en {path}")
+        self._status(f"Carátula extraída: «{path.name}»")
+
+    def _on_cover_error(self, error: Exception, to_file: bool) -> None:
+        """No se ha podido leer la carátula: el aviso, con el porqué."""
+        if self._get_db() is None:
+            return
+        if isinstance(error, CoverUnavailableError):
+            reason = str(error)
+        else:
+            logger.error(f"No se ha podido leer la carátula: {error}")
+            reason = _UNREADABLE_REASON
+        self._message_box.warning(export_failed_text(to_file, reason))
+
+    def _status(self, text: str) -> None:
+        """Un mensaje en la barra de estado de la ventana (si la hay)."""
+        if self._window is not None:
+            message_bar(self._window, text)
+
+    # -------------------------------------------------------------------------
+    # Interno
+    # -------------------------------------------------------------------------
 
     def _on_finished(self, result: object) -> None:
         """Terminó el trabajo: los avisos de lo que no se ha podido."""
@@ -273,9 +397,38 @@ if __name__ == "__main__":
         def info(self, text: str, **_kwargs: object) -> None:
             self.shown.append(("info", text, None))
 
+    class FakeDB:
+        """Como 'DBManager.execute_async', pero en el acto y con una conexión dada."""
+
+        def __init__(self, conn: Any) -> None:
+            self.conn = conn
+
+        def execute_async(
+            self,
+            db_func: Callable[..., Any],
+            *args: Any,
+            on_result: Callable[[Any], None] | None = None,
+            on_error: Callable[[Exception], None] | None = None,
+            on_finished: Callable[[], None] | None = None,
+            **kwargs: Any,
+        ) -> None:
+            try:
+                result = db_func(self.conn, *args, **kwargs)
+            except (CoverUnavailableError, RuntimeError) as error:  # los de la prueba
+                if on_error is not None:
+                    on_error(error)
+            else:
+                if on_result is not None:
+                    on_result(result)
+            if on_finished is not None:
+                on_finished()
+
     jobs, box = FakeJobs(), FakeBox()
     busy: list[str | None] = [None]
-    actions = CoverActions(box, jobs, busy_reason=lambda: busy[0])  # type: ignore[arg-type]
+    database: list[Any] = [None]
+    actions = CoverActions(
+        box, jobs, busy_reason=lambda: busy[0], get_db=lambda: database[0], window=None,
+    )  # type: ignore[arg-type]  # fmt: skip
 
     with tempfile.TemporaryDirectory(prefix="arca_cover_actions_") as folder:
         from PIL import Image
@@ -348,4 +501,68 @@ if __name__ == "__main__":
     jobs.covers_finished.emit(SimpleNamespace(image_error=None, errors=[]))
     assert len(box.shown) == count  # todo bien: sin aviso (lo dice la barra de estado)
     print("5. Al terminar: los avisos de lo que no se ha podido")
+
+    # 6. Copiar y extraer: se lee del archivo (aquí, 'fetch_song_cover' de mentira)
+    from qtpy.QtGui import QGuiApplication
+
+    import core.catalog.cover_export as cover_export_module
+
+    with tempfile.TemporaryDirectory(prefix="arca_cover_actions_") as folder:
+        import io
+
+        buffer = io.BytesIO()
+        Image.new("RGB", (16, 16), (200, 30, 30)).save(buffer, "JPEG")
+        jpeg = buffer.getvalue()
+        album = Path(folder) / "Disco"
+        album.mkdir()
+
+        def fake_fetch(conn: Any, media_id: int) -> SongCover:
+            if media_id == 66:
+                raise CoverUnavailableError("su disco no está conectado")
+            if media_id == 67:
+                raise RuntimeError("algo raro")
+            return SongCover(jpeg, "image/jpeg", "jpg", album)
+
+        fetch_song_cover = fake_fetch  # el que usa 'export' (este es el módulo principal)
+        database[0] = FakeDB(None)
+        chosen: list[tuple[str, str, str | None]] = []
+        answer: list[str | None] = [None]
+
+        def fake_save(parent: Any, title: str = "", file_filter: str = "",
+                      initial_path: str | None = None) -> str | None:  # fmt: skip
+            chosen.append((title, file_filter, initial_path))
+            return answer[0]
+
+        save_file = fake_save
+        # Copiar: al portapapeles (el de 'offscreen'), tal cual
+        actions.export(CoverExport(5, False))
+        assert bytes(QGuiApplication.clipboard().mimeData().data("application/x-arca-cover")
+                     .data()) == jpeg  # fmt: skip
+        # Extraer: la ventana, en la carpeta de la canción y con «folder.jpg»; cancelada, nada
+        actions.export(CoverExport(5, True))
+        assert chosen[-1] == (EXTRACT_TITLE, "Imagen JPEG (*.jpg)", str(album / "folder.jpg"))
+        assert not (album / "folder.jpg").exists()
+        answer[0] = (album / "folder.jpg").as_posix()
+        actions.export(CoverExport(5, True))
+        assert (album / "folder.jpg").read_bytes() == jpeg
+        answer[0] = (album / "sin extension").as_posix()  # sin extensión: la suya
+        actions.export(CoverExport(5, True))
+        assert (album / "sin extension.jpg").read_bytes() == jpeg
+        answer[0] = (album / "no existe" / "folder.jpg").as_posix()
+        actions.export(CoverExport(5, True))
+        assert box.shown[-1][0] == "warning"
+        assert box.shown[-1][1] == "No se ha podido guardar la carátula en «folder.jpg»."
+        # Si no se puede leer: el porqué (o, si es otra cosa, el genérico)
+        actions.export(CoverExport(66, False))
+        assert box.shown[-1][1] == "No se ha podido copiar la carátula: su disco no está conectado."
+        actions.export(CoverExport(67, True))
+        assert box.shown[-1][1] == export_failed_text(True, _UNREADABLE_REASON)
+        # Con el catálogo cerrado, nada
+        count = len(box.shown)
+        database[0] = None
+        actions.export(CoverExport(66, True))
+        assert len(box.shown) == count
+        QGuiApplication.clipboard().clear()
+        assert cover_export_module.fetch_song_cover is not fake_fetch  # el del módulo, intacto
+    print("6. Copiar y extraer: tal cual, en «folder.jpg»; si no se puede, el porqué")
     print("Autoprueba finalizada correctamente.")

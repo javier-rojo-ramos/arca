@@ -943,14 +943,17 @@ class MainWindowController(QMainWindow, Ui_MainWindow, WindowSnapMixin):
             self.message_box,
             parent=self,
         )
-        # «Carátula»: cambiarla o borrarla (los avisos y el trabajo, en 'cover_actions.py')
+        # «Carátula»: cambiarla, borrarla, copiarla o extraerla (en 'cover_actions.py')
         self.cover_actions = CoverActions(
             self.message_box,
             self.job_coordinator,
             busy_reason=self.remove_actions.busy_reason,
+            get_db=lambda: self.db,
+            window=self,
             parent=self,
         )
         self.inspector.cover_requested.connect(self.cover_actions.request)
+        self.inspector.cover_export_requested.connect(self.cover_actions.export)
         # Lo que se cambia desde el inspector (p. ej. las palabras clave del módulo Imagen)
         # se trata como los demás cambios del usuario: escritura diferida y contadores
         self.inspector.user_data_changed.connect(self._on_user_field_saved)

@@ -5,7 +5,7 @@ módulo: en Audio y también en el Catálogo), como «Audio», y de partida detr
 forma, la acordada con el autor el 25/11/2026 tras ver una muestra y el 26/11/2026
 (docs/MOD_MUSICA.md §6):
 
-    ▼ CARÁTULA                                   +   <- añadir, pegar, borrar
+    ▼ CARÁTULA                                   +   <- añadir, extraer, copiar...
        ┌──────────────────────────────┐
        │                              │
        │  la imagen, a todo el ancho  │
@@ -41,9 +41,19 @@ atiende 'controllers/cover_actions.py' (los avisos y el trabajo «Cambiando la c
 La imagen va sin preparar (su archivo o sus bytes: 'image_sources'); la prepara el trabajo.
 El tipo será un desplegable cuando se pueda cambiar.
 
+COPIARLA Y EXTRAERLA (MUS 9.4): en el mismo menú, «Extraer carátula…» (a un archivo; se
+propone la carpeta de la canción y «folder.jpg») y «Copiar carátula» (al portapapeles). Las
+dos, solo si se ve una carátula (la de una canción, o la misma en todas); si no, en gris,
+con el porqué. La sección tampoco lo hace: lo pide con 'cover_export_requested' (un
+'CoverExport', de la canción que enseña), que atiende también 'cover_actions.py' (lee la
+carátula del archivo, tal cual). El menú, en el orden de Mp3tag: Añadir carátula… ·
+Extraer carátula… │ Copiar carátula · Pegar carátula │ Borrar carátula.
+
 Los valores NO están en el resumen de la selección: la sección los pide con
 'data_request' ('fetch_cover_stats', en segundo plano) y los escribe en 'show_data'.
 
+1.2.0 Copiarla y extraerla (MUS 9.4): «Extraer carátula…» y «Copiar carátula» en el
+      menú; 'cover_export_requested'.
 1.1.0 Cambiarla (MUS 9.3b): el «+» de la cabecera y el mismo menú con el botón
       derecho («Añadir», «Pegar», «Borrar»), soltar una imagen; 'cover_requested'.
 1.0.0 Primera versión (26/11/2026; docs/MOD_MUSICA.md, paso MUS 9.1).
@@ -52,8 +62,8 @@ Prueba rápida (sin ventana; necesita PySide6):
     python -m ui_helpers.inspector.cover_section
 """
 
-__version__ = "1.1.0"
-__all__ = ["NO_COVER_TEXT", "CoverRequest", "CoverSection"]
+__version__ = "1.2.0"
+__all__ = ["NO_COVER_TEXT", "CoverExport", "CoverRequest", "CoverSection"]
 
 # Librerías estándar
 from collections.abc import Callable, Sequence
@@ -95,13 +105,16 @@ from ui_helpers.widgets.cover_image import CoverImage
 # La fila «Imagen» cuando ninguna canción tiene carátula
 NO_COVER_TEXT = "Sin carátula"
 
-# El menú de cambiarla (los nombres, los de Mp3tag; MUS 9.3b)
+# El menú (los nombres, los de Mp3tag; MUS 9.3b y 9.4)
 _ADD_TEXT = "Añadir carátula…"
+_EXTRACT_TEXT = "Extraer carátula…"
+_COPY_TEXT = "Copiar carátula"
 _PASTE_TEXT = "Pegar carátula"
 _REMOVE_TEXT = "Borrar carátula"
-_BUTTON_TIP = "Añadir, pegar o borrar la carátula"
+_BUTTON_TIP = "Añadir, extraer, copiar, pegar o borrar la carátula"
 _NO_CLIPBOARD_TIP = "El portapapeles no tiene una imagen"
 _NO_COVER_TIP = "No tiene carátula"
+_NOT_SAME_TIP = "Las canciones no tienen la misma carátula"
 
 # El tamaño de la caché que se lee: la de 1200 px, nítida con el panel a su ancho de siempre
 # también con la pantalla escalada (la de 480 se quedaría corta a partir del 150 %)
@@ -131,11 +144,25 @@ class CoverRequest:
     title: str
 
 
+@dataclass(frozen=True, slots=True)
+class CoverExport:
+    """Lo que pide la sección: copiar o extraer la carátula que enseña.
+
+    Attributes:
+        media_id: La canción de la que se lee (la que se enseña).
+        to_file: True para extraerla a un archivo; False para copiarla.
+    """
+
+    media_id: int
+    to_file: bool
+
+
 class CoverSection(InspectorSection):
     """Sección «Carátula» (ver el docstring del módulo).
 
     Signals:
         cover_requested(object): cambiar o borrar la carátula (un 'CoverRequest').
+        cover_export_requested(object): copiarla o extraerla (un 'CoverExport').
     """
 
     title = "Carátula"
@@ -143,6 +170,7 @@ class CoverSection(InspectorSection):
     libraries = (Library.AUDIO.value,)  # solo si todo lo seleccionado es de Música
 
     cover_requested = Signal(object)
+    cover_export_requested = Signal(object)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -170,6 +198,9 @@ class CoverSection(InspectorSection):
         self._menu = QMenu(self)
         self._menu.setToolTipsVisible(True)  # el porqué de lo que sale en gris
         self._add_action = self._menu.addAction(_ADD_TEXT, self._choose_image)
+        self._extract_action = self._menu.addAction(_EXTRACT_TEXT, self._extract_cover)
+        self._menu.addSeparator()
+        self._copy_action = self._menu.addAction(_COPY_TEXT, self._copy_cover)
         self._paste_action = self._menu.addAction(_PASTE_TEXT, self._paste_image)
         self._menu.addSeparator()
         self._remove_action = self._menu.addAction(_REMOVE_TEXT, self._remove_cover)
@@ -293,6 +324,15 @@ class CoverSection(InspectorSection):
         self._paste_action.setToolTip(blocked or ("" if has_clipboard else _NO_CLIPBOARD_TIP))
         self._remove_action.setEnabled(has_cover)
         self._remove_action.setToolTip(blocked or ("" if has_cover else _NO_COVER_TIP))
+        # Copiar y extraer solo leen: no dependen de poder escribir, sino de que se vea una
+        # carátula (la de una canción, o la misma en todas)
+        shown = self._stats.shown_id is not None
+        export_tip = ""
+        if not shown:
+            export_tip = _NO_COVER_TIP if self._stats.with_cover == 0 else _NOT_SAME_TIP
+        for action in (self._extract_action, self._copy_action):
+            action.setEnabled(shown)
+            action.setToolTip(export_tip)
 
     def _show_menu(self, position: QPoint) -> None:
         """El menú con el botón derecho sobre la carátula."""
@@ -314,6 +354,19 @@ class CoverSection(InspectorSection):
     def _remove_cover(self) -> None:
         """«Borrar carátula»."""
         self._request(None)
+
+    def _extract_cover(self) -> None:
+        """«Extraer carátula…»: a un archivo."""
+        self._export(to_file=True)
+
+    def _copy_cover(self) -> None:
+        """«Copiar carátula»: al portapapeles."""
+        self._export(to_file=False)
+
+    def _export(self, *, to_file: bool) -> None:
+        """Pide copiar o extraer la carátula que se enseña (ver el docstring del módulo)."""
+        if self._stats.shown_id is not None:
+            self.cover_export_requested.emit(CoverExport(self._stats.shown_id, to_file))
 
     def _request(self, image: Path | bytes | None) -> None:
         """Pide el cambio para las canciones que se enseñan (ver el docstring del módulo)."""
@@ -402,10 +455,14 @@ if __name__ == "__main__":
     from qtpy.QtGui import QColor, QGuiApplication
     from qtpy.QtWidgets import QApplication
 
+    from core.catalog.selection_metadata import FieldValue
+
     app = QApplication.instance() or QApplication(sys.argv)
     section = CoverSection()
     requests: list[CoverRequest] = []
     section.cover_requested.connect(requests.append)
+    exports: list[CoverExport] = []
+    section.cover_export_requested.connect(exports.append)
     picture = QImage(20, 20, QImage.Format.Format_RGB32)
     picture.fill(QColor(10, 120, 200))
     clipboard = QGuiApplication.clipboard()
@@ -414,7 +471,7 @@ if __name__ == "__main__":
     button = section.header_widget()
     assert isinstance(button, QToolButton) and button.menu() is section._menu
     texts = [action.text() for action in section._menu.actions() if not action.isSeparator()]
-    assert texts == [_ADD_TEXT, _PASTE_TEXT, _REMOVE_TEXT], texts
+    assert texts == [_ADD_TEXT, _EXTRACT_TEXT, _COPY_TEXT, _PASTE_TEXT, _REMOVE_TEXT], texts
 
     # 2. Una canción con carátula: todo se puede (pegar, solo con una imagen copiada)
     section.data_request(None, [5])  # type: ignore[arg-type]  # el resumen no se usa
@@ -478,6 +535,31 @@ if __name__ == "__main__":
     section.eventFilter(section._cover, drop)
     assert len(requests) == count
     print("4. Soltar una imagen: como «Añadir»; un texto, nada")
+
+    # 5. Copiar y extraer: con una carátula a la vista (aunque no se pueda escribir), de la
+    #    canción que se enseña; sin ella, en gris y con el porqué
+    shown = FieldValue(VALUE, ("JPEG", 600, 600, 1000))
+    section.data_request(None, [9, 10])  # type: ignore[arg-type]
+    section.show_data(CoverStats(count=2, with_cover=2, covers=1, shown_id=10, image=shown,
+                                 problem="no se escribe la carátula de los WAV"))  # fmt: skip
+    section._update_actions()
+    assert section._copy_action.isEnabled() and section._extract_action.isEnabled()
+    assert not section._add_action.isEnabled()
+    section._extract_cover()
+    section._copy_cover()
+    assert exports == [CoverExport(10, True), CoverExport(10, False)], exports
+    section.data_request(None, [9, 11])  # type: ignore[arg-type]
+    section.show_data(CoverStats(count=2, with_cover=2, covers=2, image=FieldValue(MIXED)))
+    section._update_actions()
+    assert not section._copy_action.isEnabled()
+    assert section._extract_action.toolTip() == _NOT_SAME_TIP
+    section.show_data(CoverStats(count=1, with_cover=0))
+    section._update_actions()
+    assert not section._extract_action.isEnabled()
+    assert section._copy_action.toolTip() == _NO_COVER_TIP
+    section._copy_cover()
+    assert len(exports) == 2  # no se pide nada
+    print("5. Copiar y extraer: de la que se enseña; sin carátula a la vista, en gris")
 
     clipboard.clear()
     section.deleteLater()

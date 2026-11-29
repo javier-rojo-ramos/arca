@@ -5,13 +5,16 @@ carpetas utilizando los cuadros de diálogo nativos de Qt ('QFileDialog'). Se en
 de resolver de forma segura las rutas predeterminadas, validar la existencia de los
 elementos en el disco y normalizar las salidas en formato de ruta POSIX.
 
+1.03 'save_file': si 'initial_path' es un archivo de una carpeta que existe, la ventana
+    se abre en esa carpeta con ese nombre ya escrito (antes, en la carpeta personal y
+    sin nombre; «Extraer carátula…», MUS 9.4).
 1.02 Se añade 'select_files' para selección múltiple y se completan
     los docstrings técnicos y notas de mantenibilidad.
 1.01 Se reemplazan las importaciones heredadas aprovechando Python 3.14 (la unión
     de tipos nativa (|) y las colecciones estándar minúsculas (tuple)).
 """
 
-__version__ = "1.02"
+__version__ = "1.03"
 # ruff: noqa: RUF022
 __all__ = [
     "select_file",
@@ -149,15 +152,20 @@ def save_file(
         title: Texto de la barra de título de la ventana.
         file_filter: Filtro de extensiones, separar grupos con ';;'.
             Ejemplo: "Imágenes (*.png *.jpg);;Todos (*)"
-        initial_path: Ruta de partida para abrir el explorador.
+        initial_path: Ruta de partida para abrir el explorador: una carpeta, o un archivo
+            (exista o no) de una carpeta que existe: entonces se abre en esa carpeta con ese
+            nombre ya escrito.
 
     Returns:
         Ruta de destino seleccionada en formato POSIX (barras '/'), o None si cancela.
     """
-    _, initial_dir = _resolve_paths(initial_path)
+    path_obj, initial_dir = _resolve_paths(initial_path)
+    start = initial_dir
+    if path_obj is not None and not path_obj.is_dir() and path_obj.parent.is_dir():
+        start = str(path_obj)  # la carpeta y el nombre propuesto
 
     # getSaveFileName incluye confirmación nativa al intentar sobrescribir.
-    file_path, _ = QFileDialog.getSaveFileName(parent, title, initial_dir, file_filter)
+    file_path, _ = QFileDialog.getSaveFileName(parent, title, start, file_filter)
     if file_path:
         final_path = Path(file_path).as_posix()
         logger.info(f"El usuario seleccionó guardar en: {final_path}")
