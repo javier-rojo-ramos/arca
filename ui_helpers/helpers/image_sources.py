@@ -10,10 +10,10 @@ dónde sale:
     copy_cover(datos)          # «Copiar carátula»: al portapapeles (MUS 9.4)
 
     - UNA CARÁTULA COPIADA EN LA APLICACIÓN («Copiar carátula», 'copy_cover'): sus bytes
-      TAL CUAL, los de su archivo ('ARCA_COVER_MIME'): pegada en otras canciones, es la
-      misma imagen (si no pasa de 1 200 px, 'prepare_cover' la deja tal cual: la misma
-      huella, y un álbum queda con una sola carátula). Va también como imagen, para pegarla
-      en otros programas.
+      TAL CUAL, los de su archivo ('ARCA_COVER_MIME'): al pegarla, con la marca
+      'cover_image.CopiedCover', y 'prepare_cover' la deja tal cual (aunque pase de 1 200
+      px): en otras canciones, la misma imagen, con la misma huella (un álbum queda con una
+      sola carátula). Va también como imagen, para pegarla en otros programas.
     - ARCHIVOS (lo que se arrastra o se copia en el Explorador): el primero que sea una
       imagen ('cover_image.is_image', que solo mira su cabecera): su ruta (se lee en el
       trabajo). Los que no son imágenes (una canción, un texto) no cuentan.
@@ -23,6 +23,8 @@ dónde sale:
 
 'IMAGE_FILE_FILTER': el filtro de la ventana de «Añadir carátula…».
 
+1.1.1 Una carátula copiada en la aplicación, al pegarla, con la marca 'CopiedCover':
+      se pone tal cual, aunque pase de 1 200 px.
 1.1.0 «Copiar carátula» ('copy_cover', 'ARCA_COVER_MIME'): pegada en la aplicación, la
       imagen exacta (MUS 9.4).
 1.0.0 Primera versión (29/11/2026; docs/MOD_MUSICA.md, paso MUS 9.3b).
@@ -31,7 +33,7 @@ Prueba rápida (sin ventana; necesita PySide6):
     python -m ui_helpers.helpers.image_sources
 """
 
-__version__ = "1.1.0"
+__version__ = "1.1.1"
 __all__ = [
     "ARCA_COVER_MIME",
     "IMAGE_FILE_FILTER",
@@ -48,7 +50,7 @@ from qtpy.QtCore import QBuffer, QByteArray, QIODevice, QMimeData
 from qtpy.QtGui import QGuiApplication, QImage
 
 # Módulos del proyecto
-from core.audio.cover_image import is_image
+from core.audio.cover_image import CopiedCover, is_image
 
 # El tipo propio de una carátula copiada en la aplicación (sus bytes, tal cual)
 ARCA_COVER_MIME = "application/x-arca-cover"
@@ -66,7 +68,7 @@ def image_from_mime(mime: QMimeData | None) -> Path | bytes | None:
     if mime.hasFormat(ARCA_COVER_MIME):
         data = bytes(mime.data(ARCA_COVER_MIME).data())
         if data:
-            return data  # una carátula copiada en la aplicación: tal cual
+            return CopiedCover(data)  # una carátula copiada en la aplicación: tal cual
     if mime.hasUrls():
         for url in mime.urls():
             if url.isLocalFile():
@@ -157,7 +159,8 @@ if __name__ == "__main__":
         jpeg_buffer.close()
         original = bytes(jpeg.data())
         assert copy_cover(original)
-        assert clipboard_image() == original  # el portapapeles de 'offscreen', no el del sistema
+        pasted = clipboard_image()  # el portapapeles de 'offscreen', no el del sistema
+        assert pasted == original and isinstance(pasted, CopiedCover)
         assert QGuiApplication.clipboard().mimeData().hasImage()  # y como imagen
         assert not copy_cover(b"no es una imagen")
         QGuiApplication.clipboard().clear()

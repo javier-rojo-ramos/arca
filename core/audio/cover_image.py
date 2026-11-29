@@ -6,6 +6,7 @@ Lo usa quien cambia la carátula (MUS 9.3), antes de llamar al motor de escritur
 ('tag_writer.write_tags', con 'write_base.CoverEdit').
 
     cover = cover_from_file(Path("portada.webp"))   # o prepare_cover(bytes)
+    prepare_cover(CopiedCover(datos))                # copiada de una canción: tal cual
     cover.data, cover.mime                           # lo que se guarda: JPEG o PNG
     cover.width, cover.height, cover.converted       # su tamaño; si se ha convertido
     image_geometry(cover.data)                       # (ancho, alto, bits, colores)
@@ -25,10 +26,17 @@ REGLAS (acordadas con el autor el 29/11/2026; docs/MOD_MUSICA.md §6, M4):
       (EXIF, XMP) y normal, no progresivo (lo leen todos los reproductores, también los de
       los coches). La transparencia, sobre blanco. De una imagen animada, el primer
       fotograma.
+    - Una carátula COPIADA de otra canción en la aplicación («Copiar carátula»: sus bytes,
+      marcados con 'CopiedCover'; acordado con el autor el 29/11/2026): si es un JPEG o un
+      PNG, TAL CUAL, sea cual sea su tamaño, su color o su giro (ya es la carátula de un
+      archivo: así, pegada en el resto de un álbum, todo él queda con la misma, con la misma
+      huella). De otro formato (GIF, BMP, WebP), como las demás.
     Las funciones de color y tamaño son las de las miniaturas ('core/thumbnails/imaging.py').
 
 Lo que no es una imagen (o está dañada) es 'CoverImageError'.
 
+1.4.0 'CopiedCover': una carátula copiada de otra canción en la aplicación se guarda
+      tal cual si es JPEG o PNG, aunque pase de 1 200 px (MUS 9.4).
 1.3.0 'image_size' (el tamaño, de la cabecera) e 'is_roughly_square' (más de un 10 % de
       diferencia entre los lados: se avisa antes de usarla; acordado con el autor el
       29/11/2026).
@@ -42,12 +50,13 @@ Prueba rápida (desde la raíz del proyecto; sin archivos):
     python -m core.audio.cover_image
 """
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 __all__ = [
     "JPEG_QUALITY",
     "MAX_COVER_FILE_BYTES",
     "MAX_COVER_SIDE",
     "SQUARE_TOLERANCE",
+    "CopiedCover",
     "CoverImage",
     "CoverImageError",
     "cover_from_file",
@@ -100,6 +109,14 @@ _DEPTHS: dict[str, int] = {
 _BACKGROUND: tuple[int, int, int] = (255, 255, 255)
 
 
+class CopiedCover(bytes):
+    """Los bytes de una carátula copiada de otra canción en la aplicación («Copiar
+    carátula»): 'prepare_cover' la deja tal cual si es JPEG o PNG (ver las reglas). Son
+    bytes como los demás: lo que no la conoce la trata como una imagen cualquiera."""
+
+    __slots__ = ()
+
+
 class CoverImageError(Exception):
     """No es una imagen que se pueda usar como carátula (o está dañada)."""
 
@@ -134,7 +151,9 @@ def prepare_cover(data: bytes) -> CoverImage:
             image_format = image.format or ""
             orientation = read_orientation(image) if image_format == "JPEG" else 1
             width, height = image.size
-            kept = (
+            # Copiada de una canción: ya es una carátula; tal cual (ver las reglas)
+            copied = isinstance(data, CopiedCover) and image_format in _KEPT_MIME
+            kept = copied or (
                 image_format in _KEPT_MIME
                 and image.mode in _KEPT_MODES[image_format]
                 and max(width, height) <= MAX_COVER_SIDE
@@ -350,4 +369,20 @@ if __name__ == "__main__":
     assert not is_roughly_square((1500, 1000)) and not is_roughly_square((1000, 1500))
     assert is_roughly_square((0, 0))
     print("7. Su tamaño y si es cuadrada")
+
+    # --- Copiada de una canción: un JPEG o un PNG, tal cual (grande, CMYK o girado); lo
+    #     demás, como siempre
+    large = encoded(Image.new("RGB", (2400, 1600), (0, 90, 200)), "JPEG")
+    copied = prepare_cover(CopiedCover(large))
+    assert copied == CoverImage(large, "image/jpeg", 2400, 1600, False), copied
+    assert type(copied.data) is bytes  # lo que se guarda, bytes sin la marca
+    assert prepare_cover(large).converted  # sin la marca, reducida
+    cmyk_jpeg = encoded(Image.new("CMYK", (300, 300)), "JPEG")
+    assert prepare_cover(CopiedCover(cmyk_jpeg)).data == cmyk_jpeg
+    big_png = encoded(Image.new("RGB", (1600, 1600)), "PNG")
+    assert prepare_cover(CopiedCover(big_png)).mime == "image/png"
+    webp = prepare_cover(CopiedCover(encoded(Image.new("RGB", (400, 400)), "WEBP")))
+    assert webp.converted and webp.mime == "image/jpeg"
+    assert is_image(CopiedCover(large)) and image_size(CopiedCover(large)) == (2400, 1600)
+    print("8. Copiada de una canción: tal cual")
     print("Autoprueba finalizada correctamente.")
