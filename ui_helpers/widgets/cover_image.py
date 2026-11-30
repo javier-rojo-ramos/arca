@@ -1,7 +1,7 @@
 """Recuadro cuadrado con una imagen ajustada dentro: la carátula del inspector.
 
 Lo usa la sección «Carátula» ('ui_helpers/inspector/cover_section.py'), a todo el ancho
-del inspector; más adelante (MUS 9) recibirá también las imágenes que se suelten encima.
+del inspector; el menú y las imágenes que se sueltan encima los atiende la sección.
 
     cover = CoverImage(parent, media_type="audio")
     cover.set_image(image)      # una QImage; None o una nula: el marcador de su tipo
@@ -18,20 +18,23 @@ Cómo se ve (acordado con el autor el 26/11/2026):
       False, van a su tamaño, centradas). La fila «Imagen» dice siempre su tamaño real.
     - Sin imagen, el marcador de las tarjetas ('card_glyphs.draw_placeholder'), en todo el
       cuadrado.
-    - Una raya fina alrededor de la imagen (o del marcador), del color de los separadores
-      del inspector ('COLORS.line'): sin ella, una portada oscura se pierde en el fondo del
-      panel ('BORDER'; el autor elige con las capturas).
+    - Una raya fina alrededor del CUADRADO, del color de los separadores del inspector
+      ('COLORS.line'): sin ella, una portada oscura se pierde en el fondo del panel
+      ('BORDER'; el autor elige con las capturas). Es la misma con cualquier carátula: una
+      no cuadrada queda dentro del marco, con el hueco a los lados o arriba y abajo
+      (pedido por el autor el 30/11/2026; antes rodeaba la imagen).
 
 La imagen reducida se guarda (un QPixmap a los píxeles físicos de la pantalla): solo se
 vuelve a reducir al cambiar la imagen o el tamaño del recuadro.
 
+1.1.0 La raya, alrededor del cuadrado y no de la imagen (30/11/2026).
 1.0.0 Primera versión (26/11/2026; docs/MOD_MUSICA.md, paso MUS 9.1).
 
 Prueba rápida (desde la raíz del proyecto; no abre ventanas):
     python -m ui_helpers.widgets.cover_image
 """
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 __all__ = ["BORDER", "ENLARGE_SMALL", "CoverImage"]
 
 # Librerías de terceros (Qt)
@@ -134,8 +137,9 @@ class CoverImage(QWidget):
         if self.border:
             painter.setPen(QPen(QColor(COLORS.line), 1))
             painter.setBrush(Qt.BrushStyle.NoBrush)
+            # Alrededor del cuadrado, no de la imagen: el marco no cambia con la carátula.
             # Por dentro del borde: tapa el píxel de fuera de la imagen, no la agranda
-            painter.drawRect(QRectF(frame).adjusted(0.5, 0.5, -0.5, -0.5))
+            painter.drawRect(QRectF(self._square()).adjusted(0.5, 0.5, -0.5, -0.5))
 
     # -------------------------------------------------------------------------
     # Interno
@@ -219,6 +223,13 @@ if __name__ == "__main__":
     # 3. Apaisada: a todo el ancho, centrada en alto (el recuadro sigue cuadrado)
     cover.set_image(solid(1200, 800, "#802040"))
     assert cover.image_rect() == QRect(0, 50, 300, 200), cover.image_rect()
+    # La raya, alrededor del cuadrado: arriba y abajo del todo y a los lados del hueco;
+    # el borde de arriba de la imagen, sin raya, y el hueco, sin imagen
+    line = QColor(COLORS.line).name()
+    assert pixel(cover, 150, 0) == line and pixel(cover, 150, 299) == line
+    assert pixel(cover, 0, 25) == line and pixel(cover, 299, 25) == line
+    assert pixel(cover, 150, 50) == "#802040"
+    assert pixel(cover, 150, 25) not in (line, "#802040")
 
     # 4. Pequeña: ampliada hasta llenarlo ('ENLARGE_SMALL')
     cover.set_image(solid(100, 100, "#408020"))
