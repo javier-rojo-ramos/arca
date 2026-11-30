@@ -22,13 +22,20 @@ Las secciones, en su orden ('PAGES'): General ('general_settings_page.py'), Cat�
 Cómo añadir una sección:
     1. Crear 'xxx_settings_page.py' con una clase 'XxxPage(SettingsPage)' con 'title',
        'icon' y sus controles.
-    2. Importarla aquí y añadirla a 'PAGES'.
-Cómo añadir una opción a una sección existente: crear el control en su '__init__',
-leerlo en 'load()' y guardarlo en 'save()' (y añadir la clave a
-'ConfigManager.DEFAULTS' con su valor por defecto).
+    2. Importarla aquí y añadirla a 'PAGES' (su sitio en la lista es su sitio en la
+       columna; para cambiar el orden, basta moverla).
+Cómo añadir algo a una sección existente (en su '__init__', donde se quiera que salga):
+    - Un apartado: 'self.add_heading("Título")'.
+    - Una opción de sí o no: 'self.add_checkbox(CLAVE, "Texto", "Ayuda…")'; se carga y
+      se guarda sola.
+    - Otra opción: su control, con 'self.make_help_label(...)' debajo, y leerla en
+      'load()' y guardarla en 'save()' (llamando a los de la base).
+    En todos los casos, la clave con su valor por defecto en 'ConfigManager.DEFAULTS'.
+La base y las piezas, en 'settings_page.py'.
 
 Los cambios se guardan solo al pulsar "Aceptar"; "Cancelar" no guarda nada.
 
+2.1.1 La receta de arriba, con las piezas comunes de 'SettingsPage' 1.2.0 (GEN 23.3).
 2.1.0 Se abre a 720 × 520 (antes, 460 de alto, en el que «Paneles» y «Mapa» no cabían y
       se apretaban): las páginas se desplazan si no caben ('SettingsPage' 1.1.0; el
       autor, 30/11/2026; docs/PENDIENTE.md, GEN 23.2).
@@ -68,7 +75,7 @@ Los cambios se guardan solo al pulsar "Aceptar"; "Cancelar" no guarda nada.
 1.1.0 Sección "Catálogo": mostrar o no los elementos de las subcarpetas.
 """
 
-__version__ = "2.1.0"
+__version__ = "2.1.1"
 __all__ = ["PAGES", "SettingsDialog"]
 
 # Librerías estándar

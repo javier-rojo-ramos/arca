@@ -5,11 +5,13 @@ la caché de las teselas (tamaño máximo, lo que ocupa y vaciarla; docs/MOD_TRA
 La crea 'SettingsDialog' ('settings_dialog.py', en 'PAGES'); hereda de 'SettingsPage'
 ('settings_page.py').
 
+1.0.1 Los apartados, con 'add_heading' de la base, y las ayudas sin sangrar, con
+      'make_help_label(..., indent=False)' (antes, su propio '_help'; GEN 23.3).
 1.0.0 Primera versión (30/11/2026; docs/PENDIENTE.md, GEN 23.1): sacada tal cual de
       'settings_dialog.py'; su historia anterior, en la de ese archivo (hasta la 1.9.1).
 """
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 __all__ = ["MapSettingsPage"]
 
 # Librerías estándar
@@ -47,7 +49,6 @@ from core.maps.tile_layers import (
 from core.maps.tile_store import TileStorageError, TileStore
 from ui_helpers.dialogs.map_layer_dialog import MapLayerDialog
 from ui_helpers.dialogs.settings_page import SettingsPage, escape_text
-from ui_helpers.helpers.theme_fonts import rich_text
 from ui_helpers.helpers.ui_message import MessageBoxHelper
 from ui_helpers.inspector.formatting import format_size
 
@@ -103,7 +104,7 @@ class MapSettingsPage(SettingsPage):
         self._clear_relay.done.connect(self._on_cleared)
 
         # --- Capas propias ---
-        self.body.addWidget(QLabel(rich_text("<b>Capas propias</b>")))
+        self.add_heading("Capas propias")
         self.list_layers = QListWidget()
         self.list_layers.setFixedHeight(110)
         self.list_layers.itemDoubleClicked.connect(lambda _item: self._edit_layer())
@@ -123,16 +124,16 @@ class MapSettingsPage(SettingsPage):
         row.addLayout(buttons)
         self.body.addLayout(row)
         self.body.addWidget(
-            self._help(
+            self.make_help_label(
                 "Servicios de mapas que se añaden a los de la aplicación: salen al final del "
                 "desplegable de la capa, en la barra inferior del mapa. Sirven también si "
-                "uno de los de la aplicación cambia de dirección o deja de funcionar."
+                "uno de los de la aplicación cambia de dirección o deja de funcionar.",
+                indent=False,
             )
         )
 
         # --- Caché ---
-        self.body.addSpacing(6)
-        self.body.addWidget(QLabel(rich_text("<b>Caché de los mapas</b>")))
+        self.add_heading("Caché de los mapas")
         self.spin_cache = QSpinBox()
         self.spin_cache.setRange(_CACHE_MB_MIN, _CACHE_MB_MAX)
         self.spin_cache.setSingleStep(_CACHE_MB_STEP)
@@ -151,19 +152,14 @@ class MapSettingsPage(SettingsPage):
         used_row.addWidget(self.button_clear)
         self.body.addLayout(used_row)
         self.body.addWidget(
-            self._help(
+            self.make_help_label(
                 "Lo que se ve en el mapa se guarda en el equipo, para no descargarlo otra vez y "
                 "para ver sin conexión lo ya visto. Al abrir el mapa, si la caché pasa del "
                 "tamaño máximo, se borran las teselas descargadas hace más tiempo. Está en "
-                f"<i>{escape_text(str(self._cache_dir))}</i>."
+                f"<i>{escape_text(str(self._cache_dir))}</i>.",
+                indent=False,
             )
         )
-
-    @classmethod
-    def _help(cls, text: str) -> QLabel:
-        label = cls.make_help_label(text)
-        label.setContentsMargins(0, 0, 0, 4)  # aquí no hay casilla con la que alinearse
-        return label
 
     # --- Cargar y guardar ---
 

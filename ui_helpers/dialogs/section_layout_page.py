@@ -30,6 +30,7 @@ De dónde saca el modelo: de 'context["section_layout"]' (lo pone el controlador
 que se muestra al abrir es 'context["active_mode"]' (el activo). Sin modelo en el contexto
 (la prueba suelta de la ventana), crea uno propio con la configuración recibida.
 
+1.1.5 La ayuda sin sangrar, con 'make_help_label(..., indent=False)' de la base (GEN 23.3).
 1.1.4 'SettingsPage', de 'settings_page.py' (antes, de 'settings_dialog.py'; GEN 23.1).
 1.1.3 La negrita de sus textos con HTML ('<b>'), en SemiBold (600) con
       'theme_fonts.rich_text': un '<b>' pide 700, que FreeType (Linux) engorda (GEN 21.2).
@@ -44,7 +45,7 @@ Prueba rápida (desde la raíz del proyecto; no abre ninguna ventana):
 La página se ve en la prueba de la ventana de opciones ('settings_dialog', abre una ventana).
 """
 
-__version__ = "1.1.4"
+__version__ = "1.1.5"
 __all__ = ["SectionLayoutPage"]
 
 # Librerías estándar
@@ -166,6 +167,7 @@ class SectionLayoutPage(SettingsPage):
         self.body.addSpacing(4)
         self.body.addLayout(reset_row)
 
+        # Sin sangrar: aquí no hay casilla con la que alinearse
         help_label = self.make_help_label(
             "Las secciones de las dos barras laterales de cada módulo: la casilla las muestra "
             "o las oculta y el orden se cambia arrastrando las filas o con las flechas de "
@@ -173,9 +175,9 @@ class SectionLayoutPage(SettingsPage):
             "que mostrar de lo seleccionado.<br>"
             "También se puede hacer en la propia barra: clic derecho en la cabecera de una "
             "sección para mostrarlas u ocultarlas, y arrastrar la cabecera para cambiarla de "
-            "sitio."
+            "sitio.",
+            indent=False,
         )
-        help_label.setContentsMargins(0, 0, 0, 4)  # aquí no hay casilla con la que alinearse
         self.body.addWidget(help_label)
 
     @staticmethod

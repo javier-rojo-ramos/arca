@@ -22,6 +22,8 @@
   cambia: settings.json, 'audio_id3_version' (3 o 4) y 'audio_include_id3v1'. Hasta MUS 6.2
   no tiene efecto (nada escribe todavía en las canciones).
 
+1.0.2 El apartado, con 'add_heading' de la base (GEN 23.3). La casilla del ID3v1 sigue
+      a mano: se lee y se guarda con la versión, como una etiqueta preferida ('TagSet').
 1.0.1 'SettingsPage', de 'settings_page.py' (antes, de 'settings_dialog.py'; GEN 23.1).
 1.0.0 Primera versión (27/11/2026; docs/MOD_MUSICA.md, paso MUS 6.1d). Textos acordados con
       el autor (la variante C).
@@ -31,20 +33,19 @@ Prueba rápida (desde la raíz del proyecto; no abre ninguna ventana):
 La página se ve en la prueba de la ventana de opciones ('settings_dialog', abre una ventana).
 """
 
-__version__ = "1.0.1"
+__version__ = "1.0.2"
 __all__ = ["MusicSettingsPage"]
 
 # Librerías estándar
 from typing import Any
 
 # Librerías de terceros (Qt)
-from qtpy.QtWidgets import QButtonGroup, QCheckBox, QHBoxLayout, QLabel, QRadioButton, QWidget
+from qtpy.QtWidgets import QButtonGroup, QCheckBox, QHBoxLayout, QRadioButton, QWidget
 
 # Módulos del proyecto
 from config.app_constants import SETTING_AUDIO_ID3_VERSION, SETTING_AUDIO_INCLUDE_ID3V1, AppIcons
 from core.audio.tag_set import TagSet, mp3_tags_from_settings
 from ui_helpers.dialogs.settings_page import SettingsPage
-from ui_helpers.helpers.theme_fonts import rich_text
 
 # Textos de la página (acordados con el autor el 27/11/2026: la variante C)
 _TAGS_TITLE = "Etiquetas de los MP3"
@@ -71,7 +72,7 @@ class MusicSettingsPage(SettingsPage):
         super().__init__(config, context, parent)
 
         # --- Etiquetas de los MP3 ---
-        self.body.addWidget(QLabel(rich_text(f"<b>{_TAGS_TITLE}</b>")))
+        self.add_heading(_TAGS_TITLE)
         # Los botones de la versión, con la versión como id ('checkedId')
         self.group_version = QButtonGroup(self)
         version_row = QHBoxLayout()

@@ -11,7 +11,7 @@
 
 | Entrega | Qué comprobar |
 |---|---|
-| **`GEN 23.2`: las páginas de Opciones, con desplazamiento** (30/11/2026; `settings_page` 1.1.0, `settings_dialog` 2.1.0) | (1) Opciones se abre más alta (720 × 520) y todas las páginas caben sin barra; en «Paneles», las flechas ↑ ↓ debajo de las listas (antes, encima). (2) En «General», las ayudas de las dos opciones de GPU, sangradas como las de «Metadatos» (alineadas con el texto de la casilla). (3) Achicar la ventana: el título y la raya se quedan y el resto se desplaza, con la barra pegada al borde derecho; la rueda del ratón la mueve. (4) Lo demás, como antes. |
+| **`GEN 23.3`: las piezas comunes de las páginas de Opciones** (30/11/2026; `settings_page` 1.2.0 y las páginas; refactorización) | Nada cambia: las 7 páginas se ven como antes; en «Catálogo», «Metadatos» y «Tracks», cambiar una casilla, «Aceptar» y volver a abrir: se ha guardado (y lo que dependa de ella, como siempre: p. ej., las carpetas con o sin sus subcarpetas). |
 | **La raya de la carátula, siempre cuadrada** (30/11/2026; `ui_helpers/widgets/cover_image.py` 1.1.0) | (1) Con una carátula no cuadrada (la verde de 3:2 y una vertical), la raya gris rodea el cuadrado entero, como con una cuadrada; la imagen, centrada dentro, sin raya propia. (2) Con una cuadrada y sin carátula (el marcador), igual que antes. (3) El inspector más ancho y más estrecho: el marco sigue cuadrado. |
 
 ## Comprobaciones sueltas
@@ -42,6 +42,7 @@ Detalles concretos de entregas ya verificadas que todavía no se han mirado. Se 
 
 ## Verificado por el autor (Windows)
 
+- **`GEN 23.2`: las páginas de Opciones, con desplazamiento** (30/11/2026; `settings_page` 1.1.0, `settings_dialog` 2.1.0; «comprobado»): Opciones a 720 × 520, sin barra en ninguna página; en «Paneles», las flechas debajo de las listas; en «General», las ayudas sangradas; achicada, el título fijo y el resto se desplaza.
 - **`GEN 23.1`: cada página de Opciones, en su archivo** (30/11/2026; `settings_page`, `general_settings_page`, `catalog_settings_page`, `metadata_settings_page` y `map_settings_page` 1.0.0, nuevos; `settings_dialog` 2.0.0; refactorización; «comprobado»): las 7 páginas, la caché del mapa y guardar las opciones, como antes.
 - **El nombre y la versión del programa, en `config/app_version.py`** (30/11/2026; `app_version` 1.0.0, `app_paths` 1.1.0 y los que los importan; refactorización; «comprobado»): todo como antes (el título de la ventana y de Opciones, «Versión 26.11.001», los avisos, el mapa y los logs). El autor lo deja así: en sus otros programas creará también `config/app_version.py`, del que importa `app_logging_manager.py`, el módulo compartido.
 - **`MUS 9.4`: copiar y extraer la carátula** (29/11/2026; `cover_section` 1.2.0, `cover_actions` 1.2.0, `cover_export` 1.0.0, `image_sources` 1.1.1, `cover_image` 1.4.0, `ui_file_dialogs` 1.03, `inspector_controller` 1.14.0; «comprobados los 6 puntos» el 30/11/2026): el menú del «+» y del botón derecho; copiar y pegar en otra canción (también una de más de 1 200 px, tal cual) y en otro programa; «Extraer carátula…» con «folder.jpg» en la carpeta de la canción; con varias canciones; con el disco desconectado. Con él, `MUS 9` verificada entera. Al verla, el autor pidió la raya de la carátula siempre cuadrada (hecho el 30/11/2026, pendiente de verificar).
@@ -216,6 +217,7 @@ Detalles concretos de entregas ya verificadas que todavía no se han mirado. Se 
 
 Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HISTORIAL.md](HISTORIAL.md)).
 
+- 30/11/2026: verificado `GEN 23.2`. Hecho `GEN 23.3` (con él, `GEN 23` completa): las páginas de Opciones se montan con piezas comunes (un apartado, una opción de sí o no que se carga y se guarda sola, la ayuda con o sin sangrado); refactorización, nada cambia.
 - 30/11/2026: verificado `GEN 23.1`. Hecho `GEN 23.2`: las páginas de Opciones se desplazan si no caben (el título, fijo) y la ventana se abre a 720 × 520, en la que caben todas; de paso, las ayudas de «General», con su sangrado (lo perdían).
 - 30/11/2026: verificado `config/app_version.py`. Acordados `GEN 23` (Opciones: una página por archivo, con desplazamiento) y `CAT 7` (el resumen del catálogo abierto en Opciones > Catálogo). Hecho `GEN 23.1`: cada página de Opciones, en su propio archivo (refactorización: nada cambia).
 - 30/11/2026: el nombre y la versión del programa, de `config/app_paths.py` a su propio archivo, `config/app_version.py` (refactorización, propuesta por el autor; nada cambia en la aplicación).
@@ -225,4 +227,3 @@ Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HIST
 - 29/11/2026: verificado `MUS 9.3`, salvo un fallo: al borrar la carátula, las tarjetas de la cuadrícula seguían con la vieja (el trabajo de miniaturas dejaba sus miniaturas en la caché sin avisar, y la cuadrícula seguía con la imagen que tenía en memoria); arreglado.
 - 29/11/2026: hecho y verificado `MUS 9.3b` (con él, `MUS 9.3` completo): en la sección «Carátula», un «+» en la cabecera con «Añadir carátula…», «Pegar carátula» y «Borrar carátula», el mismo menú con el botón derecho y soltar una imagen sobre la carátula; con sus avisos y el trabajo «Cambiando la carátula»; después, la relectura y las miniaturas.
 - 29/11/2026: hecho `MUS 9.3a`: el trabajo «Cambiando la carátula» (escribe la carátula en las canciones elegidas, apunta en el catálogo su tamaño y su fecha nuevos y las marca para releerlas y rehacer su miniatura); en el coordinador, sin nada más a la vez y, al terminar, la relectura y las miniaturas. Sin interfaz (`9.3b`).
-- 29/11/2026: acordado el plan de `MUS 9.3` (cambiar y borrar la carátula desde la aplicación: un «+» en la cabecera de «Carátula», «Añadir», «Pegar» y «Borrar»); `MUS 3.2`, por decidir (el autor lo pensará); el menú, también con el botón derecho; la tasa de los Ogg tras escribir, una mejora menor para más adelante.

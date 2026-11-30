@@ -21,6 +21,9 @@
 Pedida por el autor el 15/11/2026, al cerrar la fase 5 de docs/MOD_TRACKS.md: más adelante
 puede crecer con el resto del estilo del perfil ('ProfileStyle').
 
+1.1.3 Los apartados, con 'add_heading' de la base; las ayudas sin sangrar, con
+      'make_help_label(..., indent=False)' (antes, su propio '_help'); la casilla de los
+      waypoints, con 'add_checkbox', que la carga y la guarda (GEN 23.3).
 1.1.2 'SettingsPage', de 'settings_page.py' (antes, de 'settings_dialog.py'; GEN 23.1).
 1.1.1 La negrita de sus textos con HTML ('<b>'), en SemiBold (600) con
       'theme_fonts.rich_text': un '<b>' pide 700, que FreeType (Linux) engorda (GEN 21.2).
@@ -33,7 +36,7 @@ Prueba rápida (desde la raíz del proyecto; no abre ninguna ventana):
 La página se ve en la prueba de la ventana de opciones ('settings_dialog', abre una ventana).
 """
 
-__version__ = "1.1.2"
+__version__ = "1.1.3"
 __all__ = ["TracksSettingsPage"]
 
 # Librerías estándar
@@ -43,7 +46,6 @@ from typing import Any
 from qtpy.QtCore import QSize, Signal
 from qtpy.QtGui import QColor, QIcon, QPainter, QPixmap
 from qtpy.QtWidgets import (
-    QCheckBox,
     QColorDialog,
     QComboBox,
     QGridLayout,
@@ -62,11 +64,9 @@ from config.app_constants import (
 )
 from ui_helpers.dialogs.settings_page import SettingsPage
 from ui_helpers.helpers.profile_style import SLOPE_MODE_LABELS, SLOPE_MODE_TITLE, SlopeMode
-from ui_helpers.helpers.theme_fonts import rich_text
 from ui_helpers.helpers.track_appearance import (
     TrackColors,
     default_track_colors,
-    profile_waypoint_tips,
     slope_mode,
     track_colors,
     track_colors_to_settings,
@@ -154,7 +154,7 @@ class TracksSettingsPage(SettingsPage):
         super().__init__(config, context, parent)
 
         # --- Colores en el mapa ---
-        self.body.addWidget(QLabel(rich_text(f"<b>{_COLORS_TITLE}</b>")))
+        self.add_heading(_COLORS_TITLE)
         self.button_active = _ColorButton(f"{_COLORS_TITLE}: {_ACTIVE_LABEL.lower()}")
         self.button_track = _ColorButton(f"{_COLORS_TITLE}: {_TRACK_LABEL.lower()}")
         grid = QGridLayout()
@@ -170,11 +170,10 @@ class TracksSettingsPage(SettingsPage):
         reset_row.addWidget(self.button_reset)
         reset_row.addStretch(1)
         self.body.addLayout(reset_row)
-        self.body.addWidget(self._help(_COLORS_HELP))
+        self.body.addWidget(self.make_help_label(_COLORS_HELP, indent=False))
 
         # --- Perfil de elevación ---
-        self.body.addSpacing(6)
-        self.body.addWidget(QLabel(rich_text(f"<b>{_PROFILE_TITLE}</b>")))
+        self.add_heading(_PROFILE_TITLE)
         self.combo_slope = QComboBox()
         for mode, label in SLOPE_MODE_LABELS.items():
             # El valor, como texto: así vuelve del desplegable (docs/TRAMPAS.md)
@@ -184,15 +183,10 @@ class TracksSettingsPage(SettingsPage):
         slope_row.addWidget(self.combo_slope)
         slope_row.addStretch(1)
         self.body.addLayout(slope_row)
-        self.body.addWidget(self._help(_SLOPE_HELP))
-        self.check_waypoint_tips = QCheckBox(_WAYPOINT_TIPS)
-        self.body.addWidget(self.check_waypoint_tips)
-
-    @classmethod
-    def _help(cls, text: str) -> QLabel:
-        label = cls.make_help_label(text)
-        label.setContentsMargins(0, 0, 0, 4)  # aquí no hay casilla con la que alinearse
-        return label
+        self.body.addWidget(self.make_help_label(_SLOPE_HELP, indent=False))
+        # Se carga y se guarda sola (la base: 'add_checkbox'); activada de partida, como
+        # la lee el controlador ('profile_waypoint_tips')
+        self.check_waypoint_tips = self.add_checkbox(SETTING_PROFILE_WAYPOINT_TIPS, _WAYPOINT_TIPS)
 
     def _reset_colors(self) -> None:
         default = default_track_colors()
@@ -208,14 +202,14 @@ class TracksSettingsPage(SettingsPage):
     # --- Cargar y guardar ---
 
     def load(self) -> None:
+        super().load()  # la casilla de los waypoints
         colors = track_colors(self.config)
         self.button_active.set_color(colors.active)
         self.button_track.set_color(colors.track)
         self.combo_slope.setCurrentIndex(max(0, self.combo_slope.findData(slope_mode(self.config).value)))
-        self.check_waypoint_tips.setChecked(profile_waypoint_tips(self.config))
 
     def save(self) -> set[str]:
-        changed: set[str] = set()
+        changed = super().save()  # la casilla de los waypoints
         colors = track_colors_to_settings(self._chosen_colors())
         if colors != track_colors_to_settings(track_colors(self.config)):
             self.config.set(SETTING_MAP_TRACK_COLORS, colors)
@@ -224,10 +218,6 @@ class TracksSettingsPage(SettingsPage):
         if mode is not slope_mode(self.config):
             self.config.set(SETTING_PROFILE_SLOPE_MODE, mode.value)
             changed.add(SETTING_PROFILE_SLOPE_MODE)
-        tips = self.check_waypoint_tips.isChecked()
-        if tips is not profile_waypoint_tips(self.config):
-            self.config.set(SETTING_PROFILE_WAYPOINT_TIPS, tips)
-            changed.add(SETTING_PROFILE_WAYPOINT_TIPS)
         return changed
 
 

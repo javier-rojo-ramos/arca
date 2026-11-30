@@ -221,6 +221,7 @@ python -m ui_helpers.widgets.attribute_filter_row              (clics en marcas,
 python -m ui_helpers.widgets.filter_bar                        (pestañas, «Ninguno», candado, paneles y controles a la derecha; sin ventana)
 python -m ui_helpers.widgets.map_search_box                    (la caja de búsqueda del mapa: Intro una sola vez, recientes, «Borrar...», Esc, flechas, la lupa; sin ventana)
 python -m ui_helpers.widgets.filter_preset_button              (texto del botón, menú, ✓, qué se puede pulsar; sin ventana)
+python -m ui_helpers.dialogs.settings_page                     (la base de las páginas de Opciones: los apartados, las casillas de 'add_checkbox' (cargar, guardar solo lo cambiado, valores raros) y las ayudas con y sin sangrado; no abre ninguna ventana)
 python -m ui_helpers.dialogs.tracks_settings_page              (página «Tracks»: cargar, guardar solo lo cambiado, restaurar los colores, valores raros; no abre ninguna ventana)
 python -m ui_helpers.dialogs.music_settings_page               (página «Música»: la de partida, guardar solo lo cambiado, abrir de nuevo, valores raros; no abre ninguna ventana)
 python -m ui_helpers.dialogs.section_layout_page               (página «Paneles» de Opciones: casillas, orden, restaurar, aceptar y cancelar, con una configuración de mentira; sin ventana)
