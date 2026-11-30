@@ -15,9 +15,9 @@ propio archivo de esta carpeta, y sabe:
       datos del usuario si se acaba de activar).
 
 Las secciones, en su orden ('PAGES'): General ('general_settings_page.py'), Catálogo
-('catalog_settings_page.py'), Imagen - Metadatos ('metadata_settings_page.py'), Música
-('music_settings_page.py'), Mapa ('map_settings_page.py'), Tracks
-('tracks_settings_page.py') y Paneles ('section_layout_page.py').
+('catalog_settings_page.py'), Paneles ('section_layout_page.py'), Mapa
+('map_settings_page.py'), Imagen - Metadatos ('metadata_settings_page.py'), Música
+('music_settings_page.py') y Tracks ('tracks_settings_page.py').
 
 Cómo añadir una sección:
     1. Crear 'xxx_settings_page.py' con una clase 'XxxPage(SettingsPage)' con 'title',
@@ -35,6 +35,8 @@ La base y las piezas, en 'settings_page.py'.
 
 Los cambios se guardan solo al pulsar "Aceptar"; "Cancelar" no guarda nada.
 
+2.2.2 'PAGES', en otro orden: General, Catálogo, Paneles, Mapa, Imagen - Metadatos,
+      Música y Tracks (el autor, 30/11/2026).
 2.2.1 «Música», detrás de «Imagen - Metadatos» en 'PAGES' (el autor, 30/11/2026).
 2.2.0 Se abre en la página que se veía la última vez que se cerró, solo durante la
       sesión ('_last_page'; pedido por el autor el 30/11/2026); 'start_page' sigue mandando.
@@ -78,7 +80,7 @@ Los cambios se guardan solo al pulsar "Aceptar"; "Cancelar" no guarda nada.
 1.1.0 Sección "Catálogo": mostrar o no los elementos de las subcarpetas.
 """
 
-__version__ = "2.2.1"
+__version__ = "2.2.2"
 __all__ = ["PAGES", "SettingsDialog"]
 
 # Librerías estándar

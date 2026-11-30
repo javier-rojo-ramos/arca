@@ -219,6 +219,7 @@ Detalles concretos de entregas ya verificadas que todavía no se han mirado. Se 
 
 Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HISTORIAL.md](HISTORIAL.md)).
 
+- 30/11/2026: el orden de Opciones, otra vez (el autor). Guardado el plan de `CAT 7` (el resumen del catálogo en Opciones > Catálogo) en [MOD_CATALOGO.md](MOD_CATALOGO.md); lo siguiente, `CAT 7.1`.
 - 30/11/2026: verificado que Opciones se abre en la última página. El módulo de la clave «audio», «Música» también en el texto de ayuda de su botón y en Opciones > Paneles (antes, «Audio»). En Opciones, «Música» detrás de «Imagen - Metadatos» (cambios del autor).
 - 30/11/2026: verificado `GEN 23.3` (con él, `GEN 23` entera). Opciones se abre en la página que se veía al cerrarla, durante la sesión (pedido por el autor).
 - 30/11/2026: verificado `GEN 23.2`. Hecho `GEN 23.3` (con él, `GEN 23` completa): las páginas de Opciones se montan con piezas comunes (un apartado, una opción de sí o no que se carga y se guarda sola, la ayuda con o sin sangrado); refactorización, nada cambia.
@@ -228,4 +229,3 @@ Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HIST
 - 30/11/2026: verificado `MUS 9.4` (con él, `MUS 9` verificada entera). La raya fina de la sección «Carátula», alrededor del cuadrado y no de la imagen: el marco es el mismo con cualquier carátula (pedido por el autor).
 - 29/11/2026: verificado el aviso de una carátula no cuadrada. Hecho `MUS 9.4` (con él, `MUS 9` completo; M9, aparte): en el menú de la carátula, «Extraer carátula…» (tal cual, con la ventana de guardar en la carpeta de la canción y «folder.jpg», a propuesta del autor) y «Copiar carátula» (pegada en la aplicación, la misma imagen; en otros programas, como imagen; tal cual, aunque pase de 1 200 px, a petición del autor).
 - 29/11/2026: verificado el arreglo de las tarjetas al borrar la carátula. Hecho el aviso de una carátula no cuadrada (más de un 10 % de diferencia entre sus lados): con una canción, «Carátula no cuadrada»; con varias, en el mismo aviso de «Cambiar la carátula». Hacerlas cuadradas (M9), más adelante.
-- 29/11/2026: verificado `MUS 9.3`, salvo un fallo: al borrar la carátula, las tarjetas de la cuadrícula seguían con la vieja (el trabajo de miniaturas dejaba sus miniaturas en la caché sin avisar, y la cuadrícula seguía con la imagen que tenía en memoria); arreglado.
