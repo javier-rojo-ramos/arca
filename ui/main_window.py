@@ -418,7 +418,7 @@ class Ui_MainWindow(object):
         self.btn_video.setToolTip(QCoreApplication.translate("MainWindow", u"V\u00eddeo", None))
 #endif // QT_CONFIG(tooltip)
 #if QT_CONFIG(tooltip)
-        self.btn_audio.setToolTip(QCoreApplication.translate("MainWindow", u"Audio", None))
+        self.btn_audio.setToolTip(QCoreApplication.translate("MainWindow", u"M\u00fasica", None))
 #endif // QT_CONFIG(tooltip)
 #if QT_CONFIG(tooltip)
         self.btn_tracks.setToolTip(QCoreApplication.translate("MainWindow", u"Tracks", None))

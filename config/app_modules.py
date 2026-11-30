@@ -2,7 +2,7 @@
 
 >>> AQUÍ SE DA DE ALTA UN MÓDULO NUEVO: una línea en 'MODULES'. <<<
 
-Cada módulo (Catálogo, Imagen, Vídeo, Audio, Tracks) tiene una clave, un nombre, una
+Cada módulo (Catálogo, Imagen, Vídeo, Música, Tracks) tiene una clave, un nombre, una
 biblioteca, un icono y el título de su sección «Biblioteca - …». Antes cada dato estaba
 repetido en la clase del módulo, en el registro de secciones y en el inspector
 (docs/PENDIENTE.md, GEN 12): ahora todos lo leen de aquí.
@@ -32,13 +32,15 @@ Uso:
     library_modules()                      # los que tienen una biblioteca (todos menos el Catálogo)
     library_badge("audio")                 # (ruta del icono o None, «A»)
 
+1.0.1 El módulo de la clave «audio», «Música» para el usuario (el texto de ayuda de su
+      botón y el desplegable de Opciones > Paneles; antes, «Audio»; el autor, 30/11/2026).
 1.0.0 Primera versión (16/11/2026; docs/PENDIENTE.md, GEN 12).
 
 Prueba rápida (desde la raíz del proyecto):
     python -m config.app_modules
 """
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 __all__ = ["MODULES", "ModuleSpec", "library_badge", "library_modules", "module_spec"]
 
 # Librerías estándar
@@ -83,7 +85,8 @@ MODULES: tuple[ModuleSpec, ...] = (
     ModuleSpec("catalog", "Catálogo", None, "LIB_ALL", "C"),
     ModuleSpec("image", "Imagen", "image", "LIB_IMAGE", "I", "Biblioteca - Imagen"),
     ModuleSpec("video", "Vídeo", "video", "LIB_VIDEO", "V", "Biblioteca - Vídeos"),
-    ModuleSpec("audio", "Audio", "audio", "LIB_AUDIO", "A", "Biblioteca - Música"),
+    # En el código y en los datos, «audio»; para el usuario, «Música» (el autor, 30/11/2026)
+    ModuleSpec("audio", "Música", "audio", "LIB_AUDIO", "A", "Biblioteca - Música"),
     ModuleSpec("tracks", "Tracks", "tracks", "LIB_TRACKS", "T", "Biblioteca - Tracks"),
 )
 

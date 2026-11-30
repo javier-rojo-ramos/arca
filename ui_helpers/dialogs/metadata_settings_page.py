@@ -1,16 +1,17 @@
-"""Página «Metadatos» de la ventana de opciones: escribir los cambios también en los
-archivos y los avisos «Edición múltiple» y «Metadatos modificados».
+"""Página «Imagen - Metadatos» de la ventana de opciones: escribir los cambios también en
+los archivos y los avisos «Edición múltiple» y «Metadatos modificados».
 
 La crea 'SettingsDialog' ('settings_dialog.py', en 'PAGES'); hereda de 'SettingsPage'
 ('settings_page.py').
 
+1.0.2 Su título, «Imagen - Metadatos» (antes, «Metadatos»; el autor, 30/11/2026).
 1.0.1 Las tres casillas, con 'add_checkbox' de la base, que las carga y las guarda
       (GEN 23.3).
 1.0.0 Primera versión (30/11/2026; docs/PENDIENTE.md, GEN 23.1): sacada tal cual de
       'settings_dialog.py'; su historia anterior, en la de ese archivo (hasta la 1.9.1).
 """
 
-__version__ = "1.0.1"
+__version__ = "1.0.2"
 __all__ = ["MetadataPage"]
 
 # Librerías estándar
@@ -33,7 +34,7 @@ class MetadataPage(SettingsPage):
     """Sección "Metadatos": guardar los cambios también en los archivos y preguntar antes de
     poner el mismo metadato a varios archivos que lo tienen distinto."""
 
-    title = "Metadatos"
+    title = "Imagen - Metadatos"
     icon = AppIcons.LIB_IMAGE
 
     def __init__(self, config: Any, context: dict[str, Any], parent: QWidget | None = None) -> None:

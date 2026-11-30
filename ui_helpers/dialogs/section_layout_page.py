@@ -30,6 +30,7 @@ De dónde saca el modelo: de 'context["section_layout"]' (lo pone el controlador
 que se muestra al abrir es 'context["active_mode"]' (el activo). Sin modelo en el contexto
 (la prueba suelta de la ventana), crea uno propio con la configuración recibida.
 
+1.1.6 Autoprueba: el módulo de la clave «audio» se llama «Música» ('app_modules' 1.0.1).
 1.1.5 La ayuda sin sangrar, con 'make_help_label(..., indent=False)' de la base (GEN 23.3).
 1.1.4 'SettingsPage', de 'settings_page.py' (antes, de 'settings_dialog.py'; GEN 23.1).
 1.1.3 La negrita de sus textos con HTML ('<b>'), en SemiBold (600) con
@@ -45,7 +46,7 @@ Prueba rápida (desde la raíz del proyecto; no abre ninguna ventana):
 La página se ve en la prueba de la ventana de opciones ('settings_dialog', abre una ventana).
 """
 
-__version__ = "1.1.5"
+__version__ = "1.1.6"
 __all__ = ["SectionLayoutPage"]
 
 # Librerías estándar
@@ -352,7 +353,7 @@ if __name__ == "__main__":
     page = _page()
     assert page.title == "Paneles" and page.current_mode() == "image"
     assert [page.combo_mode.itemText(i) for i in range(page.combo_mode.count())] == [
-        "Catálogo", "Imagen", "Vídeo", "Audio", "Tracks"]  # fmt: skip
+        "Catálogo", "Imagen", "Vídeo", "Música", "Tracks"]  # fmt: skip
     assert _rows(page, Sidebar.LEFT) == [
         ("library", True), ("folders", True), ("dates", False), ("keywords", True)]  # fmt: skip
     assert [row[0] for row in _rows(page, Sidebar.RIGHT)] == _model_ids(Sidebar.RIGHT)

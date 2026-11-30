@@ -15,9 +15,9 @@ propio archivo de esta carpeta, y sabe:
       datos del usuario si se acaba de activar).
 
 Las secciones, en su orden ('PAGES'): General ('general_settings_page.py'), Catálogo
-('catalog_settings_page.py'), Metadatos ('metadata_settings_page.py'), Mapa
-('map_settings_page.py'), Tracks ('tracks_settings_page.py'), Música
-('music_settings_page.py') y Paneles ('section_layout_page.py').
+('catalog_settings_page.py'), Imagen - Metadatos ('metadata_settings_page.py'), Música
+('music_settings_page.py'), Mapa ('map_settings_page.py'), Tracks
+('tracks_settings_page.py') y Paneles ('section_layout_page.py').
 
 Cómo añadir una sección:
     1. Crear 'xxx_settings_page.py' con una clase 'XxxPage(SettingsPage)' con 'title',
@@ -35,6 +35,9 @@ La base y las piezas, en 'settings_page.py'.
 
 Los cambios se guardan solo al pulsar "Aceptar"; "Cancelar" no guarda nada.
 
+2.2.1 «Música», detrás de «Imagen - Metadatos» en 'PAGES' (el autor, 30/11/2026).
+2.2.0 Se abre en la página que se veía la última vez que se cerró, solo durante la
+      sesión ('_last_page'; pedido por el autor el 30/11/2026); 'start_page' sigue mandando.
 2.1.1 La receta de arriba, con las piezas comunes de 'SettingsPage' 1.2.0 (GEN 23.3).
 2.1.0 Se abre a 720 × 520 (antes, 460 de alto, en el que «Paneles» y «Mapa» no cabían y
       se apretaban): las páginas se desplazan si no caben ('SettingsPage' 1.1.0; el
@@ -75,11 +78,11 @@ Los cambios se guardan solo al pulsar "Aceptar"; "Cancelar" no guarda nada.
 1.1.0 Sección "Catálogo": mostrar o no los elementos de las subcarpetas.
 """
 
-__version__ = "2.1.1"
+__version__ = "2.2.1"
 __all__ = ["PAGES", "SettingsDialog"]
 
 # Librerías estándar
-from typing import Any
+from typing import Any, ClassVar
 
 # Librerías de terceros
 from loguru import logger
@@ -110,16 +113,17 @@ from ui_helpers.dialogs.settings_page import SettingsPage
 from ui_helpers.dialogs.tracks_settings_page import TracksSettingsPage
 from ui_helpers.helpers.ui_icons import tinted_icon
 
-# Secciones de la ventana, en el orden en que aparecen. Para añadir una, crear su
-# clase (heredando de SettingsPage, en su archivo) y añadirla aquí.
+# Secciones de la ventana, en el orden en que aparecen: para cambiar el orden, basta mover
+# una línea. Para añadir una, crear su clase (heredando de SettingsPage, en su archivo),
+# importarla arriba y añadirla aquí.
 PAGES: tuple[type[SettingsPage], ...] = (
     GeneralPage,
     CatalogPage,
-    MetadataPage,
-    MapSettingsPage,
-    TracksSettingsPage,
-    MusicSettingsPage,
     SectionLayoutPage,
+    MapSettingsPage,
+    MetadataPage,
+    MusicSettingsPage,
+    TracksSettingsPage,
 )
 
 
@@ -130,6 +134,10 @@ class SettingsDialog(QDialog):
         changed_keys: Claves de settings.json que cambiaron al pulsar "Aceptar" (vacío si
             se canceló o no cambió nada).
     """
+
+    # La página que se veía al cerrar la ventana, por su título: la siguiente vez se abre
+    # en ella. Solo durante la sesión: no se guarda en settings.json (el autor, 30/11/2026)
+    _last_page: ClassVar[str | None] = None
 
     def __init__(
         self,
@@ -145,8 +153,8 @@ class SettingsDialog(QDialog):
             config: Gestor de settings.json ('ConfigManager').
             context: Datos para las páginas (p. ej. {'catalog_dir': Path}; 'section_layout'
                 y 'active_mode' para la página «Paneles»).
-            start_page: Título de la sección que se muestra al abrir (por defecto, la
-                primera).
+            start_page: Título de la sección que se muestra al abrir (por defecto, la que
+                se veía la última vez que se cerró en esta sesión; si no, la primera).
             parent: Ventana padre.
         """
         super().__init__(parent)
@@ -206,9 +214,17 @@ class SettingsDialog(QDialog):
         buttons_row.addWidget(self.buttons)
         layout.addLayout(buttons_row)
 
-        # Sección inicial
+        # Sección inicial: la pedida; si no, la de la última vez (en esta sesión)
         titles = [page.title for page in self._pages]
-        self.list_sections.setCurrentRow(titles.index(start_page) if start_page in titles else 0)
+        start = start_page if start_page in titles else SettingsDialog._last_page
+        self.list_sections.setCurrentRow(titles.index(start) if start in titles else 0)
+
+    def done(self, result: int) -> None:  # nombre de Qt
+        """Al cerrarse, con «Aceptar», «Cancelar», Esc o la X, apunta la página que se veía."""
+        row = self.list_sections.currentRow()
+        if 0 <= row < len(self._pages):
+            SettingsDialog._last_page = self._pages[row].title
+        super().done(result)
 
     def accept(self) -> None:
         """Guarda las opciones de todas las páginas y cierra."""

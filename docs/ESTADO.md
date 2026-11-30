@@ -11,7 +11,7 @@
 
 | Entrega | Qué comprobar |
 |---|---|
-| **`GEN 23.3`: las piezas comunes de las páginas de Opciones** (30/11/2026; `settings_page` 1.2.0 y las páginas; refactorización) | Nada cambia: las 7 páginas se ven como antes; en «Catálogo», «Metadatos» y «Tracks», cambiar una casilla, «Aceptar» y volver a abrir: se ha guardado (y lo que dependa de ella, como siempre: p. ej., las carpetas con o sin sus subcarpetas). |
+| **El módulo Música, «Música» para el usuario** (30/11/2026; `app_modules` 1.0.1, `ui/main_window.ui`) | (1) El texto de ayuda del botón del módulo, en la toolbar: «Música». (2) En Opciones > Paneles, el desplegable «Módulo»: «Música» (con sus secciones, como antes). (3) La sección «Audio» del inspector y el tipo «Audio» de «Atributos» siguen llamándose así (son del tipo de archivo, no del módulo). |
 | **La raya de la carátula, siempre cuadrada** (30/11/2026; `ui_helpers/widgets/cover_image.py` 1.1.0) | (1) Con una carátula no cuadrada (la verde de 3:2 y una vertical), la raya gris rodea el cuadrado entero, como con una cuadrada; la imagen, centrada dentro, sin raya propia. (2) Con una cuadrada y sin carátula (el marcador), igual que antes. (3) El inspector más ancho y más estrecho: el marco sigue cuadrado. |
 
 ## Comprobaciones sueltas
@@ -42,6 +42,8 @@ Detalles concretos de entregas ya verificadas que todavía no se han mirado. Se 
 
 ## Verificado por el autor (Windows)
 
+- **Opciones se abre en la última página** (30/11/2026; `settings_dialog` 2.2.0; «comprobado»): durante la sesión, en la que se veía al cerrarla; al reiniciar, en «General». El autor, además, movió «Música» detrás de «Metadatos» en `PAGES` y llamó a esta «Imagen - Metadatos».
+- **`GEN 23.3`: las piezas comunes de las páginas de Opciones** (30/11/2026; `settings_page` 1.2.0 y las páginas; refactorización; «funciona»): las páginas, como antes; las casillas se guardan y se cargan. Con él, `GEN 23` verificada entera.
 - **`GEN 23.2`: las páginas de Opciones, con desplazamiento** (30/11/2026; `settings_page` 1.1.0, `settings_dialog` 2.1.0; «comprobado»): Opciones a 720 × 520, sin barra en ninguna página; en «Paneles», las flechas debajo de las listas; en «General», las ayudas sangradas; achicada, el título fijo y el resto se desplaza.
 - **`GEN 23.1`: cada página de Opciones, en su archivo** (30/11/2026; `settings_page`, `general_settings_page`, `catalog_settings_page`, `metadata_settings_page` y `map_settings_page` 1.0.0, nuevos; `settings_dialog` 2.0.0; refactorización; «comprobado»): las 7 páginas, la caché del mapa y guardar las opciones, como antes.
 - **El nombre y la versión del programa, en `config/app_version.py`** (30/11/2026; `app_version` 1.0.0, `app_paths` 1.1.0 y los que los importan; refactorización; «comprobado»): todo como antes (el título de la ventana y de Opciones, «Versión 26.11.001», los avisos, el mapa y los logs). El autor lo deja así: en sus otros programas creará también `config/app_version.py`, del que importa `app_logging_manager.py`, el módulo compartido.
@@ -217,6 +219,8 @@ Detalles concretos de entregas ya verificadas que todavía no se han mirado. Se 
 
 Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HISTORIAL.md](HISTORIAL.md)).
 
+- 30/11/2026: verificado que Opciones se abre en la última página. El módulo de la clave «audio», «Música» también en el texto de ayuda de su botón y en Opciones > Paneles (antes, «Audio»). En Opciones, «Música» detrás de «Imagen - Metadatos» (cambios del autor).
+- 30/11/2026: verificado `GEN 23.3` (con él, `GEN 23` entera). Opciones se abre en la página que se veía al cerrarla, durante la sesión (pedido por el autor).
 - 30/11/2026: verificado `GEN 23.2`. Hecho `GEN 23.3` (con él, `GEN 23` completa): las páginas de Opciones se montan con piezas comunes (un apartado, una opción de sí o no que se carga y se guarda sola, la ayuda con o sin sangrado); refactorización, nada cambia.
 - 30/11/2026: verificado `GEN 23.1`. Hecho `GEN 23.2`: las páginas de Opciones se desplazan si no caben (el título, fijo) y la ventana se abre a 720 × 520, en la que caben todas; de paso, las ayudas de «General», con su sangrado (lo perdían).
 - 30/11/2026: verificado `config/app_version.py`. Acordados `GEN 23` (Opciones: una página por archivo, con desplazamiento) y `CAT 7` (el resumen del catálogo abierto en Opciones > Catálogo). Hecho `GEN 23.1`: cada página de Opciones, en su propio archivo (refactorización: nada cambia).
@@ -225,5 +229,3 @@ Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HIST
 - 29/11/2026: verificado el aviso de una carátula no cuadrada. Hecho `MUS 9.4` (con él, `MUS 9` completo; M9, aparte): en el menú de la carátula, «Extraer carátula…» (tal cual, con la ventana de guardar en la carpeta de la canción y «folder.jpg», a propuesta del autor) y «Copiar carátula» (pegada en la aplicación, la misma imagen; en otros programas, como imagen; tal cual, aunque pase de 1 200 px, a petición del autor).
 - 29/11/2026: verificado el arreglo de las tarjetas al borrar la carátula. Hecho el aviso de una carátula no cuadrada (más de un 10 % de diferencia entre sus lados): con una canción, «Carátula no cuadrada»; con varias, en el mismo aviso de «Cambiar la carátula». Hacerlas cuadradas (M9), más adelante.
 - 29/11/2026: verificado `MUS 9.3`, salvo un fallo: al borrar la carátula, las tarjetas de la cuadrícula seguían con la vieja (el trabajo de miniaturas dejaba sus miniaturas en la caché sin avisar, y la cuadrícula seguía con la imagen que tenía en memoria); arreglado.
-- 29/11/2026: hecho y verificado `MUS 9.3b` (con él, `MUS 9.3` completo): en la sección «Carátula», un «+» en la cabecera con «Añadir carátula…», «Pegar carátula» y «Borrar carátula», el mismo menú con el botón derecho y soltar una imagen sobre la carátula; con sus avisos y el trabajo «Cambiando la carátula»; después, la relectura y las miniaturas.
-- 29/11/2026: hecho `MUS 9.3a`: el trabajo «Cambiando la carátula» (escribe la carátula en las canciones elegidas, apunta en el catálogo su tamaño y su fecha nuevos y las marca para releerlas y rehacer su miniatura); en el coordinador, sin nada más a la vez y, al terminar, la relectura y las miniaturas. Sin interfaz (`9.3b`).

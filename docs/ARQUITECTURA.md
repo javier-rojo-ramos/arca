@@ -128,7 +128,7 @@ ui_helpers/                          Diálogos (ui_file_dialogs), mensajes (ui_m
   dialogs/settings_page.py           SettingsPage: base de las páginas de Opciones (cabecera fija; 'body', dentro de un área que se desplaza si no cabe; load/save) y sus piezas comunes: add_heading (un apartado), add_checkbox (una opción de sí o no, que la base carga y guarda), make_help_label (la ayuda, con o sin sangrado); escape_text para las rutas en una etiqueta con formato
   dialogs/general_settings_page.py   GeneralPage: página «General» (catálogo abierto, archivo de opciones, versión; aceleración por GPU de la ventana y de los mapas)
   dialogs/catalog_settings_page.py   CatalogPage: página «Catálogo» (mostrar o no los elementos de las subcarpetas)
-  dialogs/metadata_settings_page.py  MetadataPage: página «Metadatos» (escribir en los archivos; los avisos «Edición múltiple» y «Metadatos modificados»)
+  dialogs/metadata_settings_page.py  MetadataPage: página «Imagen - Metadatos» (escribir en los archivos; los avisos «Edición múltiple» y «Metadatos modificados»)
   dialogs/map_settings_page.py       MapSettingsPage: página «Mapa» (capas propias y caché de teselas, medida en segundo plano)
   dialogs/tracks_settings_page.py    TracksSettingsPage: página «Tracks» de la ventana de opciones (colores de los tracks en el mapa, con su muestra y QColorDialog, y cómo se ve la pendiente del perfil)
   dialogs/music_settings_page.py     MusicSettingsPage: página «Música» de la ventana de opciones (la etiqueta preferida de los MP3: «ID3v2.3 UTF-16» o «ID3v2.4 UTF-8» e «Crear también ID3v1»; leída con core/audio/tag_set.mp3_tags_from_settings)
