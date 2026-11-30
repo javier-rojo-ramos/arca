@@ -66,6 +66,8 @@
 
 - **En un árbol de una sola selección, pulsar y mover el ratón va eligiendo las filas de debajo** (20/11/2026; lo vio el autor en «Carpetas»): es lo que hace Qt (`SingleSelection`) y, en una barra, cada fila elegida cambia la cuadrícula. En las barras ya no pasa: con un botón pulsado, `SidebarTreeView.mouseMoveEvent` no elige nada (y en «Carpetas» del Catálogo cada carpeta empieza un arrastre, `folder_drag.py`). Un `QTreeView` o un `QListView` de Qt fuera de las barras lo sigue haciendo.
 
+- **Los márgenes de una etiqueta (`setContentsMargins`) se pueden perder con la hoja de estilos** (30/11/2026, `GEN 23.2`): con la hoja de estilos de la aplicación, Qt la vuelve a aplicar a un widget al meterlo en otro ya montado, y eso pone a 0 los márgenes de las etiquetas que estén a la vista. Pasaba en Opciones: las ayudas de «General» (la página visible al montar la ventana) perdían su sangrado de 22 px y las de las demás páginas, no. Desde que las páginas se desplazan (`settings_page.py` 1.1.0) no pasa, pero un sangrado que desaparece en un solo sitio suele ser esto: se ve mirando `contentsMargins()` en una prueba sin ventana.
+
 ## ExifTool y escritura en los archivos
 
 - **mutagen no lee el ID3 tal como está en el archivo** (25/11/2026, `MUS 1.1`): al cargarlo, pasa la etiqueta a v2.4 en memoria (`TYER` y `TDAT` se juntan en `TDRC`) y añade los valores del ID3v1 que falten en el v2, sin decir que estaban en el v1 (`tags.version` sigue siendo la del v2; un archivo con solo ID3v1 sale como versión 1.1). Por eso `tag_reader` mira los últimos 128 bytes para saber si hay ID3v1.

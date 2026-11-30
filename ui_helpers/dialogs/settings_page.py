@@ -23,11 +23,14 @@ Estaban en 'settings_dialog.py' hasta su 1.9.1. Se separaron para que cada pági
 su archivo y ninguna importe de la ventana (antes, las que tenían archivo propio importaban
 'SettingsPage' de 'settings_dialog.py', que a su vez las importaba al final).
 
+1.1.0 El contenido de la página, desplazable ('scroll_area'): si no cabe, se baja o se
+      agranda la ventana; la cabecera (el título y la raya), fija. Cabiendo, se ve igual
+      que antes (30/11/2026; docs/PENDIENTE.md, GEN 23.2).
 1.0.0 Primera versión (30/11/2026; docs/PENDIENTE.md, GEN 23.1): 'SettingsPage' y
       'escape_text' (antes '_escape'), tal cual, de 'settings_dialog.py'.
 """
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 __all__ = ["SettingsPage", "escape_text"]
 
 # Librerías estándar
@@ -35,11 +38,14 @@ from typing import Any, ClassVar
 
 # Librerías de terceros (Qt)
 from qtpy.QtCore import Qt
-from qtpy.QtWidgets import QCheckBox, QFrame, QLabel, QVBoxLayout, QWidget
+from qtpy.QtWidgets import QCheckBox, QFrame, QLabel, QScrollArea, QVBoxLayout, QWidget
 
 # Módulos del proyecto
 from config.app_constants import AppIcons
 from ui_helpers.helpers.theme_fonts import FONT_SIZES, rich_text, ui_font
+
+# Margen de la cabecera y del contenido a los lados de la página (px)
+_SIDE_MARGIN = 16
 
 
 class SettingsPage(QWidget):
@@ -66,24 +72,42 @@ class SettingsPage(QWidget):
         self.config = config
         self.context = context
 
+        # Sin margen a los lados: la barra de desplazamiento, pegada al borde derecho. Los
+        # 16 px de los lados, en la cabecera y en el contenido (como antes de desplazarse)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 12, 16, 12)
+        layout.setContentsMargins(0, 12, 0, 12)
         layout.setSpacing(10)
 
+        # La cabecera, fija: no se desplaza con el contenido
+        head = QVBoxLayout()
+        head.setContentsMargins(_SIDE_MARGIN, 0, _SIDE_MARGIN, 0)
+        head.setSpacing(10)
         header = QLabel(self.title)
         header.setFont(ui_font(FONT_SIZES.settings_header, semibold=True))
-        layout.addWidget(header)
-
+        head.addWidget(header)
         line = QFrame()
         line.setFrameShape(QFrame.Shape.HLine)
         line.setFrameShadow(QFrame.Shadow.Sunken)
-        layout.addWidget(line)
+        head.addWidget(line)
+        layout.addLayout(head)
+
+        # El contenido, desplazable: una opción nueva solo alarga la página (se baja, o se
+        # agranda la ventana). Las barras salen solo si no cabe (GEN 23.2)
+        self.scroll_area = QScrollArea()
+        self.scroll_area.setWidgetResizable(True)  # a lo ancho, el de la ventana
+        self.scroll_area.setFrameShape(QFrame.Shape.NoFrame)
+        content = QWidget()
+        content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(_SIDE_MARGIN, 0, _SIDE_MARGIN, 0)
+        content_layout.setSpacing(0)
 
         # Las subclases añaden aquí sus controles
         self.body = QVBoxLayout()
         self.body.setSpacing(8)
-        layout.addLayout(self.body)
-        layout.addStretch(1)
+        content_layout.addLayout(self.body)
+        content_layout.addStretch(1)
+        self.scroll_area.setWidget(content)
+        layout.addWidget(self.scroll_area, 1)
 
     def load(self) -> None:
         """Pone en los controles los valores de settings.json (por defecto, nada)."""

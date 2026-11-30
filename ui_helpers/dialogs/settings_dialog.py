@@ -29,6 +29,9 @@ leerlo en 'load()' y guardarlo en 'save()' (y añadir la clave a
 
 Los cambios se guardan solo al pulsar "Aceptar"; "Cancelar" no guarda nada.
 
+2.1.0 Se abre a 720 × 520 (antes, 460 de alto, en el que «Paneles» y «Mapa» no cabían y
+      se apretaban): las páginas se desplazan si no caben ('SettingsPage' 1.1.0; el
+      autor, 30/11/2026; docs/PENDIENTE.md, GEN 23.2).
 2.0.0 Cada página, en su propio archivo (General, Catálogo, Metadatos y Mapa, tal cual;
       la base, 'SettingsPage', en 'settings_page.py'): aquí quedan la ventana y
       'PAGES' (30/11/2026; docs/PENDIENTE.md, GEN 23.1).
@@ -65,7 +68,7 @@ Los cambios se guardan solo al pulsar "Aceptar"; "Cancelar" no guarda nada.
 1.1.0 Sección "Catálogo": mostrar o no los elementos de las subcarpetas.
 """
 
-__version__ = "2.0.0"
+__version__ = "2.1.0"
 __all__ = ["PAGES", "SettingsDialog"]
 
 # Librerías estándar
@@ -142,7 +145,9 @@ class SettingsDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle(f"Opciones - {app_version.APP_NAME_COMERCIAL}")
         self.setModal(True)
-        self.resize(720, 460)
+        # Con este alto caben todas las páginas sin desplazarse (la más alta, «Paneles»,
+        # necesita 485 px; medido el 30/11/2026). Más baja, cada página se desplaza
+        self.resize(720, 520)
         self.changed_keys: set[str] = set()
 
         # --- Columna de secciones ---
