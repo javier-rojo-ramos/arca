@@ -22,6 +22,8 @@ leerlo en 'load()' y guardarlo en 'save()' (y añadir la clave a
 
 Los cambios se guardan solo al pulsar "Aceptar"; "Cancelar" no guarda nada.
 
+1.9.1 La versión y el nombre del programa, de 'config/app_version.py' (antes, de
+      'config/app_paths.py'; 30/11/2026).
 1.9.0 "Metadatos": opción «Preguntar antes de guardar metadatos modificados al salir
       del editor» (el aviso «Metadatos modificados»; SETTING_CONFIRM_UNAPPLIED_EDIT;
       GEN 22). Textos del autor.
@@ -53,7 +55,7 @@ Los cambios se guardan solo al pulsar "Aceptar"; "Cancelar" no guarda nada.
 1.1.0 Sección "Catálogo": mostrar o no los elementos de las subcarpetas.
 """
 
-__version__ = "1.9.0"
+__version__ = "1.9.1"
 __all__ = [
     "PAGES",
     "CatalogPage",
@@ -92,7 +94,7 @@ from qtpy.QtWidgets import (
 )
 
 # Módulos del proyecto
-from config import app_paths
+from config import app_paths, app_version
 from config.app_constants import (
     SETTING_CONFIRM_MULTI_EDIT,
     SETTING_CONFIRM_UNAPPLIED_EDIT,
@@ -208,7 +210,7 @@ class GeneralPage(SettingsPage):
         rows = (
             ("Catálogo abierto", str(catalog_dir) if catalog_dir else "(ninguno)"),
             ("Archivo de opciones", str(app_paths.CONFIG_FILE)),
-            ("Versión", app_paths.APP_VERSION),
+            ("Versión", app_version.APP_VERSION),
         )
         for caption, value in rows:
             label = QLabel(rich_text(f"<b>{caption}</b><br>{_escape(value)}"))
@@ -656,7 +658,7 @@ class SettingsDialog(QDialog):
             parent: Ventana padre.
         """
         super().__init__(parent)
-        self.setWindowTitle(f"Opciones - {app_paths.APP_NAME_COMERCIAL}")
+        self.setWindowTitle(f"Opciones - {app_version.APP_NAME_COMERCIAL}")
         self.setModal(True)
         self.resize(720, 460)
         self.changed_keys: set[str] = set()

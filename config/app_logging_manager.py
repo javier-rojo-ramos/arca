@@ -52,8 +52,9 @@ Características principales:
       apunta en el log con una línea; si trae cualquier otra cosa, se queda tal cual.
 
 Requiere importar el nombre de la aplicación (APP_NAME) desde el archivo
-correspondiente.
+correspondiente (en Arca Media, 'config/app_version.py').
 
+1.11 'APP_NAME', de 'config/app_version.py' (antes, de 'config/app_paths.py'; 30/11/2026).
 1.10 'discard_recovered_crash_dump': al cerrar bien, el volcado se vacía si solo trae
      excepciones de COM recuperadas (RECOVERED_COM_CODES), con una línea en el log
      (añadido para Arca Media el 20/11/2026: dejaban un '.crash.log' que alarmaba sin
@@ -80,7 +81,7 @@ correspondiente.
 1.01 Se preserva la profundidad de la pila de llamadas (stack trace)
 """
 
-__version__ = "1.10"
+__version__ = "1.11"
 __all__ = [
     "InterceptHandler",
     "discard_recovered_crash_dump",
@@ -102,7 +103,7 @@ from typing import TextIO
 from loguru import logger
 
 # Módulos del proyecto
-from config.app_paths import APP_NAME
+from config.app_version import APP_NAME
 
 # Número máximo de archivos de log que se conservan en la carpeta (sumando los
 # de todas las instancias, activas o ya cerradas)

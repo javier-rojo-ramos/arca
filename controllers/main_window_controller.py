@@ -22,7 +22,7 @@ from qtpy.QtGui import (
 from qtpy.QtWidgets import QAbstractItemView, QListView, QMainWindow, QToolButton
 
 # Módulos del proyecto
-from config import app_paths
+from config import app_version
 from config.app_config import config
 from config.app_constants import (
     SETTING_GPU_RENDERING,
@@ -295,7 +295,7 @@ class MainWindowController(QMainWindow, Ui_MainWindow, WindowSnapMixin):
 
     def closeEvent(self, event: QCloseEvent) -> None:
         """Gestiona el cierre de la ventana limpiando hilos pendientes."""
-        logger.info(f"Cerrando {app_paths.APP_NAME.lower()}...")
+        logger.info(f"Cerrando {app_version.APP_NAME.lower()}...")
 
         # Cancela lo que esté en marcha (p. ej. añadir una carpeta) y libera la base
         # de datos ANTES de seguir: así el cierre no espera a que termine un escaneo
@@ -1022,7 +1022,7 @@ class MainWindowController(QMainWindow, Ui_MainWindow, WindowSnapMixin):
 
     def _establecer_estilos_estados_iniciales(self) -> None:
         """Aplica estilos e iconos iniciales."""
-        self.setWindowTitle(app_paths.APP_NAME_COMERCIAL)
+        self.setWindowTitle(app_version.APP_NAME_COMERCIAL)
         # El icono de la ventana (y de la barra de tareas), con el juego de cada sistema
         self.setWindowIcon(build_app_icon())
 
@@ -1160,7 +1160,7 @@ class MainWindowController(QMainWindow, Ui_MainWindow, WindowSnapMixin):
         self.job_coordinator.attach(self.db)
         self.config.set("catalogo_ruta", str(self.catalog_dir))
 
-        self.setWindowTitle(f"{app_paths.APP_NAME_COMERCIAL} - {self.catalog_dir.name}")
+        self.setWindowTitle(f"{app_version.APP_NAME_COMERCIAL} - {self.catalog_dir.name}")
         message_bar(self, f"Catálogo abierto: {self.catalog_dir.name}")
         logger.info(f"Catálogo activo: {self.catalog_dir}")
 

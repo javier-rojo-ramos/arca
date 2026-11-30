@@ -1,4 +1,4 @@
-"""Módulo de definición de rutas y constantes globales del proyecto.
+"""Módulo de definición de las rutas del proyecto.
 
 Este módulo centraliza la resolución de rutas de la aplicación de manera
 multiplataforma (Windows, macOS y Linux). Gestiona tanto las carpetas de
@@ -7,14 +7,17 @@ de solo lectura que se distribuyen con el ejecutable.
 
 Es totalmente compatible con entornos de desarrollo local y con ejecutables
 empaquetados a través de PyInstaller.
+
+El nombre y la versión del programa están en 'config/app_version.py'.
+
+1.1.0 El nombre y la versión del programa ('APP_NAME', 'APP_NAME_COMERCIAL',
+      'APP_VERSION' y 'ORG_NAME'), a 'config/app_version.py' (30/11/2026).
+1.0.0 Primera versión.
 """
 
+__version__ = "1.1.0"
 # ruff: noqa: RUF022
 __all__ = [
-    "APP_NAME",
-    "APP_NAME_COMERCIAL",
-    "APP_VERSION",
-    "ORG_NAME",
     "CONFIG_DIR",
     "CONFIG_FILE",
     "CACHE_DIR",
@@ -28,14 +31,9 @@ import os
 import sys
 from pathlib import Path
 
-# NOMBRE DEL PROGRAMA
-# 'APP_NAME' da nombre a las carpetas de configuración y de logs: cambiarlo deja atrás
-# el 'settings.json' y los logs anteriores (se cambió de "emc-manager" a "arca" el
-# 05/11/2026, antes de usarse en producción, sin migrar nada)
-APP_NAME = "arca"
-APP_NAME_COMERCIAL = "Arca Media"
-APP_VERSION = "26.11.001"
-ORG_NAME = "RT"
+# Módulos del proyecto
+# 'APP_NAME' da nombre a la carpeta de configuración (ver su comentario en 'app_version')
+from config.app_version import APP_NAME
 
 # RUTAS DE CONFIGURACIÓN DEL USUARIO (mutables, por SO, en Windows con LOCALAPPDATA
 # se usa la carpeta AppData, con APPDATA se usaría la carpeta Roaming)

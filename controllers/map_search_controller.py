@@ -40,6 +40,8 @@ Uso (en el controlador principal, solo la conexión):
                                           center_views=center_views, config=config,
                                           window=self, parent=self)
 
+1.3.1 'APP_VERSION', de 'config/app_version.py' (antes, de 'config/app_paths.py';
+      30/11/2026).
 1.3.0 Escribir busca siempre de nuevo ('search'); elegir una búsqueda reciente en la lista
       ('recent_chosen' de la caja: 'go_to_recent') va a su lugar sin preguntar a internet.
 1.2.0 La búsqueda, con CartoCiudad y Nominatim ('GeocodingClient.find'; GEN 8.4d).
@@ -51,7 +53,7 @@ Prueba rápida (desde la raíz del proyecto; no abre ninguna ventana ni usa la r
     python -m controllers.map_search_controller
 """
 
-__version__ = "1.3.0"
+__version__ = "1.3.1"
 __all__ = [
     "FALLBACK_ZOOM",
     "NOT_FOUND_TEXT",
@@ -81,7 +83,7 @@ from config.app_constants import (
     STATUSBAR_DURATION,
     AppIcons,
 )
-from config.app_paths import APP_VERSION
+from config.app_version import APP_VERSION
 from controllers.app_modules.center_views import CenterView
 from core.maps.geocoding import (
     Bounds,

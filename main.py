@@ -10,7 +10,7 @@ from qtpy.QtCore import QTranslator
 from qtpy.QtWidgets import QApplication
 
 # Módulos del proyecto
-from config import app_paths
+from config import app_paths, app_version
 from config.app_config import config
 from config.app_constants import SETTING_MAP_GPU_RENDERING
 from config.app_logging_manager import discard_recovered_crash_dump, setup_logging
@@ -46,7 +46,7 @@ def global_exception_handler(
 def main():
     # Se inicializa la configuración del log con 'loguru'
     try:
-        setup_logging(app_paths.APP_NAME)
+        setup_logging(app_version.APP_NAME)
     except Exception:  # noqa: BLE001
         # Por si el error ocurrió después de logger.remove() en setup_logging,
         # se fuerza una salida a stderr (solo si existe: con --noconsole es None)
@@ -56,7 +56,7 @@ def main():
             "Fallo en setup_logging, posible problema de permisos. Usando consola."
         )
 
-    logger.info(f"Iniciando {app_paths.APP_NAME.lower()}...")
+    logger.info(f"Iniciando {app_version.APP_NAME.lower()}...")
 
     # Redirigir errores no controlados de PySide6 a nuestro logger, el módulo
     # app_logging_manager.py ya incorpora un hook propio para sys.excepthook
@@ -70,7 +70,7 @@ def main():
             import ctypes
 
             # Se da nombre a la aplicación
-            myappid = f"{app_paths.APP_NAME.lower()}.app"
+            myappid = f"{app_version.APP_NAME.lower()}.app"
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(myappid)
     except Exception:  # noqa: BLE001
         logger.opt(exception=True).warning("Error configurando AppUserModelID Windows.")
@@ -111,11 +111,11 @@ def main():
 
         # Para que el menú nativo de macOS muestre el nombre del programa en
         # lugar de "Python", es obligatorio definirlo antes de cargar la ventana
-        app.setApplicationName(app_paths.APP_NAME_COMERCIAL)
+        app.setApplicationName(app_version.APP_NAME_COMERCIAL)
 
         # Qt a menudo requiere que la "Organización" también esté definida para
         # que ciertas integraciones de macOS funcionen correctamente
-        app.setOrganizationName(app_paths.ORG_NAME)
+        app.setOrganizationName(app_version.ORG_NAME)
 
         # Estilo Fusion (igual en Windows, macOS y Linux) y, justo después, el tema: tiene
         # que aplicarse ANTES de crear la ventana, porque algunos widgets copian colores

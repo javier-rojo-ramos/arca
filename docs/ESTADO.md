@@ -11,6 +11,7 @@
 
 | Entrega | Qué comprobar |
 |---|---|
+| **El nombre y la versión del programa, en `config/app_version.py`** (30/11/2026; nuevo `app_version` 1.0.0, `app_paths` 1.1.0 y los que los importan; refactorización) | Nada cambia: la aplicación arranca; el título de la ventana, «Arca Media - <catálogo>»; Opciones > General, con «Versión 26.11.001» y el título «Opciones - Arca Media»; el título de los avisos; el mapa carga sus teselas y «Buscar un lugar» funciona; los logs, en la carpeta de siempre. |
 | **La raya de la carátula, siempre cuadrada** (30/11/2026; `ui_helpers/widgets/cover_image.py` 1.1.0) | (1) Con una carátula no cuadrada (la verde de 3:2 y una vertical), la raya gris rodea el cuadrado entero, como con una cuadrada; la imagen, centrada dentro, sin raya propia. (2) Con una cuadrada y sin carátula (el marcador), igual que antes. (3) El inspector más ancho y más estrecho: el marco sigue cuadrado. |
 
 ## Comprobaciones sueltas
@@ -213,6 +214,7 @@ Detalles concretos de entregas ya verificadas que todavía no se han mirado. Se 
 
 Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HISTORIAL.md](HISTORIAL.md)).
 
+- 30/11/2026: el nombre y la versión del programa, de `config/app_paths.py` a su propio archivo, `config/app_version.py` (refactorización, propuesta por el autor; nada cambia en la aplicación).
 - 30/11/2026: verificado `MUS 9.4` (con él, `MUS 9` verificada entera). La raya fina de la sección «Carátula», alrededor del cuadrado y no de la imagen: el marco es el mismo con cualquier carátula (pedido por el autor).
 - 29/11/2026: verificado el aviso de una carátula no cuadrada. Hecho `MUS 9.4` (con él, `MUS 9` completo; M9, aparte): en el menú de la carátula, «Extraer carátula…» (tal cual, con la ventana de guardar en la carpeta de la canción y «folder.jpg», a propuesta del autor) y «Copiar carátula» (pegada en la aplicación, la misma imagen; en otros programas, como imagen; tal cual, aunque pase de 1 200 px, a petición del autor).
 - 29/11/2026: verificado el arreglo de las tarjetas al borrar la carátula. Hecho el aviso de una carátula no cuadrada (más de un 10 % de diferencia entre sus lados): con una canción, «Carátula no cuadrada»; con varias, en el mismo aviso de «Cambiar la carátula». Hacerlas cuadradas (M9), más adelante.
@@ -222,4 +224,3 @@ Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HIST
 - 29/11/2026: acordado el plan de `MUS 9.3` (cambiar y borrar la carátula desde la aplicación: un «+» en la cabecera de «Carátula», «Añadir», «Pegar» y «Borrar»); `MUS 3.2`, por decidir (el autor lo pensará); el menú, también con el botón derecho; la tasa de los Ogg tras escribir, una mejora menor para más adelante.
 - 29/11/2026: hecho y verificado `MUS 9.2b` (con él, `MUS 9.2` completo): el motor pone o borra la carátula también en FLAC (su bloque PICTURE), Ogg y Opus (su METADATA_BLOCK_PICTURE) y M4A (la primera imagen de «covr»), en su sitio. Sin interfaz (`MUS 9.3`). Probado con copias de un FLAC, un Ogg y dos M4A del autor.
 - 29/11/2026: hecho y verificado `MUS 9.2a`: el motor pone o borra la carátula de un MP3 (la imagen que enseña el inspector; la nueva, «Portada»), con el recorrido seguro de las etiquetas, y prepara la imagen (1 200 px como mucho; un JPEG o un PNG menor, tal cual). Sin interfaz (`MUS 9.3`). Probado con copias de 3 MP3 del autor.
-- 29/11/2026: aparcado `MUS 4.2` («Géneros» en la barra: lo hace ya la columna «Género» de «Metadatos»). Acordado el plan de `MUS 9.2`–`9.4` (cambiar las carátulas): al momento, como un trabajo; 1 200 px como mucho; el menú, como el de Mp3tag, con «Copiar carátula».

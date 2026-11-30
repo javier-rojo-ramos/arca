@@ -6,6 +6,8 @@ configuración de iconos, textos y roles de botones para mensajes de informació
 advertencias, errores críticos y preguntas, garantizando además la compatibilidad
 retroactiva en la ejecución de diálogos entre distintas versiones de Qt.
 
+1.11 'APP_NAME_COMERCIAL', de 'config/app_version.py' (antes, de 'config/app_paths.py';
+     30/11/2026).
 1.10 'details' (opcional, en todos los avisos): un texto largo (p. ej. una lista) que se
      despliega con el botón «Mostrar detalles…» de QMessageBox ('setDetailedText'; el
      texto del botón lo traduce Qt). Sin él, todo igual que antes.
@@ -25,7 +27,7 @@ retroactiva en la ejecución de diálogos entre distintas versiones de Qt.
 1.01 Se incorpora el título de la aplicación como título por defecto.
 """
 
-__version__ = "1.10"
+__version__ = "1.11"
 __all__ = ["MessageBoxHelper"]
 
 # Librerías de terceros (Qt)
@@ -34,7 +36,7 @@ from qtpy.QtGui import QGuiApplication
 from qtpy.QtWidgets import QCheckBox, QMessageBox, QWidget
 
 # Módulos del proyecto
-from config import app_paths
+from config import app_version
 
 
 class MessageBoxHelper:
@@ -46,7 +48,7 @@ class MessageBoxHelper:
     def __init__(
         self,
         parent: QWidget | None,
-        app_name: str = app_paths.APP_NAME_COMERCIAL,
+        app_name: str = app_version.APP_NAME_COMERCIAL,
         centered: bool = False,  # Por defecto Qt posiciona el mensaje
     ):
         self.parent = parent

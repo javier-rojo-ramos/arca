@@ -39,7 +39,8 @@ Las reglas (qué puede usar Qt, cómo se accede a la base de datos, migraciones,
 ```
 main.py                              Arranque: logging, esquema del mapa (antes de QApplication), QApplication, MainWindowController
 config/
-  app_paths.py                       Rutas y nombre (APP_NAME, APP_VERSION), carpeta de configuración por SO
+  app_version.py                     El nombre y la versión del programa (APP_NAME, APP_NAME_COMERCIAL, APP_VERSION, ORG_NAME); AQUÍ se sube la versión. No importa nada
+  app_paths.py                       Rutas: carpeta de configuración por SO (con APP_NAME), cachés (TILE_CACHE_DIR), recursos y datos (RESOURCES_DIR, DATA_DIR)
   app_config.py                      Instancia única (singleton) de la configuración: `from config.app_config import config`
   app_config_manager.py              ConfigManager: settings.json (claves: catalogo_ruta, thumbnail_size, write_user_data_to_files,
                                      main_splitter_state, show_subfolder_items, sidebar_state, inspector_metadata_preset, inspector_sections, active_module, filter_metadata_height, filter_presets, confirm_multi_edit,

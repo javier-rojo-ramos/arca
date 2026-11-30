@@ -31,6 +31,8 @@ Uso:
     handler = shared_handler()              # el único de la aplicación (lo crea 'WebMapBackend')
     handler.set_thumbnail_provider(funcion) # al abrir un catálogo
 
+1.2.1 'APP_VERSION', de 'config/app_version.py' (antes, de 'config/app_paths.py';
+      30/11/2026).
 1.2.0 La fuente de la aplicación, en 'app/fonts/<archivo>' (solo los de
       'theme_fonts.FONT_FILES', de resources/fonts/: un solo juego para Qt y la página;
       GEN 21.4).
@@ -41,7 +43,7 @@ Uso:
 1.0.0 Primera versión (docs/MOD_TRACKS.md, paso 1.3).
 """
 
-__version__ = "1.2.0"
+__version__ = "1.2.1"
 __all__ = ["SCHEME", "START_URL", "MapSchemeHandler", "register_map_scheme", "shared_handler"]
 
 # Librerías estándar
@@ -63,7 +65,7 @@ from qtpy.QtWebEngineCore import (
 )
 
 # Módulos del proyecto
-from config import app_paths
+from config import app_paths, app_version
 from core.maps.tile_layers import TILE_LAYERS, TileLayer, is_valid_tile, tile_url, user_agent
 from core.maps.tile_store import TileStorageError, TileStore, image_mime
 from core.thumbnails.cache import ThumbnailCache
@@ -340,7 +342,7 @@ def shared_handler() -> MapSchemeHandler:
     handler = MapSchemeHandler(
         TileStore(app_paths.TILE_CACHE_DIR),
         assets_dir=app_paths.RESOURCES_DIR / "map",
-        agent=user_agent(app_paths.APP_VERSION),
+        agent=user_agent(app_version.APP_VERSION),
         parent=profile,
     )
     profile.installUrlSchemeHandler(_SCHEME_BYTES, handler)
