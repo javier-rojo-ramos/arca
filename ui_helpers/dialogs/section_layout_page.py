@@ -30,6 +30,7 @@ De dónde saca el modelo: de 'context["section_layout"]' (lo pone el controlador
 que se muestra al abrir es 'context["active_mode"]' (el activo). Sin modelo en el contexto
 (la prueba suelta de la ventana), crea uno propio con la configuración recibida.
 
+1.1.4 'SettingsPage', de 'settings_page.py' (antes, de 'settings_dialog.py'; GEN 23.1).
 1.1.3 La negrita de sus textos con HTML ('<b>'), en SemiBold (600) con
       'theme_fonts.rich_text': un '<b>' pide 700, que FreeType (Linux) engorda (GEN 21.2).
 1.1.2 Autoprueba: Vídeo ya tiene barra (la de Tracks).
@@ -43,7 +44,7 @@ Prueba rápida (desde la raíz del proyecto; no abre ninguna ventana):
 La página se ve en la prueba de la ventana de opciones ('settings_dialog', abre una ventana).
 """
 
-__version__ = "1.1.3"
+__version__ = "1.1.4"
 __all__ = ["SectionLayoutPage"]
 
 # Librerías estándar
@@ -65,7 +66,7 @@ from qtpy.QtWidgets import (
 
 # Módulos del proyecto
 from config.app_constants import SETTING_SECTION_LAYOUT, AppIcons
-from ui_helpers.dialogs.settings_dialog import SettingsPage
+from ui_helpers.dialogs.settings_page import SettingsPage
 from ui_helpers.helpers.theme_fonts import rich_text
 from ui_helpers.helpers.ui_icons import tinted_icon
 from ui_helpers.layout.section_layout import SectionLayout

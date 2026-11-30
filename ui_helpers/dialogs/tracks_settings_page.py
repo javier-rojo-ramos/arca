@@ -21,6 +21,7 @@
 Pedida por el autor el 15/11/2026, al cerrar la fase 5 de docs/MOD_TRACKS.md: más adelante
 puede crecer con el resto del estilo del perfil ('ProfileStyle').
 
+1.1.2 'SettingsPage', de 'settings_page.py' (antes, de 'settings_dialog.py'; GEN 23.1).
 1.1.1 La negrita de sus textos con HTML ('<b>'), en SemiBold (600) con
       'theme_fonts.rich_text': un '<b>' pide 700, que FreeType (Linux) engorda (GEN 21.2).
 1.1.0 La casilla del texto de los waypoints al recorrer el perfil (el autor, 22/11/2026:
@@ -32,7 +33,7 @@ Prueba rápida (desde la raíz del proyecto; no abre ninguna ventana):
 La página se ve en la prueba de la ventana de opciones ('settings_dialog', abre una ventana).
 """
 
-__version__ = "1.1.1"
+__version__ = "1.1.2"
 __all__ = ["TracksSettingsPage"]
 
 # Librerías estándar
@@ -59,7 +60,7 @@ from config.app_constants import (
     SETTING_PROFILE_WAYPOINT_TIPS,
     AppIcons,
 )
-from ui_helpers.dialogs.settings_dialog import SettingsPage
+from ui_helpers.dialogs.settings_page import SettingsPage
 from ui_helpers.helpers.profile_style import SLOPE_MODE_LABELS, SLOPE_MODE_TITLE, SlopeMode
 from ui_helpers.helpers.theme_fonts import rich_text
 from ui_helpers.helpers.track_appearance import (

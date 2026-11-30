@@ -22,6 +22,7 @@
   cambia: settings.json, 'audio_id3_version' (3 o 4) y 'audio_include_id3v1'. Hasta MUS 6.2
   no tiene efecto (nada escribe todavía en las canciones).
 
+1.0.1 'SettingsPage', de 'settings_page.py' (antes, de 'settings_dialog.py'; GEN 23.1).
 1.0.0 Primera versión (27/11/2026; docs/MOD_MUSICA.md, paso MUS 6.1d). Textos acordados con
       el autor (la variante C).
 
@@ -30,7 +31,7 @@ Prueba rápida (desde la raíz del proyecto; no abre ninguna ventana):
 La página se ve en la prueba de la ventana de opciones ('settings_dialog', abre una ventana).
 """
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 __all__ = ["MusicSettingsPage"]
 
 # Librerías estándar
@@ -42,7 +43,7 @@ from qtpy.QtWidgets import QButtonGroup, QCheckBox, QHBoxLayout, QLabel, QRadioB
 # Módulos del proyecto
 from config.app_constants import SETTING_AUDIO_ID3_VERSION, SETTING_AUDIO_INCLUDE_ID3V1, AppIcons
 from core.audio.tag_set import TagSet, mp3_tags_from_settings
-from ui_helpers.dialogs.settings_dialog import SettingsPage
+from ui_helpers.dialogs.settings_page import SettingsPage
 from ui_helpers.helpers.theme_fonts import rich_text
 
 # Textos de la página (acordados con el autor el 27/11/2026: la variante C)
