@@ -19,6 +19,15 @@ Por qué Inter y en px (decidido por el autor el 24/11/2026; docs/DECISIONES.md,
 Cuidado: con la fuente en px, 'font.pointSize()' y 'font.pointSizeF()' devuelven -1. Nada
 de 'pointSize() + 2': se pide el tamaño por su nombre (docs/TRAMPAS.md).
 
+Las cifras, todas del mismo ancho (decidido por el autor el 01/12/2026; docs/DECISIONES.md):
+Inter las tiene proporcionales (a 12 px, el «1» mide 5 px y el «8», 7), y en las listas y los
+árboles los números y las fechas se «descuadraban» («2011» medía 25 px y «2025», 29). Inter
+trae también las de igual ancho (la opción OpenType 'tnum'), y 'ui_font' las pide siempre:
+como la fuente de la aplicación sale de aquí, las heredan todos los widgets, el QSS, el
+texto con formato y lo que se dibuja con QPainter (comprobado el 01/12/2026). Es lo que
+había antes con Segoe UI, que tiene todas las cifras de 6 px. La página del mapa, con
+'font-variant-numeric: tabular-nums' en su CSS.
+
 La negrita se pide SIEMPRE como 600 (la SemiBold), nunca como «bold» (700): con solo la
 SemiBold registrada, Windows da la SemiBold, pero FreeType (Linux) la engorda por su cuenta
 (comprobado el 24/11/2026; docs/TRAMPAS.md). Por eso:
@@ -48,6 +57,8 @@ Los símbolos que la interfaz escribe dentro de un texto ('UI_SYMBOLS') tienen q
 Inter, o el sistema los pondría con otra fuente; la autoprueba lo comprueba. Las marcas que
 se dibujan muchas veces (estrellas, marca...) se dibujan con QPainter ('card_marks.py').
 
+1.4.0 Las cifras, todas del mismo ancho ('tnum', en 'ui_font' y así en toda la aplicación;
+      pedido por el autor el 01/12/2026). La autoprueba lo comprueba, también en el mapa.
 1.3.1 Autoprueba: comprueba que no hay ninguna fuente suelta en la interfaz (GEN 21.5).
 1.3.0 Los tamaños del mapa ('map_count', 'map_zoom_sign'): la página los recibe como
       variables CSS, como los colores (GEN 21.4).
@@ -65,7 +76,7 @@ Prueba rápida (sin ventana):
     python -m ui_helpers.helpers.theme_fonts
 """
 
-__version__ = "1.3.1"
+__version__ = "1.4.0"
 __all__ = [
     "FONTS_DIR",
     "FONT_FAMILY",
@@ -111,6 +122,9 @@ UI_SYMBOLS = "«»©·×–—•…›→↑↓−≤≥★☆⚠"
 # HTML ('font-weight')
 SEMIBOLD = QFont.Weight.DemiBold
 SEMIBOLD_CSS = 600
+
+# La opción OpenType de las cifras de igual ancho («tabular figures»; ver la cabecera)
+_TABULAR_FIGURES = "tnum"
 
 
 @dataclass(frozen=True)
@@ -209,7 +223,8 @@ def load_fonts() -> bool:
 
 
 def ui_font(size: int, *, semibold: bool = False) -> QFont:
-    """La fuente de la aplicación, de 'size' px (en SemiBold si se pide).
+    """La fuente de la aplicación, de 'size' px (en SemiBold si se pide), con las cifras
+    del mismo ancho.
 
     Sin Inter, la familia del sistema (la que tenía la aplicación al arrancar), también en
     px. Necesita la aplicación de Qt ya creada.
@@ -219,6 +234,8 @@ def ui_font(size: int, *, semibold: bool = False) -> QFont:
     font.setPixelSize(size)
     if semibold:
         font.setWeight(SEMIBOLD)
+    # Las cifras de igual ancho (ver la cabecera). Una fuente que no la tenga la ignora
+    font.setFeature(QFont.Tag(_TABULAR_FIGURES), 1)
     return font
 
 
@@ -365,5 +382,37 @@ if __name__ == "__main__":
     ]
     assert not found, "Fuentes sueltas (usar 'theme_fonts'):\n" + "\n".join(found)
     print(f"8. Ninguna fuente suelta en los {len(files)} archivos de la interfaz")
+
+    # 9. Las cifras, todas del mismo ancho: en 'ui_font' (normal, SemiBold y cursiva), en la
+    #    de la aplicación y en lo que la hereda (una etiqueta con tamaño y peso en el QSS);
+    #    y la página del mapa, con lo mismo en su CSS
+    from qtpy.QtGui import QFontMetrics
+    from qtpy.QtWidgets import QLabel
+
+    def digit_widths(font: QFont) -> set[int]:
+        metrics = QFontMetrics(font)
+        return {metrics.horizontalAdvance(digit) for digit in "0123456789"}
+
+    italic_digits = ui_font(FONT_SIZES.base)
+    italic_digits.setItalic(True)
+    styled = QLabel("2025")
+    styled.setObjectName("styled")
+    test_app.setStyleSheet(f"QLabel#styled {{ font-size: 15px; font-weight: {SEMIBOLD_CSS}; }}")
+    styled.ensurePolished()
+    for name, font in (
+        ("normal", ui_font(FONT_SIZES.base)),
+        ("SemiBold", ui_font(FONT_SIZES.card_duration, semibold=True)),
+        ("cursiva", italic_digits),
+        ("la de la aplicación", QApplication.font()),
+        ("con QSS", styled.font()),
+    ):
+        assert len(digit_widths(font)) == 1, (name, digit_widths(font))
+    assert QFontMetrics(styled.font()).horizontalAdvance("2025") == QFontMetrics(
+        styled.font()
+    ).horizontalAdvance("2011")
+    test_app.setStyleSheet("")
+    map_css = (root / "resources" / "map" / "arca_map.css").read_text(encoding="utf-8")
+    assert re.search(r"\.leaflet-container\s*\{[^}]*font-variant-numeric:\s*tabular-nums", map_css)
+    print("9. Las cifras, del mismo ancho: en ui_font, en la aplicación, con QSS y en el mapa")
 
     print("Autoprueba finalizada correctamente.")

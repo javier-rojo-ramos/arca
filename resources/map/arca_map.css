@@ -8,7 +8,9 @@
    ui_helpers/map/map_scheme.py desde resources/fonts/); la familia, los tamaños y la
    negrita, variables '--arca-font-*' de ui_helpers/helpers/theme_fonts.py. La negrita,
    siempre 600 (la SemiBold), y sin negrita ni cursiva inventadas ('font-synthesis'):
-   así se ve igual que en el resto de la aplicación y en todos los sistemas. */
+   así se ve igual que en el resto de la aplicación y en todos los sistemas. Las cifras,
+   todas del mismo ancho ('font-variant-numeric'), como en el resto de la aplicación
+   ('theme_fonts.ui_font', 01/12/2026). */
 
 /* El nombre de la familia, el de 'theme_fonts.FONT_FAMILY' */
 @font-face {
@@ -42,6 +44,7 @@ html, body, #map {
   font-size: var(--arca-font-size, 12px);
   line-height: normal;
   font-synthesis: none;
+  font-variant-numeric: tabular-nums;
   color: var(--arca-text);
   outline: none;
 }
