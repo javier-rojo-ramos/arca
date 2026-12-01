@@ -35,6 +35,7 @@ La base y las piezas, en 'settings_page.py'.
 
 Los cambios se guardan solo al pulsar "Aceptar"; "Cancelar" no guarda nada.
 
+2.2.3 En el 'context', también 'db', para el resumen de la página «Catálogo» (CAT 7.2b).
 2.2.2 'PAGES', en otro orden: General, Catálogo, Paneles, Mapa, Imagen - Metadatos,
       Música y Tracks (el autor, 30/11/2026).
 2.2.1 «Música», detrás de «Imagen - Metadatos» en 'PAGES' (el autor, 30/11/2026).
@@ -80,7 +81,7 @@ Los cambios se guardan solo al pulsar "Aceptar"; "Cancelar" no guarda nada.
 1.1.0 Sección "Catálogo": mostrar o no los elementos de las subcarpetas.
 """
 
-__version__ = "2.2.2"
+__version__ = "2.2.3"
 __all__ = ["PAGES", "SettingsDialog"]
 
 # Librerías estándar
@@ -153,8 +154,9 @@ class SettingsDialog(QDialog):
 
         Args:
             config: Gestor de settings.json ('ConfigManager').
-            context: Datos para las páginas (p. ej. {'catalog_dir': Path}; 'section_layout'
-                y 'active_mode' para la página «Paneles»).
+            context: Datos para las páginas: 'catalog_dir' (Path) y 'db' (el gestor de la
+                base de datos) para la página «Catálogo»; 'section_layout' y 'active_mode'
+                para la página «Paneles».
             start_page: Título de la sección que se muestra al abrir (por defecto, la que
                 se veía la última vez que se cerró en esta sesión; si no, la primera).
             parent: Ventana padre.

@@ -21,6 +21,8 @@ carga y se guarda en 'load()' y 'save()' de su página, que llaman a los de la b
 Lo que tarda (recorrer una carpeta para saber lo que ocupa, vaciar una caché) no puede ir
 en el hilo principal: 'run_in_background(tarea, al_terminar)' la ejecuta en un hilo aparte
 y entrega el resultado en el hilo principal; si la ventana se cierra antes, no pasa nada.
+Para una respuesta que llega sola más tarde (una consulta con 'execute_async'), lo mismo
+con 'safe_callback(al_terminar)': la función que se le pasa como 'on_result'.
 
 Uso:
     class XxxPage(SettingsPage):
@@ -43,6 +45,8 @@ Estaban en 'settings_dialog.py' hasta su 1.9.1. Se separaron para que cada pági
 su archivo y ninguna importe de la ventana (antes, las que tenían archivo propio importaban
 'SettingsPage' de 'settings_dialog.py', que a su vez las importaba al final).
 
+1.4.0 'safe_callback': una respuesta que llega más tarde (de la base de datos), solo si la
+      página sigue abierta; 'run_in_background' la usa (CAT 7.2b).
 1.3.0 'run_in_background': lo que tarda, en un hilo aparte, con el resultado en el hilo
       principal (antes, '_Relay' e '_in_background' de 'map_settings_page.py', tal cual;
       para que lo use también la página «Catálogo»; CAT 7.2a).
@@ -60,7 +64,7 @@ Prueba rápida (desde la raíz del proyecto; no abre ninguna ventana):
     python -m ui_helpers.dialogs.settings_page
 """
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 __all__ = ["SettingsPage", "escape_text"]
 
 # Librerías estándar
@@ -253,19 +257,36 @@ class SettingsPage(QWidget):
             task: Lo que tarda (no debe tocar ningún widget: va en otro hilo).
             on_done: Qué hacer con el resultado (en el hilo principal: puede tocar la página).
         """
-        relay = _Relay(on_done, self)
+        deliver = self.safe_callback(on_done)
 
         def run() -> None:
             try:
                 result: object = task()
             except OSError as error:
                 result = error
+            deliver(result)
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def safe_callback(self, on_done: Callable[[object], None]) -> Callable[[object], None]:
+        """Una función que lleva lo que reciba a 'on_done', en el hilo principal, solo si la
+        página sigue existiendo; se puede llamar desde cualquier hilo. Es de un solo uso (al
+        entregar, su intermediario se borra). Para las respuestas que llegan más tarde,
+        cuando Opciones puede estar ya cerrada (p. ej. 'on_result' y 'on_error' de
+        'execute_async', que nunca llegan los dos).
+
+        Args:
+            on_done: Qué hacer con lo recibido (en el hilo principal: puede tocar la página).
+        """
+        relay = _Relay(on_done, self)
+
+        def deliver(result: object) -> None:
             try:
                 relay.done.emit(result)
             except RuntimeError:
                 pass  # la página (y con ella 'relay') ya no existe
 
-        threading.Thread(target=run, daemon=True).start()
+        return deliver
 
 
 def escape_text(text: str) -> str:
@@ -380,6 +401,15 @@ if __name__ == "__main__":
     flush_deletions()
     assert not page.findChildren(_Relay)
 
+    # 6b. Una respuesta que llega sola (como la de 'execute_async', en el hilo principal)
+    answers: list[object] = []
+    deliver = page.safe_callback(answers.append)
+    assert len(page.findChildren(_Relay)) == 1
+    deliver("resumen")
+    assert wait_for(lambda: answers == ["resumen"]), answers
+    flush_deletions()
+    assert not page.findChildren(_Relay)
+
     # 7. La página se cierra antes de que termine: el resultado se pierde, sin errores
     release = threading.Event()
     thread_errors: list[BaseException | None] = []
@@ -389,9 +419,11 @@ if __name__ == "__main__":
     page = _Page(_Config())
     page.destroyed.connect(lambda *_args: destroyed.append(True))
     page.run_in_background(lambda: release.wait(3), late.append)
+    deliver = page.safe_callback(late.append)
     page.deleteLater()
     flush_deletions()
     assert destroyed == [True]
+    deliver("tarde")  # la respuesta de la base de datos, con la página ya cerrada
     release.set()
     for thread in threading.enumerate():
         if thread is not threading.main_thread():

@@ -712,6 +712,8 @@ class MainWindowController(QMainWindow, Ui_MainWindow, WindowSnapMixin):
                 self.config,
                 context={
                     "catalog_dir": self.catalog_dir,
+                    # Para el resumen de la página «Catálogo» (None sin catálogo abierto)
+                    "db": self.db,
                     # Para la página «Paneles»: el modelo de la colocación de las secciones
                     # y el módulo que se enseña al abrir
                     "section_layout": getattr(self, "section_layout", None),

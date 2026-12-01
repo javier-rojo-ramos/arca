@@ -1,15 +1,16 @@
-"""Página «General» de la ventana de opciones: dónde guarda las cosas la aplicación (el
-catálogo abierto y el archivo de opciones), la versión y la aceleración por GPU (la de la
-ventana y la de los mapas).
+"""Página «General» de la ventana de opciones: dónde guarda sus opciones la aplicación (el
+archivo de opciones), la versión y la aceleración por GPU (la de la ventana y la de los
+mapas). El catálogo abierto está en la página «Catálogo».
 
 La crea 'SettingsDialog' ('settings_dialog.py', en 'PAGES'); hereda de 'SettingsPage'
 ('settings_page.py').
 
+1.1.0 Sin «Catálogo abierto»: pasa a la página «Catálogo», con su resumen (CAT 7.2b).
 1.0.0 Primera versión (30/11/2026; docs/PENDIENTE.md, GEN 23.1): sacada tal cual de
       'settings_dialog.py'; su historia anterior, en la de ese archivo (hasta la 1.9.1).
 """
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 __all__ = ["GeneralPage"]
 
 # Librerías estándar
@@ -28,8 +29,8 @@ from ui_helpers.helpers.theme_fonts import rich_text
 
 
 class GeneralPage(SettingsPage):
-    """Sección "General": dónde guarda las cosas la aplicación y la aceleración por GPU (la
-    de la ventana y la de los mapas)."""
+    """Sección "General": dónde guarda sus opciones la aplicación, la versión y la
+    aceleración por GPU (la de la ventana y la de los mapas)."""
 
     title = "General"
     icon = AppIcons.SETTINGS_APP
@@ -37,9 +38,7 @@ class GeneralPage(SettingsPage):
     def __init__(self, config: Any, context: dict[str, Any], parent: QWidget | None = None) -> None:
         super().__init__(config, context, parent)
 
-        catalog_dir = context.get("catalog_dir")
         rows = (
-            ("Catálogo abierto", str(catalog_dir) if catalog_dir else "(ninguno)"),
             ("Archivo de opciones", str(app_paths.CONFIG_FILE)),
             ("Versión", app_version.APP_VERSION),
         )
