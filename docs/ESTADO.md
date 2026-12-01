@@ -11,8 +11,7 @@
 
 | Entrega | Qué comprobar |
 |---|---|
-| **`docs/ATAJOS.md`: los atajos de teclado y de ratón** (01/12/2026; nuevo, sacado del código; una fila en la tabla de `CLAUDE.md` e `INDEX.md`; solo documentación) | (1) Que la organización sirve para consultar: por el sitio donde actúa la tecla y, al final, todas por orden. (2) Que lo que dice es lo que hace la aplicación (si algo no coincide, manda la aplicación y se corrige el documento). (3) Si falta algún atajo que uses. |
-| **Los documentos, recortados** (01/12/2026; `ESTADO.md`, `PENDIENTE.md`, `DECISIONES.md`, `HISTORIAL.md` e `INDEX.md`; solo documentación) | (1) `ESTADO.md`: en «Verificado», solo lo de los últimos días; lo anterior, en `HISTORIAL.md`, «Verificado por el autor». (2) `PENDIENTE.md`: sin las fases terminadas ni los pasos tachados, con «En curso» en una línea por categoría; que no falte nada de lo que sigue pendiente. (3) `DECISIONES.md`: los 13 apartados y que cada decisión esté donde la buscarías. Las dos filas de la tabla de `CLAUDE.md` que cambian («Verificado» y `DECISIONES.md`), aplicadas a petición del autor. |
+| **`CHANGELOG.md`: el registro de cambios para quien usa la aplicación** (01/12/2026; nuevo, en la raíz; enlazado desde `INDEX.md`; solo documentación) | (1) Que el formato sirve: por versión, una línea por cambio en Añadido, Cambiado, Corregido y Quitado. (2) Lo de la 26.12 y el resumen de la 26.11.001. La fila de la tabla de `CLAUDE.md` (cuándo se escribe), aplicada a petición del autor. |
 
 ## Comprobaciones sueltas
 
@@ -44,6 +43,8 @@ Detalles concretos de entregas ya verificadas que todavía no se han mirado. Se 
 
 Se guardan las 20 entradas más recientes, más o menos (las de los últimos días); las anteriores pasan a [HISTORIAL.md](HISTORIAL.md), «Verificado por el autor», tal cual.
 
+- **`docs/ATAJOS.md`: los atajos de teclado y de ratón** (01/12/2026; nuevo, sacado del código; «comprobado»): por el sitio donde actúa la tecla y todas por orden; su fila en la tabla de `CLAUDE.md`.
+- **Los documentos, recortados** (01/12/2026; `ESTADO.md`, `PENDIENTE.md`, `DECISIONES.md`, `HISTORIAL.md`, `INDEX.md` y dos filas de `CLAUDE.md`; «comprobado»): «Verificado» con lo de los últimos días; `PENDIENTE.md` sin lo terminado; `DECISIONES.md` por apartados.
 - **Las cifras, todas del mismo ancho** (01/12/2026; `theme_fonts` 1.4.0, `resources/map/arca_map.css`; «todo bien»): en las barras, las fechas de las carpetas y los años alineados, y los números cifra bajo cifra; en el resto de la aplicación y en el mapa, nada cortado ni descolocado. A 12 px, cada cifra mide 8 px (10 px: 6; 11: 7; 13: 8; 15 y 16: 10; 22: 14), en Regular, SemiBold y cursiva.
 - **`CAT 7.1` y `7.2b`: el resumen del catálogo, en Opciones > Catálogo** (01/12/2026; `core/catalog/catalog_summary.py` 1.0.0, `catalog_settings_page` 1.2.0, `general_settings_page` 1.1.0, `settings_page` 1.4.0, `settings_dialog` 2.2.3; «funciona», con una captura; después, los grises, «comprobado»): «Catálogo abierto» con «Mostrar en el Explorador»; el resumen con sus cifras (15 305 archivos, 2 ausentes, 8 ubicaciones, 13,6 GB de catálogo), calculado al ver la página; «General» sin «Catálogo abierto»; los nombres de las filas en gris y en blanco la cabecera, «Total» y «Espacio del catálogo». Con él, el resumen de `CAT 7` verificado; el mantenimiento, aparcado por el autor para planificarlo.
 - **`CAT 7.2a`: lo que tarda en Opciones, en la base de las páginas** (01/12/2026; `settings_page` 1.3.0, `map_settings_page` 1.0.2; refactorización; «comprobado»): en Opciones > Mapa, lo que ocupa la caché, vaciarla y cerrar Opciones enseguida, como antes.
@@ -67,6 +68,7 @@ Se guardan las 20 entradas más recientes, más o menos (las de los últimos dí
 
 Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HISTORIAL.md](HISTORIAL.md)).
 
+- 01/12/2026: nuevo `CHANGELOG.md` (acordado con el autor): qué cambia en cada versión, para quien usa la aplicación; la 26.12 en curso y un resumen de la 26.11.001.
 - 01/12/2026: nuevo `docs/ATAJOS.md` (acordado con el autor): los atajos de teclado y de ratón, por el sitio donde actúan y todas las teclas por orden, sacados del código. Las filas de `CLAUDE.md` de «Verificado», `DECISIONES.md` y los atajos, aplicadas.
 - 01/12/2026: los documentos que se leen al empezar cada sesión, recortados (acordado con el autor): `ESTADO.md` (de 69 a 16 KB; lo verificado antes, a `HISTORIAL.md`), `PENDIENTE.md` (de 54 a 40 KB: sin las fases terminadas ni los pasos hechos) y `DECISIONES.md`, por apartados.
 - 01/12/2026: el autor verificó la página «Catálogo» (y la deja así) y aparca el resto de `CAT 7`, para planificarlo. Las cifras, todas del mismo ancho, en toda la aplicación (la opción de Inter `tnum`; pedido por el autor: en las barras, las fechas y los números se descuadraban). Verificado por el autor el mismo día.
@@ -76,4 +78,3 @@ Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HIST
 - 30/11/2026: el orden de Opciones, otra vez (el autor). Guardado el plan de `CAT 7` (el resumen del catálogo en Opciones > Catálogo) en [MOD_CATALOGO.md](MOD_CATALOGO.md); lo siguiente, `CAT 7.1`.
 - 30/11/2026: verificado que Opciones se abre en la última página. El módulo de la clave «audio», «Música» también en el texto de ayuda de su botón y en Opciones > Paneles (antes, «Audio»). En Opciones, «Música» detrás de «Imagen - Metadatos» (cambios del autor).
 - 30/11/2026: verificado `GEN 23.3` (con él, `GEN 23` entera). Opciones se abre en la página que se veía al cerrarla, durante la sesión (pedido por el autor).
-- 30/11/2026: verificado `GEN 23.2`. Hecho `GEN 23.3` (con él, `GEN 23` completa): las páginas de Opciones se montan con piezas comunes (un apartado, una opción de sí o no que se carga y se guarda sola, la ayuda con o sin sangrado); refactorización, nada cambia.

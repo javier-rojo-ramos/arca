@@ -88,6 +88,7 @@ Este archivo dice **cómo trabajar** en el proyecto. **Qué es y en qué punto e
 | Siempre | [docs/ESTADO.md](docs/ESTADO.md): la entrega en «Pendiente de verificar» y una línea en «Últimos cambios» (se guardan 10; la que sobra pasa a [docs/HISTORIAL.md](docs/HISTORIAL.md)) |
 | Avanza o cambia el plan | [docs/PENDIENTE.md](docs/PENDIENTE.md) |
 | El autor confirma que algo funciona | Pásalo a «Verificado» en `ESTADO.md` (se guardan unas 20, las de los últimos días; las que sobran pasan, tal cual, a `HISTORIAL.md`, «Verificado por el autor») |
+| El autor confirma algo que se nota al usar la aplicación | [CHANGELOG.md](CHANGELOG.md): una línea en la versión en curso (Añadido, Cambiado, Corregido o Quitado), con su fecha y en el lenguaje de la interfaz; si el autor ha cambiado la versión, antes se cierra la anterior con su fecha |
 | Cambia el esquema | [docs/MODELO_DE_DATOS.md](docs/MODELO_DE_DATOS.md) y la tabla de versiones de [docs/INDEX.md](docs/INDEX.md) |
 | Se añade un dato de un módulo, se muestra en otro sitio o cambia dónde se guarda | Su fila en el mapa de campos por módulo de [docs/METADATOS.md](docs/METADATOS.md) |
 | Cambia una versión (campos, miniaturas, GPX) | La tabla de versiones de `INDEX.md` |

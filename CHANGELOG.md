@@ -1,0 +1,33 @@
+# Arca Media — Registro de cambios
+
+> Qué cambia en la aplicación de una versión a otra, contado para quien la usa: una línea por cambio, con su fecha, en cuatro grupos (Añadido, Cambiado, Corregido y Quitado). Se escribe cuando el autor ha comprobado el cambio en la aplicación, no al entregarlo. Lo que no se nota al usarla (una refactorización, la documentación) no va aquí.
+> La versión es la de `config/app_version.py` (año.mes, desde la 26.12): la de arriba, «en curso», recoge lo del mes; cuando el autor cambia la versión, se cierra con su fecha y se abre la nueva.
+> Cómo se hizo y cómo se probó cada cambio, en [docs/HISTORIAL.md](docs/HISTORIAL.md); en qué punto está el proyecto, en [docs/ESTADO.md](docs/ESTADO.md).
+
+## 26.12 (en curso)
+
+### Añadido
+
+- Opciones > Catálogo: el resumen del catálogo abierto (cuándo se creó, sus ubicaciones, los archivos y lo que ocupan por biblioteca, los ausentes y lo que ocupa el propio catálogo) y el botón «Mostrar en el Explorador» (01/12/2026).
+
+### Cambiado
+
+- «Catálogo abierto» pasa de Opciones > General a Opciones > Catálogo (01/12/2026).
+- Todas las cifras ocupan lo mismo: las fechas y los números de las listas y las columnas quedan alineados (01/12/2026).
+
+## 26.11.001 — primera versión de uso interno (hasta el 30/11/2026)
+
+Lo que ya hacía la aplicación, a grandes rasgos:
+
+- **Catálogo**: crear y abrir catálogos; añadir y sincronizar carpetas, diciendo qué contienen (imágenes, vídeos, música, libros o tracks); el árbol de carpetas como en el disco, también las vacías; los archivos ausentes y los discos desconectados, marcados; «Localizar…» una ubicación que ha cambiado de sitio; renombrar y mover archivos y carpetas (también arrastrando), crear carpetas y eliminar (del catálogo o a la Papelera).
+- **Metadatos**: los de las fotos, los RAW y los vídeos, con ExifTool (comparados con Lightroom); las etiquetas de la música; la distancia, el desnivel y la duración de los tracks GPX.
+- **Miniaturas**: de fotos, RAW, PSD y carátulas, en segundo plano.
+- **Clasificar**: valoración, marca, etiqueta de color y selección rápida, desde la tarjeta, la barra inferior o el teclado; guardado también en los propios archivos (en el XMP, compatible con Lightroom, o en el `.arca.json` de la carpeta).
+- **Palabras clave**: leídas de los archivos, con su árbol; se asignan y se gestionan en el inspector y se guardan en los archivos.
+- **Colecciones**: las del sistema, las estáticas y las inteligentes, con grupos de reglas.
+- **Barra de filtros**: «Texto», «Atributos», «Metadatos» (columnas en cascada) y ajustes personalizados.
+- **Inspector**: la selección, los metadatos (con el título, el pie, el creador, el copyright, la ubicación y el GPS editables), las palabras clave y, según lo elegido, el audio, la carátula o el track; las secciones se pliegan, se ocultan y se ordenan.
+- **Vistas**: la cuadrícula, la vista individual (con el 1:1) y el mapa (con la tira de fotos, ubicar fotos arrastrándolas y buscar un lugar).
+- **Módulos**: Imagen (carpetas, fechas y palabras clave); Música (artistas, años, la vista de álbumes, editar las etiquetas en MP3, FLAC, Ogg, Opus y M4A, y cambiar, borrar, copiar y extraer las carátulas); Tracks (el mapa con el perfil de elevación); Vídeo (su biblioteca, todavía sin navegación propia).
+- **Opciones**: General, Catálogo, Paneles (las secciones de cada barra, por módulo), Mapa, Imagen - Metadatos, Música y Tracks.
+- **Aspecto**: tema oscuro propio y la fuente Inter, incluida en la aplicación.

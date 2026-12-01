@@ -4,6 +4,7 @@ Catalogador de archivos multimedia (tipo DAM) de escritorio y multiplataforma (W
 
 **¿En qué punto está el proyecto?** → [ESTADO.md](ESTADO.md) (qué está hecho, qué falta por verificar y los últimos cambios).
 **¿Qué viene después?** → [PENDIENTE.md](PENDIENTE.md).
+**¿Qué ha cambiado en cada versión?** → [CHANGELOG.md](../CHANGELOG.md) (para quien usa la aplicación).
 **Reglas de trabajo** (para personas y para la IA) → [CLAUDE.md](../CLAUDE.md).
 
 ## Documentos
