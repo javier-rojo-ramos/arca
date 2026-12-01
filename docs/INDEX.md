@@ -10,7 +10,7 @@ Catalogador de archivos multimedia (tipo DAM) de escritorio y multiplataforma (W
 
 | Documento | Qué contiene | Cuándo leerlo |
 |---|---|---|
-| [ESTADO.md](ESTADO.md) | Lo verificado, lo entregado pendiente de verificar, lo nunca probado y los últimos cambios | Siempre, al empezar |
+| [ESTADO.md](ESTADO.md) | Lo entregado pendiente de verificar, lo verificado en los últimos días, lo nunca probado y los últimos cambios | Siempre, al empezar |
 | [PENDIENTE.md](PENDIENTE.md) | Hoja de ruta por categorías (GENERAL y una por módulo: CATÁLOGO, IMAGEN, MÚSICA, VÍDEO, EBOOKS y TRACKS), en fases y pasos (`TRK 6.3`); al final, la equivalencia con la numeración anterior (A, B, C) | Al decidir el siguiente paso |
 | [ARQUITECTURA.md](ARQUITECTURA.md) | Principios, componentes, reglas de arquitectura, **mapa del proyecto (qué hace cada archivo)** y qué corre en cada hilo | Para orientarse o encontrar dónde está algo |
 | [MODELO_DE_DATOS.md](MODELO_DE_DATOS.md) | Convenciones de los datos, tablas, bloques de columnas (quién escribe cada una), migraciones | Al tocar la base de datos o una consulta |
@@ -24,11 +24,12 @@ Catalogador de archivos multimedia (tipo DAM) de escritorio y multiplataforma (W
 | [MOD_MUSICA.md](MOD_MUSICA.md) | **Módulo Música** (Audio): arquitectura (mutagen, `audio_details`, tabla campo ↔ etiqueta, escritura en los archivos, carátulas, la barra, el orden, los filtros y la vista de álbumes) y plan en fases `MUS 1` a `MUS 10`. Diseño acordado el 16/11/2026; hechas la lectura de las canciones, la sección «Audio» del inspector, «Artistas» y «Años», el orden, los filtros, las carátulas como miniatura, la vista de álbumes, la carátula en el inspector, la escritura en los archivos (`MUS 6`), la edición en el inspector con la lista de géneros (`MUS 7.1` y `7.4`) y cambiar, borrar, copiar y extraer las carátulas (`MUS 9`); pendientes, entre otras, las herramientas por lotes (`MUS 8`) e Internet (`MUS 10`) | Antes de cada paso del módulo Música |
 | [MOD_VIDEO.md](MOD_VIDEO.md) | **Módulo Vídeo** (películas, series, documentales...): arquitectura prevista (fichas por obra, una tarjeta por obra, géneros y personas, descarga de la web, visto / no visto) y plan en fases `VID 1` a `VID 10`. Diseño acordado el 16/11/2026; sin implementar | Antes de cada paso del módulo Vídeo |
 | [MOD_EBOOKS.md](MOD_EBOOKS.md) | **Módulo Ebooks** (Libros): lo básico de los formatos (EPUB, PDF, Kindle) y arquitectura prevista (lectura, portadas, escritura en EPUB, convivencia con Calibre); plan en fases `EBK 1` a `EBK 11`. Diseño acordado el 16/11/2026 como punto de partida; sin implementar | Antes de cada paso del módulo Ebooks |
+| [ATAJOS.md](ATAJOS.md) | Los atajos de teclado y de ratón, por el sitio donde actúan (toda la ventana, clasificar, cuadrícula, vista individual, mapa, inspector, barras, botones laterales del ratón) y todas las teclas por orden | Para saber qué hace una tecla o si está libre |
 | [COMO_AMPLIAR.md](COMO_AMPLIAR.md) | La tabla «Quiero... → toco...» | Antes de añadir algo nuevo |
 | [PRUEBAS.md](PRUEBAS.md) | Autopruebas, ventanas que se abren solas, diagnóstico con ExifTool | Para comprobar un cambio |
-| [DECISIONES.md](DECISIONES.md) | Por qué las cosas son como son (con fecha) | Antes de cambiar algo que parece raro |
+| [DECISIONES.md](DECISIONES.md) | Por qué las cosas son como son (con fecha), por apartados: proyecto, catálogo, metadatos, miniaturas, datos del usuario, interfaz, palabras clave, colecciones y filtros, mapa y Tracks, Música, Vídeo y Ebooks | Antes de cambiar algo que parece raro (solo su apartado) |
 | [TRAMPAS.md](TRAMPAS.md) | Comportamientos que sorprenden y errores fáciles de cometer | Antes de tocar un área delicada |
-| [HISTORIAL.md](HISTORIAL.md) | Registro de cambios y detalle de cómo se probó cada entrega | Solo si hace falta el detalle de algo pasado |
+| [HISTORIAL.md](HISTORIAL.md) | Registro de cambios, detalle de cómo se probó cada entrega y lo verificado por el autor que ya no está en `ESTADO.md` | Solo si hace falta el detalle de algo pasado |
 
 **Un documento `MOD_` por módulo de la aplicación** (acordado el 16/11/2026): `MOD_<MÓDULO>.md` describe, por un lado, la arquitectura del módulo y, por otro, su planificación (fases y pasos, con los códigos de [PENDIENTE.md](PENDIENTE.md)). Existen los seis: `MOD_CATALOGO.md`, `MOD_IMAGEN.md`, `MOD_MUSICA.md`, `MOD_VIDEO.md`, `MOD_TRACKS.md` y `MOD_EBOOKS.md` (este, de un módulo que aún no existe).
 

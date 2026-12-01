@@ -17,13 +17,15 @@
 
 ## En curso
 
-- **CATÁLOGO** (19/11/2026): hechas `CAT 3` (carpetas vacías), `CAT 4.1` a `4.4` (renombrar y mover en el mismo disco, nueva carpeta) y `CAT 5` (el árbol replica las carpetas del disco, también las vacías; no estaba en el plan: pedida por el autor y hecha en un paso, detalle en [HISTORIAL.md](HISTORIAL.md)); todas, verificadas por el autor. Hecho y verificado el `4.4c` (mover una carpeta arrastrándola, 20/11/2026). Lo que queda de `CAT 4`: `4.5` (mover entre discos) y `4.6` (renombrado múltiple). En marcha (20/11/2026), `CAT 6` (carpetas que faltan y «Localizar…»): hechos y verificados del `6.1` al `6.3`; el `6.4` («Localizar…» de una carpeta que falta), en espera.
-- **Mapa** (23/11/2026): `GEN 8.4` (buscar un lugar en el mapa, con CartoCiudad y Nominatim) terminada y verificada por el autor; queda para más adelante `GEN 8.5` (la ubicación a partir del GPS). Lo siguiente con el mapa, `TRK 6.1` (en TRACKS).
-- **TRACKS**: terminadas las fases 4 y 5, verificadas enteras por el autor el 22/11/2026 (con unos retoques de los waypoints); lo siguiente del plan acordado es `TRK 6` (edición), empezando por `TRK 6.1`.
-- **MÚSICA y VÍDEO**: los dos módulos muestran ya su biblioteca, con la barra de Tracks (biblioteca, carpetas y fechas; 15/11/2026). Música está definida ([MOD_MUSICA.md](MOD_MUSICA.md), 16/11/2026) y en marcha (25/11/2026): acordada la sección «Audio» del inspector y hechos y verificados `MUS 1.1` (la base de audio), `MUS 1.2` (la tabla `audio_details`) y `MUS 1.3` (el extractor: las canciones se leen solas). Orden acordado el 26/11/2026: `MUS 2.1` (la sección «Audio» del inspector; hecho el 26/11/2026), `MUS 4.1` («Artistas» y «Años», en lugar de «Fechas»; hecho el 26/11/2026) y después `MUS 2.2` (el orden; hecho el 26/11/2026) y `MUS 2.3` (los campos de audio en los filtros; hecho el 26/11/2026); después, `MUS 3.1` (la carátula como miniatura; hecho el 26/11/2026; `MUS 4.2`, aplazado) y `MUS 5.3` (la vista de álbumes; hecho el 26/11/2026). En marcha (27/11/2026), `MUS 6.1`, el escritor de MP3, en cuatro pasos: hechos los cuatro: `6.1a` (el tipo de etiqueta), `6.1b` (el ID3v1), `6.1c` (el motor) y `6.1d` (Opciones > Música). `MUS 6.2` (el escritor, en la cola de escritura), en dos pasos (plan acordado el 28/11/2026): hechos `6.2a` (las preguntas a un destino, separadas) y `6.2b` (el MP3, partido). Orden acordado el 28/11/2026: `MUS 6.3` (Vorbis: FLAC, Ogg y Opus) y `6.4` (MP4: M4A) antes de `MUS 7.1` (editar en el inspector), para no tener que migrar nada; hechos `6.3a` (el motor, por familias), `6.3b` (FLAC, Ogg y Opus) y `6.4` (M4A): `MUS 6`, completo (28/11/2026). `MUS 7.1` (editar en la sección «Audio» del inspector), en tres pasos (plan acordado el 28/11/2026): hechos `7.1a` (el año, en el catálogo y en la cola), `7.1b` (el escritor: la pista con dos cifras y los varios valores) y `7.1c` (la sección «Audio», editable, con una canción o varias): `MUS 7.1`, completo (28/11/2026). `MUS 7.4` (la lista de géneros, en la caja «Género»), en dos pasos (plan acordado el 29/11/2026): hechos `7.4a` (la lista) y `7.4b` (la caja, con su flecha, el desplegable y las sugerencias): `MUS 7.4`, completo (29/11/2026). `MUS 4.2` («Géneros» en la barra), aparcado el 29/11/2026. `MUS 9.2` a `9.4` (cambiar, borrar, copiar y extraer las carátulas), hechos el 29/11/2026: `MUS 9`, completo (verificado el 30/11/2026); lo siguiente, por decidir con el autor. Vídeo, también ([MOD_VIDEO.md](MOD_VIDEO.md), 16/11/2026): lo siguiente, `VID 1`.
-- **Opciones y el catálogo** (30/11/2026): acordados `GEN 23` (la ventana de Opciones: una página por archivo, con desplazamiento) y `CAT 7` (el resumen del catálogo abierto en Opciones > Catálogo; después, su mantenimiento). Hechos y verificados `GEN 23.1` a `23.3` (`GEN 23`, completa; además, Opciones se abre en la última página de la sesión). Hechos y verificados `CAT 7.1` (los datos) y `7.2` (la página), el 01/12/2026: el resumen, en Opciones > Catálogo. El resto de `CAT 7` (el mantenimiento del catálogo), **aparcado**: el autor lo planificará ([MOD_CATALOGO.md](MOD_CATALOGO.md)).
-- **EBOOKS**: definido ([MOD_EBOOKS.md](MOD_EBOOKS.md), 16/11/2026); el módulo aún no existe. Lo primero, `EBK 1`; antes de `EBK 2`, una carpeta de prueba con libros reales.
-- **Preparar el crecimiento** (16/11/2026): hechos `GEN 11` (el guion de autopruebas), `GEN 13` (una sola barra de biblioteca), `GEN 12` (una ficha por módulo), `GEN 14` (los escritores) y `GEN 15.1` a `15.3` (los trabajos, añadir carpetas y eliminar, fuera del controlador; 18/11/2026). De `GEN 15` queda `15.4`, en espera (en todo caso, antes de `VID 7`). `MUS 1` a `MUS 3` y `VID 1` a `VID 4` no dependen de nada de esto.
+Una línea por categoría: lo último hecho y lo siguiente. El detalle, en cada fase y en su documento `MOD_`; cómo se hizo, en [HISTORIAL.md](HISTORIAL.md).
+
+- **GENERAL**: hechas `GEN 22` (los cambios sin aplicar en el inspector, 29/11/2026) y `GEN 23` (la ventana de Opciones, 30/11/2026), y las cifras de igual ancho en toda la aplicación (01/12/2026). En espera, `GEN 15.4` (en todo caso, antes de `VID 7`) y `GEN 8.5` (la ubicación a partir del GPS).
+- **CATÁLOGO**: hechas `CAT 3` a `CAT 5` y casi toda `CAT 6` (19 y 20/11/2026), y el resumen de `CAT 7` (01/12/2026). Quedan `CAT 4.5` (mover entre discos) y `4.6` (renombrado múltiple); en espera, `CAT 6.4`; aparcado, el mantenimiento de `CAT 7` (el autor lo planificará).
+- **IMAGEN**: nada en marcha (`IMG 2`, terminada el 21/11/2026); quedan `IMG 1` (con `GEN 16`) e `IMG 3`.
+- **MÚSICA**: hechas `MUS 1`, `2`, `6` y `9`, y lo principal de `3`, `4`, `5` y `7` (del 25 al 29/11/2026). Lo siguiente, por decidir con el autor (lo más grande que queda, `MUS 8`, las herramientas por lotes).
+- **VÍDEO**: el módulo muestra su biblioteca, con la barra de Tracks (15/11/2026); lo siguiente, `VID 1` ([MOD_VIDEO.md](MOD_VIDEO.md)).
+- **EBOOKS**: definido ([MOD_EBOOKS.md](MOD_EBOOKS.md)); el módulo aún no existe. Lo primero, `EBK 1`; antes de `EBK 2`, una carpeta de prueba con libros reales.
+- **TRACKS**: terminadas las fases 4 y 5 (verificadas el 22/11/2026) y, en el mapa, `GEN 8.4` (buscar un lugar, 23/11/2026). Lo siguiente, `TRK 6` (edición), empezando por `TRK 6.1`.
 
 ---
 
@@ -83,36 +85,19 @@ De [MOD_TRACKS.md](MOD_TRACKS.md) §10, «Después (sin fecha)»:
 - **GEN 8.3** Descarga de zonas para usarlas sin conexión.
 - **GEN 8.5** Rellenar la ubicación a partir del GPS (geocodificación inversa; anotado por el autor el 23/11/2026). Sobre los archivos elegidos y a petición, nunca al importar; las coordenadas cercanas, agrupadas en una sola petición, con caché en disco (las condiciones de Nominatim, en [TRAMPAS.md](TRAMPAS.md)); por la cola de cambios del inspector, como el mapa. Usa el mismo cliente (`geocoding_client.py`) y el mismo reparto de la dirección (`geocoding.address_from_nominatim`, provisional hasta este paso). En España, la inversa de CartoCiudad (`reverseGeocode`) da la dirección oficial del portal más cercano (hasta 350 m; probada el 23/11/2026): conviene usarla allí y Nominatim fuera. **Por decidir**: si rellena solo los campos vacíos o también los que tienen valor; el idioma del país («España» o «Spain»); el código de país (hoy, en mayúsculas); las comunidades de una sola provincia (Nominatim da «Comunidad de Madrid»; en las fotos del autor, «Madrid»). Mejor después de `GEN 15.4`: un trabajo largo ocuparía uno de los hilos de la base de datos.
 
-### Fase GEN 22 — Cambios sin aplicar en el inspector
-
-Acordado con el autor el 29/11/2026 ([DECISIONES.md](DECISIONES.md)): al salir de una caja del inspector con un cambio sin pulsar Intro, con Tab o a otra caja se guarda; con un clic fuera del inspector, se pregunta («Metadatos modificados»); a otro programa, nada.
-
-- ~~**GEN 22.1** Las cajas de «Metadatos» y «Audio» (`editable_row.py`, `unapplied_edit.py`), con su opción en Opciones > Metadatos~~ (hecho el 29/11/2026).
-- ~~**GEN 22.2** La caja de «Palabras clave» (`keyword_editor_section.py`), con la misma regla~~ (hecho el 29/11/2026: `GEN 22`, completa).
-
-### Fase GEN 23 — La ventana de Opciones, preparada para crecer
-
-Acordado con el autor el 30/11/2026 ([DECISIONES.md](DECISIONES.md)), antes de `CAT 7`, que añade el resumen del catálogo a la página «Catálogo».
-
-- ~~**GEN 23.1** Cada página, en su propio archivo (`xxx_settings_page.py`), y la base común, en `settings_page.py`; refactorización, nada cambia~~ (hecho el 30/11/2026).
-- ~~**GEN 23.2** Las páginas, con desplazamiento: si no caben, se bajan o se agranda la ventana~~ (hecho el 30/11/2026; la ventana se abre a 720 × 520, en la que caben todas).
-- ~~**GEN 23.3** Las piezas comunes de las páginas, en la base: `add_heading` (un apartado), `add_checkbox` (una opción de sí o no, que la base carga y guarda) y `make_help_label(..., indent=False)`; refactorización, nada cambia (acordado con el autor el 30/11/2026: que añadir opciones, apartados o páginas y cambiar el orden sea lo más sencillo posible)~~ (hecho el 30/11/2026: `GEN 23`, completa).
-
 ### Fase GEN 10 — Optimizaciones (cuando se midan)
 
 Pedir a ExifTool solo las etiquetas necesarias, `-stay_open` o varios procesos; un grupo de hilos propio para los trabajos (hoy comparten los 4 del gestor de BD: metadatos o escritura, miniaturas y añadir carpeta pueden ocupar 3 a la vez); más índices (p. ej. por valoración).
 
 ### Preparar el crecimiento (`GEN 15` a `GEN 19`)
 
-Acordado con el autor el 16/11/2026, tras analizar el código ([DECISIONES.md](DECISIONES.md)): lo que conviene refactorizar o hacer común **antes** de los módulos nuevos, para que no lo pague cada uno por separado. Son refactorizaciones: no cambian lo que hace la aplicación, y cada una va en su paso, sin mezclarla con una funcionalidad. El orden, en «En curso». Hecho: `GEN 11`, el guion que lanza todas las autopruebas (`scripts/run_selftests.py`, 16/11/2026): se ejecuta antes y después de cada una de estas; y `GEN 13`, una sola barra de biblioteca (16/11/2026): Imagen usa `LibrarySidebar` y `LibraryModule`, y una sección nueva de un módulo es un `ExtraSection` ([COMO_AMPLIAR.md](COMO_AMPLIAR.md)); y `GEN 12`, una ficha por módulo (16/11/2026): `config/app_modules.py` (`MODULES`), de donde leen los módulos, el registro de secciones y el inspector; y `GEN 14`, los escritores con una interfaz común (16/11/2026): `core/userdata/writers.py`; un escritor nuevo se registra sin tocar `sync.py`, y lo que no sabe guardar va al `.arca.json`. Queda para `MUS 6` la lectura de un formato repartido.
+Acordado con el autor el 16/11/2026, tras analizar el código ([DECISIONES.md](DECISIONES.md)): lo que conviene refactorizar o hacer común **antes** de los módulos nuevos, para que no lo pague cada uno por separado. Son refactorizaciones: no cambian lo que hace la aplicación, y cada una va en su paso, sin mezclarla con una funcionalidad. Hechas `GEN 11` (el guion de las autopruebas), `GEN 12` (una ficha por módulo), `GEN 13` (una sola barra de biblioteca) y `GEN 14` (los escritores, con una interfaz común), el 16/11/2026; cómo se usan, en [COMO_AMPLIAR.md](COMO_AMPLIAR.md).
 
 ### Fase GEN 15 — Los trabajos, fuera del controlador principal
 
-`main_window_controller.py` tiene 2 036 líneas y 81 métodos (18/11/2026); la cadena metadatos → miniaturas → escritura, con sus esperas, vive ahí. Antes de `VID 7` (descargas). Plan aprobado por el autor el 18/11/2026 (refactorización: nada cambia en la aplicación; el código se mueve tal cual y lo movido pasa a nombres en inglés):
+La cadena metadatos → miniaturas → escritura, fuera del controlador principal (plan aprobado por el autor el 18/11/2026; refactorización: nada cambia en la aplicación).
 
-- ~~**GEN 15.1** El encadenado de los trabajos, a `controllers/job_coordinator.py` (`JobCoordinator`)~~ (hecho el 18/11/2026: el controlador, de 2 036 a 1 668 líneas; con una autoprueba de las reglas).
-- ~~**GEN 15.2** Añadir y sincronizar carpetas~~ (hecho el 18/11/2026: `controllers/folder_import.py`; «Mostrar en el Explorador», a `folder_actions.py`).
-- ~~**GEN 15.3** Eliminar~~ (hecho el 18/11/2026: `controllers/remove_actions.py`; el controlador, en 1 270 líneas).
+- Hechos `15.1` a `15.3` (18/11/2026): `controllers/job_coordinator.py` (el encadenado de los trabajos), `folder_import.py` (añadir y sincronizar carpetas) y `remove_actions.py` (eliminar).
 - **GEN 15.4** (opcional, **en espera**: medido el 18/11/2026, no hace falta por ahora) El grupo de hilos propio para los trabajos (de `GEN 10`): sí cambia cuántas cosas corren a la vez. **Medida** (el autor, generando 6 392 miniaturas y navegando, con escrituras mientras tanto; «muy fluido»): 502 tareas, ninguna esperó 100 ms o más en la cola (la que más, `fetch_metadata_values`, 95 ms). No se midió el peor caso (tres trabajos largos a la vez: recorrido, lectura y miniaturas): si alguna vez se nota, el registro lo dirá. Desde el 18/11/2026 se mide la espera en la cola de la base de datos (`db_manager` 1.1.0; cómo leerla, en [PRUEBAS.md](PRUEBAS.md), «Diagnóstico de la cola de la base de datos»): hacerlo si, durante una importación grande, las consultas de la interfaz esperan a menudo 300 ms o más; si no, en todo caso antes de `VID 7` (las descargas ocuparían más hilos).
 
 ### Fase GEN 16 — Perfil de tarjeta
@@ -172,15 +157,9 @@ Cómo funciona hoy y dónde está cada cosa: [MOD_CATALOGO.md](MOD_CATALOGO.md).
 
 Acordado con el autor el 19/11/2026 (cambia la regla de los originales: [DECISIONES.md](DECISIONES.md); `CAT 3`, las carpetas vacías, hecha el mismo día). Renombrar y mover desde la aplicación con el catálogo al día: el `id` no cambia, así que se conservan valoración, palabras clave, colecciones y miniaturas; con el archivo van su `.xmp` y su entrada del `.arca.json`. Con el patrón de «Eliminar» (plan, aviso, trabajo y refresco) y un **registro de operaciones** (una migración) para lo que quede a medias si la aplicación se cierra.
 
-- **CAT 4.1** El núcleo, sin interfaz (`core/file_ops/`), con autoprueba:
-  - ~~**4.1a** Validar los nombres (Windows, macOS y Linux) y renombrar sin la extensión (`naming.py`)~~ (hecho el 19/11/2026).
-  - ~~**4.1b** El registro de operaciones (migración 5) y su revisión al abrir el catálogo; el plan y la ejecución de mover o renombrar archivos (archivo, `.xmp`, entrada del `.arca.json` y catálogo)~~ (hecho el 19/11/2026). El estado de la barra (rutas en `settings.json`) va con la interfaz (`CAT 4.2` y `4.3`).
-- ~~**CAT 4.2** Renombrar un archivo («Cambiar nombre…», F2)~~ (hecho el 19/11/2026).
-- ~~**CAT 4.3** Renombrar una carpeta~~ (hecho el 19/11/2026). La raíz de una ubicación (cambia la ubicación: `storage_locations`), en un paso aparte, sin número todavía.
-- **CAT 4.4** Mover archivos en el mismo disco y crear carpetas:
-  - ~~**4.4a** «Nueva carpeta…» en el menú de una carpeta, con «Incluir los archivos seleccionados» (como Lightroom)~~ (hecho el 19/11/2026; vacía, desde `CAT 5`).
-  - ~~**4.4b** Arrastrar tarjetas a una carpeta del árbol del Catálogo~~ (hecho el 19/11/2026).
-  - ~~**4.4c** Mover una carpeta arrastrándola a otra del árbol del Catálogo~~ (hecho y verificado el 20/11/2026, en dos pasos, el núcleo y el arrastre; acordado con el autor, reglas en [DECISIONES.md](DECISIONES.md)).
+- Hechos `4.1` a `4.4` (19 y 20/11/2026): el núcleo (`core/file_ops/`, con el registro de operaciones), renombrar un archivo y una carpeta, «Nueva carpeta…» y mover, arrastrando, archivos y carpetas en el mismo disco.
+- La raíz de una ubicación (cambia la ubicación: `storage_locations`): en un paso aparte, sin número todavía (de `CAT 4.3`).
+- Más adelante, si hace falta (de `CAT 4.4`):
   - Mover varias carpetas a la vez (elegir varias en el árbol, con sus archivos juntos en la cuadrícula, como Lightroom) y a otra ubicación del mismo disco: más adelante, si hace falta.
   - «Mover a…» desde el menú de la tarjeta (sin ratón, o con muchas carpetas): más adelante, si hace falta.
 - **CAT 4.5** Mover entre discos (copiar, comprobar y borrar el original).
@@ -191,12 +170,7 @@ Acordado con el autor el 19/11/2026 (cambia la regla de los originales: [DECISIO
 
 Acordado con el autor el 20/11/2026 ([DECISIONES.md](DECISIONES.md)): que el árbol de «Carpetas» diga qué carpeta falta en el disco (borrada, renombrada o movida fuera de la aplicación) y qué ubicación está desconectada, y poder decirle al catálogo dónde están ahora. «Localizar…» solo cambia el catálogo, nunca el disco.
 
-- ~~**CAT 6.1** El árbol, al día al conectar o desconectar un disco con la aplicación abierta~~ (hecho y verificado el 20/11/2026; antes solo cambiaban las tarjetas).
-- ~~**CAT 6.2** La carpeta que falta~~ (hecho y verificado el 20/11/2026):
-  - ~~**6.2a** Marcarla en el árbol (el del Catálogo y el de los módulos), con el aviso naranja de las tarjetas en lugar de su icono y el texto atenuado (las de dentro, solo atenuadas), su texto emergente y su menú; la ubicación desconectada, con el aviso gris en lugar del disco~~ (hecho el 20/11/2026).
-  - ~~**6.2b** Sus archivos, ausentes: cuando la comprobación de disponibilidad ve que falta una carpeta, marca como ausentes todos sus archivos (lo mismo que «Sincronizar» en la de encima; decidido por el autor el 20/11/2026)~~ (hecho el 20/11/2026).
-  - ~~**6.2c** «Quitar archivos ausentes del catálogo…» quita también las carpetas apuntadas que ya no existen en el disco (si no, la carpeta se quedaba en el árbol, con 0); la pregunta y el mensaje las nombran~~ (hecho el 20/11/2026; pedido por el autor).
-- ~~**CAT 6.3** «Localizar…» de una ubicación desconectada o movida (un disco externo con otra letra): cambia la ruta de su raíz (las de dentro son relativas), con el recuento de lo que se encuentra en la carpeta nueva antes de confirmar (si no hay nada, no se permite) y las reglas de añadir una carpeta (sin solapes); la ubicación pasa a llamarse como la carpeta nueva~~ (hecho y verificado el 20/11/2026: se miran hasta 1 000 archivos repartidos; la opción, arriba en el menú y solo donde se puede; después no se sincroniza).
+- Hechos y verificados `6.1` a `6.3` (20/11/2026): el árbol, al día al conectar o desconectar un disco; la carpeta que falta (marcada en el árbol, sus archivos ausentes y quitada con «Quitar archivos ausentes…»); y «Localizar…» de una ubicación.
 - **CAT 6.4** «Localizar…» de una carpeta que falta: sus rutas en el catálogo (como la parte de catálogo de `CAT 4.3`), conservando los `id`; como en el `6.3`, cuántos de sus archivos están, la pregunta y, al localizarla, se desmarcan los que están (el `6.2b` los marcó ausentes). **En espera** (decidido por el autor el 20/11/2026, tras probar el resto de `CAT 6`): hoy se arregla sincronizando la carpeta de encima y quitando los ausentes (sus datos vuelven de los archivos; se pierde sobre todo en qué colecciones estaban); se hará si en el uso real hace falta. **Por decidir**, con la propuesta del asistente: (1) dónde puede estar la carpeta nueva: en la misma ubicación (propuesta: solo esto por ahora), en otra ubicación del catálogo o fuera de todas (rechazadas con un aviso; el traslado entre discos desde la aplicación es `CAT 4.5`); (2) si la carpeta nueva ya está en el catálogo (se sincronizó la de encima tras renombrarla fuera): rechazarlo con una explicación (propuesta: lo práctico es «Quitar del catálogo…» la antigua; los datos que están en los archivos se conservan, se pierden sobre todo las colecciones) o fusionar (las fichas antiguas con sus colecciones; se perdería lo editado en las nuevas).
 - Después, si hace falta: reconocer el disco por su identificador de volumen y proponer «Localizar…» solo cuando aparece con otra letra.
 
@@ -204,10 +178,6 @@ Acordado con el autor el 20/11/2026 ([DECISIONES.md](DECISIONES.md)): que el ár
 
 Acordado con el autor el 30/11/2026 ([DECISIONES.md](DECISIONES.md)): en Opciones > Catálogo, de un vistazo, dónde está el catálogo, lo que hay y lo que ocupa; más adelante, su mantenimiento. Después de `GEN 23` (hecha). **El plan detallado** (cómo se verá, lo acordado, lo medido, las funciones, dónde se engancha y lo que queda por decidir), en [MOD_CATALOGO.md](MOD_CATALOGO.md), «Plan de `CAT 7`». Hechos y verificados `CAT 7.1` y `7.2` (01/12/2026): el resumen, en Opciones > Catálogo. Los pasos del mantenimiento, **aparcados** (01/12/2026): el autor los planificará.
 
-- ~~**CAT 7.1** Los datos, sin interfaz (un módulo nuevo en `core/catalog/`, con autoprueba): la consulta (la fecha de la primera ubicación, las ubicaciones y las desconectadas, los archivos y su tamaño por biblioteca, los ausentes) y lo que ocupa la carpeta del catálogo (la base de datos y las miniaturas, por tipo)~~ (hecho el 01/12/2026: `core/catalog/catalog_summary.py`; los ausentes cuentan en los totales, decidido por el autor).
-- ~~**CAT 7.2** La página «Catálogo», en dos pasos (acordados con el autor el 01/12/2026, con el aspecto elegido en capturas: la variante C de [MOD_CATALOGO.md](MOD_CATALOGO.md))~~ (hecho el 01/12/2026):
-  - ~~**7.2a** Lo que tarda, en un hilo aparte, en la base de las páginas (`SettingsPage.run_in_background`; antes, `_Relay` e `_in_background` de la página «Mapa», que lo usa desde ahí); refactorización, nada cambia~~ (hecho el 01/12/2026).
-  - ~~**7.2b** La página: «Catálogo abierto» (sale de «General») con «Mostrar en el Explorador»; el resumen, calculado al mostrar la página, en segundo plano; sin catálogo, «(ninguno)» y solo las opciones~~ (hecho el 01/12/2026).
 - Después, pasos por definir: copia de seguridad del catálogo (`catalogo.db` basta: las miniaturas se regeneran), compactar la base de datos, comprobar su integridad, limpiar las miniaturas huérfanas (`GEN 4.3`).
 
 ### Mejoras menores (CATÁLOGO)
@@ -236,30 +206,17 @@ Anotado el 03/11/2026: personas como palabras clave especiales (Lightroom las gu
 
 ## MÚSICA (módulo Audio)
 
-Definido con el autor el 16/11/2026. La arquitectura, el detalle de cada paso (archivos, cómo se acepta) y lo que queda por decidir (M1 a M7), en [MOD_MUSICA.md](MOD_MUSICA.md). El escritor (`MUS 6`) va antes que la edición (`MUS 7`), a propósito.
-
-### Fase MUS 1 — Leer las etiquetas
-
-- ~~**MUS 1.1** Base de audio: mutagen (la instala el autor), la tabla campo ↔ etiqueta y la lectura, en `core/audio/`~~ (hecho el 25/11/2026).
-- ~~**MUS 1.2** La tabla `audio_details` (la siguiente migración libre; la 5 es el registro de operaciones de `CAT 4` y la 6, las carpetas de `CAT 5`).~~ (hecho el 25/11/2026: migración 7).
-- ~~**MUS 1.3** El extractor (`core/metadata/audio/`, `AUDIO_FIELDS_VERSION`): las canciones se leen solas al abrir el catálogo~~ (hecho el 25/11/2026).
-- ~~**MUS 1.4** Recuento de las canciones con varios géneros o artistas~~ (hecho el 26/11/2026: ninguna; las listas siguen como texto).
-
-### Fase MUS 2 — Verlas
-
-- ~~**MUS 2.1** Sección «Audio» del inspector, de solo lectura~~ (hecho el 26/11/2026).
-- ~~**MUS 2.2** Orden propio: artista, álbum, año y título~~ (hecho el 26/11/2026).
-- ~~**MUS 2.3** Campos del grupo «Audio» en filtros y colecciones inteligentes~~ (hecho el 26/11/2026).
+Definido con el autor el 16/11/2026. La arquitectura, el detalle de cada paso (archivos, cómo se acepta) y lo que queda por decidir, en [MOD_MUSICA.md](MOD_MUSICA.md). Hechas `MUS 1` (leer las etiquetas), `MUS 2` (verlas: la sección «Audio», el orden y los filtros), `MUS 6` (escribir en los archivos: MP3, FLAC, Ogg, Opus y M4A) y `MUS 9` (las carátulas: verlas, cambiarlas, borrarlas, copiarlas y extraerlas), del 25 al 29/11/2026.
 
 ### Fase MUS 3 — Carátulas como miniatura
 
-- ~~**MUS 3.1** La carátula incrustada, origen de la miniatura~~ (hecho el 26/11/2026).
+- Hecho `3.1` (26/11/2026): la carátula incrustada, origen de la miniatura.
 - **MUS 3.2** `folder.jpg` o `cover.jpg` de reserva, si se decide (el autor lo pensará más adelante; ninguna de sus 336 carpetas de música tiene una imagen, medido el 29/11/2026).
 - **MUS 3.3** (opcional, si el espacio llega a importar) Una sola copia de cada carátula en la caché, por su huella: con la música del autor, unos 76 MB en lugar de 1,1–1,3 GB (medido el 26/11/2026). Cambia la caché, el trabajo de miniaturas, la cuadrícula y el borrado.
 
 ### Fase MUS 4 — Navegar
 
-- ~~**MUS 4.1** Secciones «Artistas» (artista del álbum ▸ álbum; visible) y «Años» (año ▸ «Artista - Álbum»; plegada), detrás de «Carpetas», en lugar de «Fechas», que sale de Música (acordado con el autor el 26/11/2026; el detalle, en [MOD_MUSICA.md](MOD_MUSICA.md) §7.2)~~ (hecho el 26/11/2026).
+- Hecho `4.1` (26/11/2026): «Artistas» y «Años» en la barra, en lugar de «Fechas».
 - **MUS 4.2** Sección «Géneros» (una lista simple). **Aparcado** (29/11/2026, el autor): duplicaría la columna «Género» de «Metadatos» de la barra de filtros ([DECISIONES.md](DECISIONES.md)); se retoma si en el uso real hace falta.
 - **MUS 4.3** Listas que se recorren con las flechas (álbumes; vale también para las películas, `VID 5.4`): el detalle, en [MOD_MUSICA.md](MOD_MUSICA.md).
 
@@ -268,36 +225,12 @@ Definido con el autor el 16/11/2026. La arquitectura, el detalle de cada paso (a
 La vista de lista es de todos los módulos (`GEN 18`). Aquí, lo de Música:
 
 - **MUS 5.1** Sus columnas (título, artista, álbum, pista, año, duración...).
-- ~~**MUS 5.3** Vista de álbumes con su carátula~~ (hecho el 26/11/2026, con la base de `GEN 17`).
-
-### Fase MUS 6 — Escribir en los archivos
-
-En el propio archivo, sin generar copias (regla del 16/11/2026). Sin interfaz: se prueba con copias.
-
-- **MUS 6.1** Escritor de MP3 (ID3), sin interfaz salvo las Opciones (hecho el 27/11/2026, en cuatro pasos). Reglas acordadas con el autor el 27/11/2026 ([MOD_MUSICA.md](MOD_MUSICA.md) §5): editar escribe en las etiquetas que el archivo ya tiene, solo lo editado; si falta el ID3v2, la etiqueta preferida; cambiar el tipo, solo con `MUS 8.4`.
-  - ~~**6.1a** El tipo de etiqueta como dato y en qué etiquetas se escribe (`core/audio/tag_set.py`)~~ (hecho el 27/11/2026).
-  - ~~**6.1b** El ID3v1, con sus límites (`core/audio/id3v1.py`)~~ (hecho el 27/11/2026).
-  - ~~**6.1c** El motor (`core/audio/tag_writer.py`): temporal, ID3v2 sin convertir, comprobación (lo editado, el resto de marcos, el audio) y sustitución conservando la fecha de creación; probado con copias de canciones reales~~ (hecho el 27/11/2026).
-  - ~~**6.1d** Opciones > Música: la etiqueta preferida («ID3v2.3 UTF-16» o «ID3v2.4 UTF-8», «Crear también ID3v1»)~~ (hecho el 27/11/2026).
-- **MUS 6.2** En la cola de escritura, en dos pasos (plan acordado con el autor el 28/11/2026; [MOD_MUSICA.md](MOD_MUSICA.md)):
-  - ~~**6.2a** Las preguntas a un destino, separadas (`policy.py`: `uses_xmp`, `has_folder_entry`, `folder_file_fields`, `waits_for_first_read`), para el primer formato partido; refactorización, nada cambia~~ (hecho el 28/11/2026).
-  - ~~**6.2b** El MP3, partido: sus etiquetas en el archivo y lo demás en el `.arca.json`; espera a su primera lectura. El escritor de la cola (`core/userdata/audio_writer.py`), registrado en `writers.py` (`GEN 14`, hecho), con la preferida de las Opciones; los campos de audio en `editable_fields.py`; la lectura de un formato repartido entre el archivo y el `.arca.json`; lo que no sabe guardar, al `.arca.json`; si cambia el tipo de etiqueta, se relee. La marca de pendiente sigue siendo un bit por campo (caben 63; se revisa con Vídeo). **Lo siguiente** (27/11/2026): dónde se engancha, lo que hay que tener en cuenta y lo que queda por decidir, en «Para empezar `MUS 6.2`» de [MOD_MUSICA.md](MOD_MUSICA.md) (fase `MUS 6`); el plan, a acordar con el autor antes de empezar.~~ (hecho el 28/11/2026).
-- **MUS 6.3** Vorbis: FLAC, Ogg Vorbis y Opus (reagrupado por familias el 28/11/2026; las reglas, acordadas ese día, en [MOD_MUSICA.md](MOD_MUSICA.md)):
-  - ~~**6.3a** El motor, por familias (`tag_writer.py`, lo común; `id3_writer.py`, el MP3; `write_base.py`, la interfaz); refactorización, nada cambia~~ (hecho el 28/11/2026).
-  - ~~**6.3b** `vorbis_writer.py`; sus extensiones, al destino partido.~~ (hecho el 28/11/2026).
-- ~~**MUS 6.4** MP4: M4A (`mp4_writer.py`); su extensión, al destino partido.~~ (hecho el 28/11/2026).
+- Hecho `5.3` (26/11/2026): la vista de álbumes, con su carátula.
 
 ### Fase MUS 7 — Editar
 
-- **MUS 7.1** Edición en la sección «Audio» del inspector, de una canción o de varias, en tres pasos (plan acordado con el autor el 28/11/2026; [MOD_MUSICA.md](MOD_MUSICA.md)):
-  - ~~**7.1a** El año, editable en el catálogo y en la cola (como un año; en la etiqueta, «1999»)~~ (hecho el 28/11/2026).
-  - ~~**7.1b** El escritor: la pista y el disco con dos cifras (M10) y el separador de varios valores~~ (hecho el 28/11/2026).
-  - ~~**7.1c** La sección «Audio», editable (también con varias canciones: absorbe `7.2`)~~ (hecho el 28/11/2026).
-- ~~**MUS 7.2** Con varias canciones («Varios», «Edición múltiple»)~~ (en `7.1c`, acordado el 28/11/2026).
+- Hechos `7.1`, `7.2` y `7.4` (28 y 29/11/2026): editar en la sección «Audio» del inspector, con una canción o varias, y la lista de géneros en la caja «Género».
 - **MUS 7.3** Opcional: editar en la vista de lista.
-- **MUS 7.4** La lista de géneros, en dos pasos (acordado con el autor el 29/11/2026; [MOD_MUSICA.md](MOD_MUSICA.md)): en español, una selección de la de ID3v1; en el archivo, el texto tal cual.
-  - ~~**7.4a** La lista (`core/audio/genres.py`: 158 géneros con su número de ID3v1), que el ID3v1 usa también para los nombres en español~~ (hecho el 29/11/2026).
-  - ~~**7.4b** La caja «Género» de la sección «Audio»: sugerencias al escribir (sin distinguir mayúsculas ni acentos; con varios géneros, para el que se escribe) y un desplegable con los géneros del catálogo y, tras una raya, la lista~~ (hecho el 29/11/2026).
 
 ### Fase MUS 8 — Herramientas por lotes
 
@@ -305,19 +238,6 @@ En el propio archivo, sin generar copias (regla del 16/11/2026). Sin interfaz: s
 - **MUS 8.2** Nombre de archivo → etiqueta.
 - **MUS 8.3** Etiqueta → nombre de archivo (renombra originales: con el motor de `CAT 4`, M6).
 - **MUS 8.4** «Reescribir etiquetas…»: la única forma de cambiar el tipo de etiqueta (convertir de versión, quitar el ID3v1 o el APEv2, limpiar), sobre la selección, con vista previa y aviso (acordado el 27/11/2026; [MOD_MUSICA.md](MOD_MUSICA.md)). Con `MUS 8.2`, «limpiar y escribir desde el nombre del archivo».
-
-### Fase MUS 9 — Carátulas: cambiarlas y guardarlas
-
-- ~~**MUS 9.1** La carátula en grande en el inspector~~ (hecho el 26/11/2026, adelantado: la sección «Carátula», de solo lectura; [MOD_MUSICA.md](MOD_MUSICA.md) §6).
-Plan acordado con el autor el 29/11/2026 ([MOD_MUSICA.md](MOD_MUSICA.md), [DECISIONES.md](DECISIONES.md)):
-
-- **MUS 9.2** El motor, sin interfaz, en dos pasos: poner y borrar la carátula en el propio archivo, con el recorrido seguro de las etiquetas (temporal, comprobación, sustitución):
-  - ~~**9.2a** La imagen preparada (`core/audio/cover_image.py`: un JPEG o un PNG de 1 200 px o menos, tal cual; lo demás, a JPEG de calidad 90 y 1 200 px como mucho) y el MP3 (APIC)~~ (hecho el 29/11/2026).
-  - ~~**9.2b** FLAC (bloques PICTURE), Ogg y Opus (METADATA_BLOCK_PICTURE) y M4A (`covr`)~~ (hecho el 29/11/2026: `MUS 9.2`, completo).
-- **MUS 9.3** Cambiarla y borrarla desde la aplicación, en dos pasos (acordados con el autor el 29/11/2026):
-  - ~~**9.3a** El trabajo, sin interfaz (`core/catalog/cover_changes.py`): la carátula en cada canción, con el motor; en el catálogo, su tamaño y su fecha nuevos, y que se relea y se rehaga su miniatura; por tandas y cancelable. En el coordinador, «Cambiando la carátula», que no corre a la vez que nada más; al terminar, la relectura y las miniaturas~~ (hecho el 29/11/2026).
-  - ~~**9.3b** La interfaz: un botón «+» en la cabecera de la sección «Carátula» (como el de otras secciones), con su menú: «Añadir carátula…», «Pegar carátula» (en gris si el portapapeles no tiene una imagen) y, aparte, «Borrar carátula»; el mismo menú, con el botón derecho sobre la carátula (como Mp3tag); y arrastrar una imagen sobre la carátula. Activo si todas las canciones elegidas se pueden escribir y están disponibles (si no, en gris, con el porqué). Con sus avisos~~ (hecho el 29/11/2026: `MUS 9.3`, completo).
-- ~~**MUS 9.4** Sin escribir en la canción: «Copiar carátula» (pegada dentro de la aplicación, la imagen exacta) y «Extraer carátula…» (tal cual, como `folder.jpg` en la carpeta de la canción; el autor, en lugar de `cover.jpg`)~~ (hecho el 29/11/2026: `MUS 9`, completo; M9, aparte).
 
 ### Fase MUS 10 — Internet
 
