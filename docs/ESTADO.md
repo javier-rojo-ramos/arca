@@ -11,7 +11,7 @@
 
 | Entrega | Qué comprobar |
 |---|---|
-| **Las cifras, todas del mismo ancho** (01/12/2026; `theme_fonts` 1.4.0, `resources/map/arca_map.css`; pedido por el autor) | (1) En las barras, las carpetas «2020_01_…» con el texto de detrás alineado, y los años de «Años» (Música) del mismo ancho; los números de la derecha, cifra bajo cifra. (2) En el resto, nada se corta ni se descoloca: las tarjetas (la duración), el inspector, la barra de filtros (las columnas de «Metadatos»), la barra de estado (los contadores), el resumen de Opciones > Catálogo, el perfil de un track y, en el mapa, el número de los grupos y los textos emergentes. (3) Si algo con un «1» se ve demasiado espaciado (ahora mide como un «8»), decirlo. |
+| — | Nada pendiente: todo lo entregado está verificado por el autor. |
 
 ## Comprobaciones sueltas
 
@@ -41,6 +41,7 @@ Detalles concretos de entregas ya verificadas que todavía no se han mirado. Se 
 
 ## Verificado por el autor (Windows)
 
+- **Las cifras, todas del mismo ancho** (01/12/2026; `theme_fonts` 1.4.0, `resources/map/arca_map.css`; «todo bien»): en las barras, las fechas de las carpetas y los años alineados, y los números cifra bajo cifra; en el resto de la aplicación y en el mapa, nada cortado ni descolocado. A 12 px, cada cifra mide 8 px (10 px: 6; 11: 7; 13: 8; 15 y 16: 10; 22: 14), en Regular, SemiBold y cursiva.
 - **`CAT 7.1` y `7.2b`: el resumen del catálogo, en Opciones > Catálogo** (01/12/2026; `core/catalog/catalog_summary.py` 1.0.0, `catalog_settings_page` 1.2.0, `general_settings_page` 1.1.0, `settings_page` 1.4.0, `settings_dialog` 2.2.3; «funciona», con una captura; después, los grises, «comprobado»): «Catálogo abierto» con «Mostrar en el Explorador»; el resumen con sus cifras (15 305 archivos, 2 ausentes, 8 ubicaciones, 13,6 GB de catálogo), calculado al ver la página; «General» sin «Catálogo abierto»; los nombres de las filas en gris y en blanco la cabecera, «Total» y «Espacio del catálogo». Con él, el resumen de `CAT 7` verificado; el mantenimiento, aparcado por el autor para planificarlo.
 - **`CAT 7.2a`: lo que tarda en Opciones, en la base de las páginas** (01/12/2026; `settings_page` 1.3.0, `map_settings_page` 1.0.2; refactorización; «comprobado»): en Opciones > Mapa, lo que ocupa la caché, vaciarla y cerrar Opciones enseguida, como antes.
 - **El módulo Música, «Música» para el usuario** (30/11/2026; `app_modules` 1.0.1, `ui/main_window.ui`; comprobado el 01/12/2026): el texto de ayuda del botón del módulo y el desplegable «Módulo» de Opciones > Paneles, «Música»; la sección «Audio» del inspector y el tipo «Audio» de «Atributos», como antes.
@@ -222,7 +223,7 @@ Detalles concretos de entregas ya verificadas que todavía no se han mirado. Se 
 
 Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HISTORIAL.md](HISTORIAL.md)).
 
-- 01/12/2026: el autor verificó la página «Catálogo» (y la deja así) y aparca el resto de `CAT 7`, para planificarlo. Las cifras, todas del mismo ancho, en toda la aplicación (la opción de Inter `tnum`; pedido por el autor: en las barras, las fechas y los números se descuadraban).
+- 01/12/2026: el autor verificó la página «Catálogo» (y la deja así) y aparca el resto de `CAT 7`, para planificarlo. Las cifras, todas del mismo ancho, en toda la aplicación (la opción de Inter `tnum`; pedido por el autor: en las barras, las fechas y los números se descuadraban). Verificado por el autor el mismo día.
 - 01/12/2026: verificado `CAT 7.2a`. Hecho `CAT 7.2b` (con él, `CAT 7.2` y el resumen de `CAT 7`): en Opciones > Catálogo, el catálogo abierto (sale de «General») con «Mostrar en el Explorador» y su resumen, calculado en segundo plano al ver la página. Al verla («funciona»), el autor eligió en capturas los grises: los nombres de las filas en gris, como el inspector; la cabecera de la tabla, «Total» (sin negrita) y «Espacio del catálogo», en blanco.
 - 01/12/2026: la versión del programa, 26.12 (año.mes; el autor). Elegido el aspecto de la página «Catálogo» (la variante C, con el espacio del catálogo en dos filas). Hecho `CAT 7.2a`: lo que tarda en Opciones, en un hilo aparte, desde la base de las páginas (la página «Mapa» lo usa desde ahí; refactorización).
 - 01/12/2026: verificados «Música» en la ayuda del botón y en Opciones > Paneles y la raya cuadrada de la carátula. Hecho `CAT 7.1`: los datos del resumen del catálogo (lo que hay, por biblioteca, y lo que ocupa su carpeta), sin interfaz; los ausentes cuentan en los totales (el autor).
