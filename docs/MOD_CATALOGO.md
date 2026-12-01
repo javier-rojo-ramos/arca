@@ -20,7 +20,7 @@
 | Renombrar y mover archivos y carpetas en el mismo disco, crear carpetas; el árbol replica las carpetas del disco | Hecho y verificado (`CAT 4.1` a `4.4` y `CAT 5`, 19/11/2026); mover entre discos y renombrado múltiple, pendientes (`CAT 4.5` y `4.6`) |
 | Vista de mapa (ver y seleccionar) | Hecho y verificado |
 | Archivos sueltos, fusión de ubicaciones, duplicados (hashes) | Pendiente (`CAT 1`, `CAT 2`) |
-| Resumen del catálogo abierto en Opciones > Catálogo; después, su mantenimiento | Acordado el 30/11/2026; pendiente (`CAT 7`: el plan, en la parte II) |
+| Resumen del catálogo abierto en Opciones > Catálogo; después, su mantenimiento | Acordado el 30/11/2026; hechos los datos (`CAT 7.1`, 01/12/2026); pendiente la página (`CAT 7.2`: el plan, en la parte II) |
 
 ---
 
@@ -213,7 +213,7 @@ Lo que falta, con los códigos de [PENDIENTE.md](PENDIENTE.md) (ahí está la li
 | `CAT 2` | Hashes: duplicados, comprobación de integridad y reasociar un archivo renombrado fuera | Columnas `hash_partial`, `hash_full`, `hash_verified_at`; pasos por definir |
 | `CAT 4` | Operaciones con archivos: renombrar un archivo o una carpeta, nueva carpeta, mover (en el mismo disco y entre discos) y renombrado múltiple, con el catálogo al día y un registro de operaciones | Acordado el 19/11/2026 (cambia la regla de los originales). Hechos del `4.1` al `4.4c` (el `4.4c`, mover una carpeta arrastrándola, hecho y verificado el 20/11/2026); quedan el `4.5` y el `4.6` |
 | `CAT 6` | Carpetas que faltan y «Localizar…»: el árbol, al día con los discos (`6.1`, hecho el 20/11/2026), marcar la carpeta que falta y la ubicación desconectada (`6.2a`, hecho el 20/11/2026) y sus archivos, ausentes (`6.2b`), y «Quitar archivos ausentes» con las carpetas que ya no existen (`6.2c`), y localizar una ubicación (`6.3`), hechos y verificados el 20/11/2026; localizar una carpeta (`6.4`), en espera (decidido por el autor) | Acordado el 20/11/2026. «Localizar…» solo cambia el catálogo. Detalle en [PENDIENTE.md](PENDIENTE.md) |
-| `CAT 7` | El catálogo en Opciones: un resumen del catálogo abierto (`7.1`, los datos; `7.2`, la página) y, más adelante, su mantenimiento | Acordado el 30/11/2026; el plan, abajo. Antes, `GEN 23` (la ventana de Opciones, preparada para crecer), hecha y verificada |
+| `CAT 7` | El catálogo en Opciones: un resumen del catálogo abierto (`7.1`, los datos; `7.2`, la página) y, más adelante, su mantenimiento | Acordado el 30/11/2026; el plan, abajo. Antes, `GEN 23` (la ventana de Opciones, preparada para crecer), hecha y verificada. Hecho el `7.1` (01/12/2026); lo siguiente, el `7.2` |
 
 ### Plan de `CAT 7`: el resumen del catálogo en Opciones (acordado el 30/11/2026)
 
@@ -248,9 +248,10 @@ Espacio del catálogo   13,6 GB   (base de datos 12 MB; miniaturas 13,6 GB)
 
 **`CAT 7.1` — Los datos, sin interfaz.** Un módulo nuevo en `core/catalog/` (p. ej. `catalog_summary.py`; sin Qt), con autoprueba sobre un catálogo de prueba en una carpeta temporal:
 
-- `fetch_catalog_summary(conn) -> CatalogSummary` (la conexión primero, sin `commit`; para `execute_async`): una sola consulta `GROUP BY library, media_type` sobre `media_items` (archivos y `SUM(file_size)`; `library IS NULL` es «Sin clasificar»; Imagen, con fotos y vídeos aparte), los ausentes (`SUM(is_missing)`) y, de `storage_locations`, cuántas hay, cuántas desconectadas (`is_online = 0`) y la primera fecha (`MIN(created_at)`, en UTC: `CURRENT_TIMESTAMP`; se pasa a la hora local al mostrarla). Sin ubicaciones, sin fecha. Por decidir al hacerlo (propuesta: sí): si los ausentes cuentan en los totales, puesto que siguen en el catálogo, y se dicen aparte.
+- `fetch_catalog_summary(conn) -> CatalogSummary` (la conexión primero, sin `commit`; para `execute_async`): una sola consulta `GROUP BY library, media_type` sobre `media_items` (archivos y `SUM(file_size)`; `library IS NULL` es «Sin clasificar»; Imagen, con fotos y vídeos aparte), los ausentes (`SUM(is_missing)`) y, de `storage_locations`, cuántas hay, cuántas desconectadas (`is_online = 0`) y la primera fecha (`MIN(created_at)`, en UTC: `CURRENT_TIMESTAMP`; se pasa a la hora local al mostrarla). Sin ubicaciones, sin fecha. Los ausentes cuentan en los totales, puesto que siguen en el catálogo, y se dicen aparte (decidido por el autor el 01/12/2026).
 - `catalog_disk_usage(catalog_dir) -> CatalogDiskUsage`: la base de datos (`catalogo.db` y, si están, `-wal` y `-shm`), las miniaturas por tipo (`cache/<tipo>`) y `media_assets`; con `os.scandir`, sin seguir enlaces; lo que no se pueda leer, se salta (sin fallar). El orden y los nombres de las bibliotecas, en la página (de `MODULES` y `LIBRARY_NAMES`), no aquí.
 - Hay un recuento parecido por carpeta (`libraries.count_by_library`), pero sin tamaños ni ausentes: se escribe la consulta propia.
+- **Hecho el 01/12/2026**: `core/catalog/catalog_summary.py` 1.0.0. `CatalogSummary`: `libraries` ({biblioteca, o None para «Sin clasificar»: `LibraryTotals`}, solo las que tienen algo; la página usa `libraries.get(Library.X, LibraryTotals())` para las que tienen 0), `total`, `locations`, `offline_locations` y `created_at` (UTC, con su zona: `.astimezone()` para la local). `LibraryTotals`: `files`, `size`, `missing` y `media_types` ({«photo»: 10 352, «video»: 45}). `CatalogDiskUsage`: `database`, `thumbnails` (por carpeta de `cache/`, también las vacías), `assets`, `other` (`export/` y lo suelto), `unreadable`, y `thumbnails_total` y `total` (la carpeta entera). Los archivos de una ubicación desconectada no son ausentes (desconectarla no los marca). Con el catálogo de prueba del autor, en solo lectura: las cifras de arriba (el total, 74,8 GB: arriba se sumaban las cifras ya redondeadas); la consulta, 114 ms en frío; el recorrido, 0,27 s.
 
 **`CAT 7.2` — La página «Catálogo»** (`ui_helpers/dialogs/catalog_settings_page.py`, con las piezas de `SettingsPage`):
 

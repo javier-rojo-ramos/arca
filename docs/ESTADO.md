@@ -3,7 +3,7 @@
 > Dónde está el proyecto HOY. Se actualiza al terminar cada paso: lo nuevo entra en «Pendiente de verificar» y en «Últimos cambios»; cuando el autor lo comprueba, pasa a «Verificado». El detalle de cómo se probó cada entrega está en [HISTORIAL.md](HISTORIAL.md).
 > Índice: [INDEX.md](INDEX.md).
 
-**Actualizado**: 30/11/2026.
+**Actualizado**: 01/12/2026.
 
 **En resumen**: el Catálogo funciona de punta a punta con imágenes: añadir y sincronizar carpetas, metadatos con ExifTool, miniaturas, cuadrícula y vista individual, clasificación (valoración, marca, color y selección rápida) guardada también en los archivos, palabras clave, colecciones (también inteligentes, con grupos de reglas), barra de filtros («Texto», «Atributos», «Metadatos» y ajustes personalizados) e inspector, que edita las palabras clave en todos los módulos y, en las fotos y vídeos de Imagen, el título, el pie, el creador, el copyright, la ubicación y el GPS (también guardados en los archivos). El módulo Imagen navega por carpetas, fechas y palabras clave. Vídeo, audio, GPX y ebooks se catalogan y se clasifican en bibliotecas. Música lee las etiquetas de las canciones (y las edita en el inspector y las escribe en el propio archivo: MP3, FLAC, Ogg, Opus y M4A) y tiene su sección «Audio» en el inspector, «Artistas» y «Años» en la barra, su orden y sus campos en los filtros y las colecciones, la vista de álbumes y las carátulas (como miniatura y en el inspector, donde se cambian, se borran, se copian y se extraen); Vídeo muestra su biblioteca con la barra de Tracks (biblioteca, carpetas y fechas), a falta de su navegación propia. Lo siguiente, en [PENDIENTE.md](PENDIENTE.md).
 
@@ -11,8 +11,7 @@
 
 | Entrega | Qué comprobar |
 |---|---|
-| **El módulo Música, «Música» para el usuario** (30/11/2026; `app_modules` 1.0.1, `ui/main_window.ui`) | (1) El texto de ayuda del botón del módulo, en la toolbar: «Música». (2) En Opciones > Paneles, el desplegable «Módulo»: «Música» (con sus secciones, como antes). (3) La sección «Audio» del inspector y el tipo «Audio» de «Atributos» siguen llamándose así (son del tipo de archivo, no del módulo). |
-| **La raya de la carátula, siempre cuadrada** (30/11/2026; `ui_helpers/widgets/cover_image.py` 1.1.0) | (1) Con una carátula no cuadrada (la verde de 3:2 y una vertical), la raya gris rodea el cuadrado entero, como con una cuadrada; la imagen, centrada dentro, sin raya propia. (2) Con una cuadrada y sin carátula (el marcador), igual que antes. (3) El inspector más ancho y más estrecho: el marco sigue cuadrado. |
+| **`CAT 7.1`: los datos del resumen del catálogo** (01/12/2026; `core/catalog/catalog_summary.py` 1.0.0, nuevo) | Nada que ver en la aplicación todavía: se verá con `CAT 7.2`, la página. Probado por el asistente con el catálogo de prueba del autor, en solo lectura: 15 305 archivos (Imagen 10 397, 39,5 GB, con 10 352 fotos y 45 vídeos; Vídeo 6; Música 4 876, 30,6 GB; Tracks 20; Sin clasificar 6), 2 ausentes, 8 ubicaciones conectadas, creado el 18/11/2026; la carpeta, 13,6 GB (base de datos 12,3 MB; miniaturas: `photo` 12,4 GB y `audio` 1,2 GB), recorrida en 0,27 s. |
 
 ## Comprobaciones sueltas
 
@@ -42,6 +41,8 @@ Detalles concretos de entregas ya verificadas que todavía no se han mirado. Se 
 
 ## Verificado por el autor (Windows)
 
+- **El módulo Música, «Música» para el usuario** (30/11/2026; `app_modules` 1.0.1, `ui/main_window.ui`; comprobado el 01/12/2026): el texto de ayuda del botón del módulo y el desplegable «Módulo» de Opciones > Paneles, «Música»; la sección «Audio» del inspector y el tipo «Audio» de «Atributos», como antes.
+- **La raya de la carátula, siempre cuadrada** (30/11/2026; `ui_helpers/widgets/cover_image.py` 1.1.0; comprobado el 01/12/2026): con una carátula no cuadrada, la raya rodea el cuadrado entero y la imagen va centrada dentro; con una cuadrada y con el marcador, como antes; el marco, cuadrado con el inspector más ancho y más estrecho.
 - **Opciones se abre en la última página** (30/11/2026; `settings_dialog` 2.2.0; «comprobado»): durante la sesión, en la que se veía al cerrarla; al reiniciar, en «General». El autor, además, movió «Música» detrás de «Metadatos» en `PAGES` y llamó a esta «Imagen - Metadatos».
 - **`GEN 23.3`: las piezas comunes de las páginas de Opciones** (30/11/2026; `settings_page` 1.2.0 y las páginas; refactorización; «funciona»): las páginas, como antes; las casillas se guardan y se cargan. Con él, `GEN 23` verificada entera.
 - **`GEN 23.2`: las páginas de Opciones, con desplazamiento** (30/11/2026; `settings_page` 1.1.0, `settings_dialog` 2.1.0; «comprobado»): Opciones a 720 × 520, sin barra en ninguna página; en «Paneles», las flechas debajo de las listas; en «General», las ayudas sangradas; achicada, el título fijo y el resto se desplaza.
@@ -219,6 +220,7 @@ Detalles concretos de entregas ya verificadas que todavía no se han mirado. Se 
 
 Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HISTORIAL.md](HISTORIAL.md)).
 
+- 01/12/2026: verificados «Música» en la ayuda del botón y en Opciones > Paneles y la raya cuadrada de la carátula. Hecho `CAT 7.1`: los datos del resumen del catálogo (lo que hay, por biblioteca, y lo que ocupa su carpeta), sin interfaz; los ausentes cuentan en los totales (el autor).
 - 30/11/2026: el orden de Opciones, otra vez (el autor). Guardado el plan de `CAT 7` (el resumen del catálogo en Opciones > Catálogo) en [MOD_CATALOGO.md](MOD_CATALOGO.md); lo siguiente, `CAT 7.1`.
 - 30/11/2026: verificado que Opciones se abre en la última página. El módulo de la clave «audio», «Música» también en el texto de ayuda de su botón y en Opciones > Paneles (antes, «Audio»). En Opciones, «Música» detrás de «Imagen - Metadatos» (cambios del autor).
 - 30/11/2026: verificado `GEN 23.3` (con él, `GEN 23` entera). Opciones se abre en la página que se veía al cerrarla, durante la sesión (pedido por el autor).
@@ -228,4 +230,3 @@ Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HIST
 - 30/11/2026: el nombre y la versión del programa, de `config/app_paths.py` a su propio archivo, `config/app_version.py` (refactorización, propuesta por el autor; nada cambia en la aplicación).
 - 30/11/2026: verificado `MUS 9.4` (con él, `MUS 9` verificada entera). La raya fina de la sección «Carátula», alrededor del cuadrado y no de la imagen: el marco es el mismo con cualquier carátula (pedido por el autor).
 - 29/11/2026: verificado el aviso de una carátula no cuadrada. Hecho `MUS 9.4` (con él, `MUS 9` completo; M9, aparte): en el menú de la carátula, «Extraer carátula…» (tal cual, con la ventana de guardar en la carpeta de la canción y «folder.jpg», a propuesta del autor) y «Copiar carátula» (pegada en la aplicación, la misma imagen; en otros programas, como imagen; tal cual, aunque pase de 1 200 px, a petición del autor).
-- 29/11/2026: verificado el arreglo de las tarjetas al borrar la carátula. Hecho el aviso de una carátula no cuadrada (más de un 10 % de diferencia entre sus lados): con una canción, «Carátula no cuadrada»; con varias, en el mismo aviso de «Cambiar la carátula». Hacerlas cuadradas (M9), más adelante.

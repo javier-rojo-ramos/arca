@@ -248,6 +248,7 @@ core/
     catalog_schema.py                  Esquema SQL: MIGRATIONS, apply_migrations, configure_connection
     catalog_builder.py                 CatalogBuilder: crea carpetas + catalogo.db (WAL) + esquema
     catalog_opener.py                  open_catalog: valida un catálogo existente (marca APPLICATION_ID) y aplica sus migraciones
+    catalog_summary.py                 El resumen del catálogo para Opciones > Catálogo (CAT 7.1), sin Qt: fetch_catalog_summary (CatalogSummary: archivos, tamaño y ausentes por biblioteca y tipo; ubicaciones, desconectadas y la fecha de la primera) y catalog_disk_usage (CatalogDiskUsage: lo que ocupan la base de datos, las miniaturas por tipo, media_assets y lo demás de la carpeta)
     storage_locations.py               register_folder (ubicaciones sin solapes), locate_folder (lo mismo, solo lectura), make_relative_path, refresh_location_status
     availability.py                    check_availability: discos desconectados (y cuáles han cambiado: switched_locations), carpetas que faltan, con sus archivos (missing_folders, CAT 6.2b), y archivos visibles que faltan o vuelven (sin Qt)
     scan_filter.py                     ScanFilter: descarta basura, ocultos, temporales, enlaces

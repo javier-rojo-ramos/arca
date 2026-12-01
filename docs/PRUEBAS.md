@@ -42,6 +42,7 @@ python -m core.catalog.catalog_builder
 python -m core.catalog.catalog_opener
 python -m core.catalog.catalog_schema
 python -m core.catalog.catalog_folders
+python -m core.catalog.catalog_summary                         (el resumen para Opciones > Catálogo: vacío, por biblioteca y tipo con los ausentes, la fecha en UTC, la carpeta por partes, un enlace que no se sigue, una carpeta que no se puede leer)
 python -m core.catalog.catalog_writer
 python -m core.catalog.color_labels
 python -m core.catalog.empty_folders

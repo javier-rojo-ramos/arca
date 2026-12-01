@@ -31,5 +31,5 @@ __all__ = ["APP_NAME", "APP_NAME_COMERCIAL", "APP_VERSION", "ORG_NAME"]
 # 05/11/2026, antes de usarse en producción, sin migrar nada)
 APP_NAME = "arca"
 APP_NAME_COMERCIAL = "Arca Media"
-APP_VERSION = "26.11.001"
+APP_VERSION = "26.12"
 ORG_NAME = "RT"
