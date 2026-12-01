@@ -11,6 +11,7 @@
 
 | Entrega | Qué comprobar |
 |---|---|
+| **`CAT 7.2a`: lo que tarda en Opciones, en la base de las páginas** (01/12/2026; `settings_page` 1.3.0, `map_settings_page` 1.0.2; refactorización: nada cambia) | En Opciones > Mapa, como antes: (1) «Ocupa ahora: calculando…» y, enseguida, lo que ocupa la caché. (2) «Vaciar la caché…», «Vaciar»: «vaciando…», el botón en gris y, al terminar, «0 B» (o casi) y el botón activo. (3) Cerrar Opciones nada más abrirla en «Mapa», sin errores. Comprobado por el asistente sin ventana, con una caché de prueba. |
 | **`CAT 7.1`: los datos del resumen del catálogo** (01/12/2026; `core/catalog/catalog_summary.py` 1.0.0, nuevo) | Nada que ver en la aplicación todavía: se verá con `CAT 7.2`, la página. Probado por el asistente con el catálogo de prueba del autor, en solo lectura: 15 305 archivos (Imagen 10 397, 39,5 GB, con 10 352 fotos y 45 vídeos; Vídeo 6; Música 4 876, 30,6 GB; Tracks 20; Sin clasificar 6), 2 ausentes, 8 ubicaciones conectadas, creado el 18/11/2026; la carpeta, 13,6 GB (base de datos 12,3 MB; miniaturas: `photo` 12,4 GB y `audio` 1,2 GB), recorrida en 0,27 s. |
 
 ## Comprobaciones sueltas
@@ -220,6 +221,7 @@ Detalles concretos de entregas ya verificadas que todavía no se han mirado. Se 
 
 Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HISTORIAL.md](HISTORIAL.md)).
 
+- 01/12/2026: la versión del programa, 26.12 (año.mes; el autor). Elegido el aspecto de la página «Catálogo» (la variante C, con el espacio del catálogo en dos filas). Hecho `CAT 7.2a`: lo que tarda en Opciones, en un hilo aparte, desde la base de las páginas (la página «Mapa» lo usa desde ahí; refactorización).
 - 01/12/2026: verificados «Música» en la ayuda del botón y en Opciones > Paneles y la raya cuadrada de la carátula. Hecho `CAT 7.1`: los datos del resumen del catálogo (lo que hay, por biblioteca, y lo que ocupa su carpeta), sin interfaz; los ausentes cuentan en los totales (el autor).
 - 30/11/2026: el orden de Opciones, otra vez (el autor). Guardado el plan de `CAT 7` (el resumen del catálogo en Opciones > Catálogo) en [MOD_CATALOGO.md](MOD_CATALOGO.md); lo siguiente, `CAT 7.1`.
 - 30/11/2026: verificado que Opciones se abre en la última página. El módulo de la clave «audio», «Música» también en el texto de ayuda de su botón y en Opciones > Paneles (antes, «Audio»). En Opciones, «Música» detrás de «Imagen - Metadatos» (cambios del autor).
@@ -229,4 +231,3 @@ Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HIST
 - 30/11/2026: verificado `config/app_version.py`. Acordados `GEN 23` (Opciones: una página por archivo, con desplazamiento) y `CAT 7` (el resumen del catálogo abierto en Opciones > Catálogo). Hecho `GEN 23.1`: cada página de Opciones, en su propio archivo (refactorización: nada cambia).
 - 30/11/2026: el nombre y la versión del programa, de `config/app_paths.py` a su propio archivo, `config/app_version.py` (refactorización, propuesta por el autor; nada cambia en la aplicación).
 - 30/11/2026: verificado `MUS 9.4` (con él, `MUS 9` verificada entera). La raya fina de la sección «Carátula», alrededor del cuadrado y no de la imagen: el marco es el mismo con cualquier carátula (pedido por el autor).
-- 29/11/2026: verificado el aviso de una carátula no cuadrada. Hecho `MUS 9.4` (con él, `MUS 9` completo; M9, aparte): en el menú de la carátula, «Extraer carátula…» (tal cual, con la ventana de guardar en la carpeta de la canción y «folder.jpg», a propuesta del autor) y «Copiar carátula» (pegada en la aplicación, la misma imagen; en otros programas, como imagen; tal cual, aunque pase de 1 200 px, a petición del autor).

@@ -20,7 +20,7 @@
 | Renombrar y mover archivos y carpetas en el mismo disco, crear carpetas; el árbol replica las carpetas del disco | Hecho y verificado (`CAT 4.1` a `4.4` y `CAT 5`, 19/11/2026); mover entre discos y renombrado múltiple, pendientes (`CAT 4.5` y `4.6`) |
 | Vista de mapa (ver y seleccionar) | Hecho y verificado |
 | Archivos sueltos, fusión de ubicaciones, duplicados (hashes) | Pendiente (`CAT 1`, `CAT 2`) |
-| Resumen del catálogo abierto en Opciones > Catálogo; después, su mantenimiento | Acordado el 30/11/2026; hechos los datos (`CAT 7.1`, 01/12/2026); pendiente la página (`CAT 7.2`: el plan, en la parte II) |
+| Resumen del catálogo abierto en Opciones > Catálogo; después, su mantenimiento | Acordado el 30/11/2026; hechos los datos (`CAT 7.1`) y el segundo plano de Opciones (`7.2a`), el 01/12/2026; pendiente la página (`CAT 7.2b`: el plan, en la parte II) |
 
 ---
 
@@ -213,34 +213,37 @@ Lo que falta, con los códigos de [PENDIENTE.md](PENDIENTE.md) (ahí está la li
 | `CAT 2` | Hashes: duplicados, comprobación de integridad y reasociar un archivo renombrado fuera | Columnas `hash_partial`, `hash_full`, `hash_verified_at`; pasos por definir |
 | `CAT 4` | Operaciones con archivos: renombrar un archivo o una carpeta, nueva carpeta, mover (en el mismo disco y entre discos) y renombrado múltiple, con el catálogo al día y un registro de operaciones | Acordado el 19/11/2026 (cambia la regla de los originales). Hechos del `4.1` al `4.4c` (el `4.4c`, mover una carpeta arrastrándola, hecho y verificado el 20/11/2026); quedan el `4.5` y el `4.6` |
 | `CAT 6` | Carpetas que faltan y «Localizar…»: el árbol, al día con los discos (`6.1`, hecho el 20/11/2026), marcar la carpeta que falta y la ubicación desconectada (`6.2a`, hecho el 20/11/2026) y sus archivos, ausentes (`6.2b`), y «Quitar archivos ausentes» con las carpetas que ya no existen (`6.2c`), y localizar una ubicación (`6.3`), hechos y verificados el 20/11/2026; localizar una carpeta (`6.4`), en espera (decidido por el autor) | Acordado el 20/11/2026. «Localizar…» solo cambia el catálogo. Detalle en [PENDIENTE.md](PENDIENTE.md) |
-| `CAT 7` | El catálogo en Opciones: un resumen del catálogo abierto (`7.1`, los datos; `7.2`, la página) y, más adelante, su mantenimiento | Acordado el 30/11/2026; el plan, abajo. Antes, `GEN 23` (la ventana de Opciones, preparada para crecer), hecha y verificada. Hecho el `7.1` (01/12/2026); lo siguiente, el `7.2` |
+| `CAT 7` | El catálogo en Opciones: un resumen del catálogo abierto (`7.1`, los datos; `7.2`, la página) y, más adelante, su mantenimiento | Acordado el 30/11/2026; el plan, abajo. Antes, `GEN 23` (la ventana de Opciones, preparada para crecer), hecha y verificada. Hechos el `7.1` y el `7.2a` (01/12/2026); lo siguiente, el `7.2b` |
 
 ### Plan de `CAT 7`: el resumen del catálogo en Opciones (acordado el 30/11/2026)
 
 **Para qué** (el autor): de un vistazo, saber dónde está el catálogo, lo que hay y lo que ocupa; más adelante, en la misma página, los botones de mantenimiento y de copias de seguridad. Las decisiones, en [DECISIONES.md](DECISIONES.md) (30/11/2026).
 
-**Cómo se verá** (propuesta aceptada, con los datos del catálogo de prueba del autor; el aspecto final, con capturas antes de entregar):
+**Cómo se verá**: la variante C, elegida por el autor el 01/12/2026 entre tres en capturas de la ventana real con los datos de su catálogo (A, la de abajo con «Archivos ausentes» en su fila; C, compacta; B, con apartados, que no cabía en 720 × 520), con un cambio suyo: el espacio del catálogo, con su desglose en dos filas. Lo de la derecha de las bibliotecas y del total, en gris; «Total», en SemiBold; la cabecera de la tabla, en gris:
 
 ```
-Catálogo abierto                        [Mostrar en el Explorador]
+Catálogo abierto                              [Mostrar en el Explorador]
 C:\Users\…\Catálogo 5 PRUEBA
 
 Creado            18/11/2026
 Ubicaciones       8 (todas conectadas)
 
-Biblioteca            Archivos        Tamaño
-Imagen                  10.397       39,5 GB    (10.352 fotos, 45 vídeos)
-Vídeo                        6        4,2 GB
-Música                   4.876       30,6 GB
-Tracks                      20        0,0 GB
-Sin clasificar               6        0,6 GB
-Total                   15.305       74,9 GB
-Archivos ausentes            2
+Biblioteca          Archivos     Tamaño
+Imágenes              10.397    39,5 GB   10.352 fotos · 45 vídeos · 2 ausentes
+Vídeos                     6     4,2 GB
+Música                 4.876    30,6 GB
+Tracks GPS                20     3,4 MB
+Sin clasificar             6     592 MB
+Total                 15.305    74,8 GB   2 ausentes
 
-Espacio del catálogo   13,6 GB   (base de datos 12 MB; miniaturas 13,6 GB)
+Espacio del catálogo            13,6 GB
+Base de datos                   12,3 MB
+Miniaturas                      13,6 GB
 ──────────────────────────────────────────────
-☑ Mostrar los elementos de las subcarpetas (la opción de hoy, debajo)
+☑ Mostrar los elementos de las subcarpetas (la opción de hoy, con su ayuda)
 ```
+
+Los nombres de las bibliotecas, de `LIBRARY_NAMES` (la regla de `CLAUDE.md`; el boceto del 30/11 ponía los de los módulos), en el orden de `MODULES`; «Libros», que aún no tiene módulo, y «Sin clasificar», solo si tienen algo. Sin ausentes, no se dice nada. Mientras se calcula, «Calculando…» en gris (al llegar los datos, la opción baja; aceptado por el autor).
 
 **Lo acordado**: «Catálogo abierto» sale de «General» y pasa aquí, con un botón «Mostrar en el Explorador»; «Creado», la fecha de la primera ubicación añadida (no se guarda la de creación; está en la base de datos y sobrevive a las copias); las bibliotecas de los módulos, siempre y aunque tengan 0, y «Sin clasificar», solo si tiene algo; «Tamaño», lo que ocupan los originales, y aparte, «Espacio del catálogo», lo que ocupa su carpeta; palabras clave y colecciones, quizá más adelante.
 
@@ -253,14 +256,14 @@ Espacio del catálogo   13,6 GB   (base de datos 12 MB; miniaturas 13,6 GB)
 - Hay un recuento parecido por carpeta (`libraries.count_by_library`), pero sin tamaños ni ausentes: se escribe la consulta propia.
 - **Hecho el 01/12/2026**: `core/catalog/catalog_summary.py` 1.0.0. `CatalogSummary`: `libraries` ({biblioteca, o None para «Sin clasificar»: `LibraryTotals`}, solo las que tienen algo; la página usa `libraries.get(Library.X, LibraryTotals())` para las que tienen 0), `total`, `locations`, `offline_locations` y `created_at` (UTC, con su zona: `.astimezone()` para la local). `LibraryTotals`: `files`, `size`, `missing` y `media_types` ({«photo»: 10 352, «video»: 45}). `CatalogDiskUsage`: `database`, `thumbnails` (por carpeta de `cache/`, también las vacías), `assets`, `other` (`export/` y lo suelto), `unreadable`, y `thumbnails_total` y `total` (la carpeta entera). Los archivos de una ubicación desconectada no son ausentes (desconectarla no los marca). Con el catálogo de prueba del autor, en solo lectura: las cifras de arriba (el total, 74,8 GB: arriba se sumaban las cifras ya redondeadas); la consulta, 114 ms en frío; el recorrido, 0,27 s.
 
-**`CAT 7.2` — La página «Catálogo»** (`ui_helpers/dialogs/catalog_settings_page.py`, con las piezas de `SettingsPage`):
+**`CAT 7.2` — La página «Catálogo»** (`ui_helpers/dialogs/catalog_settings_page.py`, con las piezas de `SettingsPage`), en dos pasos: `7.2a`, lo que tarda en un hilo aparte, en la base (**hecho el 01/12/2026**: `SettingsPage.run_in_background(tarea, al_terminar)`, con `_Relay`, que antes eran `_Relay` e `_in_background` de la página «Mapa»; refactorización), y `7.2b`, la página:
 
 - Arriba, «Catálogo abierto» con su ruta (seleccionable) y el botón «Mostrar en el Explorador» (`ui_helpers/helpers/ui_file_manager.py`: `reveal_in_file_manager` y el nombre del explorador de cada sistema). Sale de «General» (`general_settings_page.py`).
 - Debajo, el resumen (con `add_heading` si hacen falta apartados) y, al final, la opción de hoy («Mostrar los elementos de las subcarpetas»).
-- Los datos: el controlador pasa el gestor de la base de datos en el `context` de la ventana (una línea en `_on_open_settings`; nada más en el controlador). La consulta, con `db.execute_async(fetch_catalog_summary, ...)`; el recorrido de la carpeta, en un hilo aparte, como la caché de la página «Mapa» (`_Relay` y `_in_background` de `map_settings_page.py`: si se usan en las dos, a `settings_page.py`, en un paso aparte). Se calcula al mostrar la página por primera vez, no al abrir Opciones, con «Calculando…» mientras tanto; si la ventana se cierra antes, la respuesta no hace nada.
+- Los datos: el controlador pasa el gestor de la base de datos en el `context` de la ventana (una línea en `_on_open_settings`; nada más en el controlador). La consulta, con `db.execute_async(fetch_catalog_summary, ...)`; el recorrido de la carpeta, con `self.run_in_background(...)` (`7.2a`). La respuesta de la consulta, también por un intermediario hijo de la página, para que no haga nada si la página ya no existe. Se calcula al mostrar la página por primera vez, no al abrir Opciones, con «Calculando…» mientras tanto; si la ventana se cierra antes, la respuesta no hace nada.
 - Los números con su separador de miles (`formatting.format_count`) y los tamaños con `formatting.format_size`, como en el resto de la aplicación; las fechas, dd/mm/aaaa.
 - Sin catálogo abierto: «(ninguno)», sin botón ni resumen; solo la opción.
-- Antes de entregar, capturas sin mostrar la ventana para que el autor elija el aspecto (alineación de las columnas, qué va en gris), y que todo quepa en 720 × 520 o se desplace.
+- Antes de entregar, capturas sin mostrar la ventana para que el autor elija el aspecto (alineación de las columnas, qué va en gris), y que todo quepa en 720 × 520 o se desplace (hechas el 01/12/2026: la variante C, arriba).
 
 **Después** (`CAT 7.3` y siguientes, sin definir): copia de seguridad del catálogo (basta `catalogo.db`; SQLite la hace con el catálogo abierto, con su API de copia; las miniaturas se regeneran), compactar la base de datos (`VACUUM`), comprobar su integridad (`PRAGMA integrity_check`), limpiar las miniaturas huérfanas (`GEN 4.3`) y, si se quiere, las palabras clave y las colecciones en el resumen. Con «Última copia» haría falta guardar fechas en el catálogo (una migración con una tabla de datos del catálogo; entonces se guardaría también la de creación).
 

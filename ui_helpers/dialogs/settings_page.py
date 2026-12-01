@@ -18,6 +18,10 @@ pone las piezas comunes:
 Una opción de otro tipo (un desplegable, unos botones de opción...) se crea a mano y se
 carga y se guarda en 'load()' y 'save()' de su página, que llaman a los de la base.
 
+Lo que tarda (recorrer una carpeta para saber lo que ocupa, vaciar una caché) no puede ir
+en el hilo principal: 'run_in_background(tarea, al_terminar)' la ejecuta en un hilo aparte
+y entrega el resultado en el hilo principal; si la ventana se cierra antes, no pasa nada.
+
 Uso:
     class XxxPage(SettingsPage):
         title = "Xxx"
@@ -29,12 +33,19 @@ Uso:
             self.check_algo = self.add_checkbox(SETTING_ALGO, "Hacer algo", "Ayuda…")
             self.body.addWidget(...)  # otros controles
 
+        def _measure(self):
+            # 'size_bytes', en otro hilo; '_on_size(resultado)', después, en el principal
+            self.run_in_background(store.size_bytes, self._on_size)
+
     escape_text(ruta)       # un texto para una etiqueta con formato ('<', '&'...)
 
 Estaban en 'settings_dialog.py' hasta su 1.9.1. Se separaron para que cada página tenga
 su archivo y ninguna importe de la ventana (antes, las que tenían archivo propio importaban
 'SettingsPage' de 'settings_dialog.py', que a su vez las importaba al final).
 
+1.3.0 'run_in_background': lo que tarda, en un hilo aparte, con el resultado en el hilo
+      principal (antes, '_Relay' e '_in_background' de 'map_settings_page.py', tal cual;
+      para que lo use también la página «Catálogo»; CAT 7.2a).
 1.2.0 Las piezas comunes de las páginas: 'add_heading', 'add_checkbox' (la base carga y
       guarda sus casillas; sustituye a '_load_bool' y '_save_bool') y 'make_help_label(...,
       indent=False)'. Una casilla se guarda solo si cambia lo que se aplica (antes, también
@@ -49,14 +60,16 @@ Prueba rápida (desde la raíz del proyecto; no abre ninguna ventana):
     python -m ui_helpers.dialogs.settings_page
 """
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 __all__ = ["SettingsPage", "escape_text"]
 
 # Librerías estándar
+import threading
+from collections.abc import Callable
 from typing import Any, ClassVar
 
 # Librerías de terceros (Qt)
-from qtpy.QtCore import Qt
+from qtpy.QtCore import QObject, Qt, Signal
 from qtpy.QtWidgets import QCheckBox, QFrame, QLabel, QScrollArea, QVBoxLayout, QWidget
 
 # Módulos del proyecto
@@ -69,6 +82,25 @@ _SIDE_MARGIN = 16
 _HEADING_SPACING = 6
 # Sangrado de una ayuda: alineada con el texto de la casilla o del botón de encima (px)
 _HELP_INDENT = 22
+
+
+class _Relay(QObject):
+    """Lleva al hilo principal el resultado de una tarea en segundo plano y se borra al
+    entregarlo. Es hija de la página: si la página se cierra antes, se va con ella y el
+    resultado se pierde sin error (ver 'SettingsPage.run_in_background')."""
+
+    done = Signal(object)
+
+    def __init__(self, on_done: Callable[[object], None], parent: QObject) -> None:
+        super().__init__(parent)
+        self._on_done = on_done
+        # Un método de este objeto, que vive en el hilo principal: la señal, emitida desde
+        # el hilo de la tarea, llega en cola al principal
+        self.done.connect(self._deliver)
+
+    def _deliver(self, result: object) -> None:
+        self.deleteLater()
+        self._on_done(result)
 
 
 class SettingsPage(QWidget):
@@ -206,6 +238,35 @@ class SettingsPage(QWidget):
         value = self.config.get(key, default)
         return value if isinstance(value, bool) else default
 
+    # -------------------------------------------------------------------------
+    # Lo que tarda, en segundo plano
+    # -------------------------------------------------------------------------
+
+    def run_in_background(
+        self, task: Callable[[], object], on_done: Callable[[object], None]
+    ) -> None:
+        """Ejecuta 'task' en un hilo aparte y llama a 'on_done', en el hilo principal, con
+        lo que devuelva o, si falla con un 'OSError', con la excepción (con otra, 'on_done'
+        no se llama). Si la página se ha cerrado mientras tanto, no pasa nada.
+
+        Args:
+            task: Lo que tarda (no debe tocar ningún widget: va en otro hilo).
+            on_done: Qué hacer con el resultado (en el hilo principal: puede tocar la página).
+        """
+        relay = _Relay(on_done, self)
+
+        def run() -> None:
+            try:
+                result: object = task()
+            except OSError as error:
+                result = error
+            try:
+                relay.done.emit(result)
+            except RuntimeError:
+                pass  # la página (y con ella 'relay') ya no existe
+
+        threading.Thread(target=run, daemon=True).start()
+
 
 def escape_text(text: str) -> str:
     """Escapa un texto para mostrarlo en una etiqueta con formato (rutas con '<', '&'...)."""
@@ -281,4 +342,60 @@ if __name__ == "__main__":
 
     # 5. Las rutas, escapadas
     assert escape_text("C:/<a> & b") == "C:/&lt;a&gt; &amp; b"
+
+    # 6. En segundo plano: el resultado (o el OSError) llega en el hilo principal, y el
+    #    intermediario se borra al entregarlo
+    import threading
+    import time
+
+    from qtpy.QtCore import QEvent
+
+    def wait_for(condition: Any, seconds: float = 3.0) -> bool:
+        """Atiende los eventos hasta que se cumpla 'condition' (como mucho, 'seconds')."""
+        deadline = time.monotonic() + seconds
+        while not condition() and time.monotonic() < deadline:
+            app.processEvents()
+            time.sleep(0.005)
+        return bool(condition())
+
+    def flush_deletions() -> None:
+        """Borra ya lo pendiente de 'deleteLater' (aquí no hay un bucle de eventos)."""
+        app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+    def disk_fails() -> object:
+        raise OSError("sin disco")
+
+    results: list[tuple[object, bool]] = []
+
+    def collect(result: object) -> None:
+        results.append((result, threading.current_thread() is threading.main_thread()))
+
+    page = _Page(_Config())
+    page.run_in_background(lambda: 42, collect)
+    page.run_in_background(disk_fails, collect)
+    assert wait_for(lambda: len(results) == 2), results
+    assert all(in_main for _result, in_main in results)
+    values = [result for result, _in_main in results]
+    assert 42 in values and any(isinstance(value, OSError) for value in values), values
+    flush_deletions()
+    assert not page.findChildren(_Relay)
+
+    # 7. La página se cierra antes de que termine: el resultado se pierde, sin errores
+    release = threading.Event()
+    thread_errors: list[BaseException | None] = []
+    threading.excepthook = lambda args: thread_errors.append(args.exc_value)
+    late: list[object] = []
+    destroyed: list[bool] = []
+    page = _Page(_Config())
+    page.destroyed.connect(lambda *_args: destroyed.append(True))
+    page.run_in_background(lambda: release.wait(3), late.append)
+    page.deleteLater()
+    flush_deletions()
+    assert destroyed == [True]
+    release.set()
+    for thread in threading.enumerate():
+        if thread is not threading.main_thread():
+            thread.join(3)
+    app.processEvents()
+    assert late == [] and thread_errors == [], (late, thread_errors)
     print("Autoprueba finalizada correctamente.")

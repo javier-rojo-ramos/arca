@@ -1,22 +1,24 @@
 """Página «Mapa» de la ventana de opciones: las capas propias (añadir, cambiar, quitar) y
 la caché de las teselas (tamaño máximo, lo que ocupa y vaciarla; docs/MOD_TRACKS.md, paso
-2.4). Lo que ocupa la caché se calcula en segundo plano ('_in_background').
+2.4). Lo que ocupa la caché se calcula, y la caché se vacía, en segundo plano
+('run_in_background', de la base).
 
 La crea 'SettingsDialog' ('settings_dialog.py', en 'PAGES'); hereda de 'SettingsPage'
 ('settings_page.py').
 
+1.0.2 El segundo plano, con 'run_in_background' de la base (antes, su '_Relay' y su
+      '_in_background', que pasaron allí tal cual; refactorización; CAT 7.2a).
 1.0.1 Los apartados, con 'add_heading' de la base, y las ayudas sin sangrar, con
       'make_help_label(..., indent=False)' (antes, su propio '_help'; GEN 23.3).
 1.0.0 Primera versión (30/11/2026; docs/PENDIENTE.md, GEN 23.1): sacada tal cual de
       'settings_dialog.py'; su historia anterior, en la de ese archivo (hasta la 1.9.1).
 """
 
-__version__ = "1.0.1"
+__version__ = "1.0.2"
 __all__ = ["MapSettingsPage"]
 
 # Librerías estándar
 import threading
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -24,7 +26,6 @@ from typing import Any
 from loguru import logger
 
 # Librerías de terceros (Qt)
-from qtpy.QtCore import QObject, Signal
 from qtpy.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -52,30 +53,6 @@ from ui_helpers.dialogs.settings_page import SettingsPage, escape_text
 from ui_helpers.helpers.ui_message import MessageBoxHelper
 from ui_helpers.inspector.formatting import format_size
 
-
-class _Relay(QObject):
-    """Lleva al hilo principal el resultado de una tarea en segundo plano."""
-
-    done = Signal(object)
-
-
-def _in_background(task: Callable[[], object], relay: _Relay) -> None:
-    """Ejecuta 'task' en un hilo aparte y emite 'relay.done' con su resultado (o con la
-    excepción, si falla). Si la ventana se ha cerrado mientras tanto, no pasa nada."""
-
-    def run() -> None:
-        try:
-            result: object = task()
-        except (OSError, TileStorageError) as error:
-            result = error
-        try:
-            relay.done.emit(result)
-        except RuntimeError:
-            pass  # la ventana ya no existe
-
-    threading.Thread(target=run, daemon=True).start()
-
-
 # Límites del tamaño máximo de la caché de los mapas (MB)
 _CACHE_MB_MIN = 256
 _CACHE_MB_MAX = 51_200
@@ -98,10 +75,6 @@ class MapSettingsPage(SettingsPage):
         super().__init__(config, context, parent)
         self._layers: list[TileLayer] = []
         self._cache_dir: Path = context.get("tile_cache_dir") or app_paths.TILE_CACHE_DIR
-        self._size_relay = _Relay(self)
-        self._size_relay.done.connect(self._on_size)
-        self._clear_relay = _Relay(self)
-        self._clear_relay.done.connect(self._on_cleared)
 
         # --- Capas propias ---
         self.add_heading("Capas propias")
@@ -246,7 +219,8 @@ class MapSettingsPage(SettingsPage):
         """Calcula lo que ocupa la caché (recorre la carpeta: en segundo plano)."""
         self.label_cache_size.setText("Ocupa ahora: calculando…")
         store = TileStore(self._cache_dir)
-        _in_background(store.size_bytes, self._size_relay)
+        # 'TileStorageError' es un 'OSError': también llega a '_on_size'
+        self.run_in_background(store.size_bytes, self._on_size)
 
     def _on_size(self, result: object) -> None:
         if isinstance(result, int):
@@ -266,7 +240,7 @@ class MapSettingsPage(SettingsPage):
         self.button_clear.setEnabled(False)
         self.label_cache_size.setText("Ocupa ahora: vaciando…")
         store = TileStore(self._cache_dir)
-        _in_background(store.clear, self._clear_relay)
+        self.run_in_background(store.clear, self._on_cleared)
 
     def _on_cleared(self, result: object) -> None:
         self.button_clear.setEnabled(True)
