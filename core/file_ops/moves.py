@@ -31,6 +31,9 @@ Reglas (las comprueba el plan y, justo antes de cada archivo, otra vez):
       archivo se omite. En macOS y Linux 'os.rename' sustituiría el archivo sin avisar: por
       eso se mira justo antes (queda un margen mínimo, aceptado).
     - Cambiar solo mayúsculas y minúsculas ('img.jpg' → 'IMG.jpg') sí se puede.
+    - Si Windows tiene el archivo (o algo de dentro de la carpeta) en uso un momento (un
+      antivirus, el indexador, la vista individual a 1:1), se reintenta durante un segundo
+      ('_rename'); si sigue en uso, ese archivo falla y no se toca nada.
     - No cambia la extensión. El nombre nuevo vale en los tres sistemas ('naming.py').
     - Solo con las dos ubicaciones conectadas, con el archivo en el disco y la carpeta de
       destino existente. Mover a otro disco (copiar, comprobar y borrar) llegará en CAT 4.5:
@@ -82,6 +85,8 @@ Uso:
     result = execute_file_moves(conn, plan, progress=..., cancel_event=...)   # el trabajo
     reconcile_file_operations(conn)                               # al abrir el catálogo
 
+1.6.3 Cambiar de nombre o de sitio, con reintentos si Windows tiene el archivo en uso un
+      momento ('_rename'; docs/AUDITORIA.md, AUD 1.4). Antes fallaba al primer intento.
 1.6.2 La entrada del '.arca.json' va con los archivos que la tienen
       ('policy.has_folder_entry'; antes, «su destino es FOLDER_FILE»: hoy, los mismos).
       Preparado para el MP3 partido (MUS 6.2a).
@@ -115,7 +120,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m core.file_ops.moves
 """
 
-__version__ = "1.6.2"
+__version__ = "1.6.3"
 __all__ = [
     "FileMoveRequest",
     "FileMoveResult",
@@ -146,6 +151,7 @@ import shutil
 import sqlite3
 import sys
 import threading
+import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
@@ -200,6 +206,14 @@ SKIP_FOLDER_LIBRARY = "es de «{}» y la carpeta de destino, de «{}»"  # lo qu
 SKIP_NAME_TAKEN = "en la carpeta de destino ya hay una con ese nombre"
 
 _IGNORE_CASE = sys.platform in ("win32", "darwin")  # sistemas sin distinguir mayúsculas
+
+# Cambiar de nombre o de sitio: intentos si Windows lo tiene en uso un momento y la espera
+# entre ellos. Errores de Windows que pueden ser de un momento: acceso denegado, en uso,
+# bloqueado (los mismos que 'tag_writer' y 'xmp_writer'; juntarlos es del bloque 6 de
+# docs/AUDITORIA.md)
+_RENAME_ATTEMPTS = 10
+_RENAME_WAIT = 0.1  # segundos
+_TRANSIENT_WINERRORS: frozenset[int] = frozenset({5, 32, 33})
 
 
 @dataclass(frozen=True, slots=True)
@@ -418,6 +432,26 @@ def _same_file(first: Path, second: Path) -> bool:
         return first.exists() and second.exists() and os.path.samefile(first, second)
     except OSError:
         return False
+
+
+def _rename(source: Path, target: Path) -> None:
+    """'os.rename', reintentando si Windows tiene el archivo o la carpeta en uso un momento.
+
+    No sustituye nada que no sustituyera 'os.rename': en Windows falla si 'target' existe, y
+    ese error no se reintenta.
+
+    Raises:
+        OSError: Si no se ha podido (tras reintentar los errores de un momento).
+    """
+    for attempt in range(1, _RENAME_ATTEMPTS + 1):
+        try:
+            os.rename(source, target)
+            return
+        except OSError as error:
+            transient = getattr(error, "winerror", None) in _TRANSIENT_WINERRORS
+            if not transient or attempt == _RENAME_ATTEMPTS:
+                raise
+            time.sleep(_RENAME_WAIT)
 
 
 def _location(conn: sqlite3.Connection, location_id: int) -> Path | None:
@@ -777,7 +811,7 @@ def _move_sidecars(move: PlannedMove, result: FileMoveResult) -> list[SidecarMov
             if sidecar.copy:
                 shutil.copy2(source, target)
             else:
-                os.rename(source, target)
+                _rename(source, target)
             done.append(sidecar)
         except OSError as exc:
             result.warnings.append(f"No se pudo llevar el .xmp {source}: {exc}")
@@ -799,8 +833,8 @@ def _undo(move: PlannedMove, sidecars: Sequence[SidecarMove], folder_file_moved:
         if sidecar.copy:
             target.unlink(missing_ok=True)
         else:
-            os.rename(target, move.source_root / sidecar.source_path)
-    os.rename(move.target, move.source)
+            _rename(target, move.source_root / sidecar.source_path)
+    _rename(move.target, move.source)
 
 
 def _move_one(
@@ -818,7 +852,7 @@ def _move_one(
         _forget(conn, batch_id, [move.media_id])
         return
     try:
-        os.rename(source, target)
+        _rename(source, target)
     except OSError as exc:
         result.failed.append((str(source), str(exc) or exc.__class__.__name__))
         _forget(conn, batch_id, [move.media_id])
@@ -1179,7 +1213,7 @@ def execute_folder_rename(
         forget()
         return result
     try:
-        os.rename(source, target)
+        _rename(source, target)
     except OSError as exc:
         result.failed.append((str(source), str(exc) or exc.__class__.__name__))
         forget()
@@ -1191,7 +1225,7 @@ def execute_folder_rename(
     except sqlite3.Error as exc:
         logger.error(f"No se pudo poner al día el catálogo tras renombrar {source}: {exc}")
         try:
-            os.rename(target, source)
+            _rename(target, source)
         except OSError as undo_error:
             # La nota se queda: al abrir el catálogo se terminará
             result.failed.append((str(source), f"{exc}; no se pudo deshacer: {undo_error}"))
@@ -1411,7 +1445,7 @@ def reconcile_file_operations(conn: sqlite3.Connection) -> ReconcileResult:
                     if row[2] == "sidecar_copy":
                         shutil.copy2(sidecar_source, sidecar_target)
                     else:
-                        os.rename(sidecar_source, sidecar_target)
+                        _rename(sidecar_source, sidecar_target)
                 except OSError as exc:
                     logger.warning(
                         f"Registro de operaciones: no se pudo llevar {sidecar_source}: {exc}"
@@ -1882,6 +1916,47 @@ if __name__ == "__main__":
         assert FolderContentResolver.load(db, 1).content_of("Pirineo/Propia") == "image"
         assert journal() == 1  # solo la del disco desconectado (paso 10)
         print("15. Mover una carpeta: sus reglas, a otra y a la raíz; «¿Qué contiene?»")
+
+        # ---- 16. En uso un momento (AUD 1.4): se reintenta; en uso todo el rato, falla ----
+        if sys.platform == "win32":  # solo Windows impide renombrar lo que está abierto
+
+            def hold(path: Path, seconds: float) -> threading.Thread:
+                """Tiene 'path' abierto 'seconds' segundos en otro hilo (como un antivirus)."""
+                opened = threading.Event()
+
+                def keep_open() -> None:
+                    with open(path, "rb"):
+                        opened.set()
+                        time.sleep(seconds)
+
+                thread = threading.Thread(target=keep_open)
+                thread.start()
+                opened.wait()
+                return thread
+
+            busy = add("en_uso.jpg")
+            holder = hold(root / "en_uso.jpg", 0.3)
+            result = execute_file_moves(db, plan_rename(db, busy, "Libre"))
+            holder.join()
+            assert result.moved == 1 and (root / "Libre.jpg").is_file(), result
+            # En uso todo el rato: falla sin tocar nada (ni el disco ni el catálogo)
+            stuck = add("bloqueado.jpg")
+            holder = hold(root / "bloqueado.jpg", 2.0)
+            result = execute_file_moves(db, plan_rename(db, stuck, "Nunca"))
+            holder.join()
+            assert result.moved == 0 and len(result.failed) == 1, result
+            assert (root / "bloqueado.jpg").is_file() and item(stuck)[0] == "bloqueado.jpg"
+            assert not (root / "Nunca.jpg").exists() and journal() == 1  # la del paso 10
+            # Una carpeta con un archivo en uso un momento: igual
+            add("Abierta/dentro.jpg")
+            holder = hold(root / "Abierta/dentro.jpg", 0.3)
+            result = execute_folder_rename(db, plan_folder_rename(db, 1, "Abierta", "Cerrada"))
+            holder.join()
+            assert result.folder == (1, "Abierta", "Cerrada"), result
+            assert (root / "Cerrada/dentro.jpg").is_file()
+            print("16. En uso un momento: se reintenta; en uso todo el rato, falla sin tocar nada")
+        else:
+            print("16. (Solo en Windows: lo que está abierto no se puede renombrar)")
 
     db.close()
     print("Autoprueba finalizada correctamente.")

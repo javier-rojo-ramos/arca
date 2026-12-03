@@ -35,7 +35,7 @@ Cada hallazgo, con este formato (el número no se reutiliza):
 | # | Bloque | Prioridad | Estado | Revisado (fecha · versión · commit) |
 |---|---|---|---|---|
 | 0 | Línea base | — | Hecho | 03/12/2026 · 26.12 · `cce2210` |
-| 1 | Escritura en los archivos del usuario | Robustez y seguridad | Revisado: 6 hallazgos; hechos AUD 1.1 a 1.3, el resto por decidir | 03/12/2026 · 26.12 · `cce2210` |
+| 1 | Escritura en los archivos del usuario | Robustez y seguridad | Revisado: 6 hallazgos; hechos AUD 1.1 a 1.4, el resto por decidir | 03/12/2026 · 26.12 · `cce2210` |
 | 2 | El catálogo: base de datos, transacciones y trabajos | Robustez | Pendiente | |
 | 3 | Ingesta: recorrer, detectar, metadatos y miniaturas | Rendimiento y robustez | Pendiente | |
 | 4 | Fluidez del hilo principal | Rendimiento | Pendiente | |
@@ -80,7 +80,7 @@ Cada hallazgo, con este formato (el número no se reutiliza):
   Qué pasa: el escáner no salta los temporales de ExifTool (`foto.jpg_exiftool_tmp`: su extensión es `.jpg_exiftool_tmp`) y el detector los reconoce por el contenido: se catalogan como fotos (comprobado con un JPEG de prueba). Pasa si se añade o sincroniza una carpeta mientras se escribe en ella (no se esperan: `folder_import` no mira `busy_reason` ni la escritura mira la importación) o si quedó uno de una escritura cortada; después el temporal desaparece y queda una ficha ausente. El del motor de audio (`.cancion.mp3.arca.tmp`) sí se salta.
   Propuesta: tratar como temporal el final `_exiftool_tmp` en `ScanFilter`, con su caso en la autoprueba. Pequeño.
 
-- **AUD 1.4** · Mejora · `core/file_ops/moves.py:821` (y `:780`, `:1182`) · Por decidir
+- **AUD 1.4** · Mejora · `core/file_ops/moves.py:821` (y `:780`, `:1182`) · **Hecho** (03/12/2026; `moves` 1.6.3): `_rename` reintenta durante un segundo los errores 5, 32 y 33 de Windows, en los siete cambios de nombre del módulo (mover, renombrar, sus sidecars, deshacer, la carpeta y lo que termina `reconcile_file_operations`). Autoprueba, apartado 16: un archivo abierto 0,3 s en otro hilo se renombra; abierto todo el rato, falla sin tocar nada; una carpeta con un archivo abierto un momento, también. Comprobado aparte que, sin reintentos, Windows lo impide (`WinError 32` el archivo, `WinError 5` la carpeta). Solo en `moves.py`: juntar los reintentos de los cuatro sitios es del bloque 6. Pendiente de verificar por el autor ([ESTADO.md](ESTADO.md)).
   Qué pasa: renombrar y mover usan `os.rename` sin reintentar: si Windows tiene el archivo en uso un instante (antivirus, indexador, la vista individual a 1:1), falla con `WinError 32` y el usuario ve «No se pudo mover». El motor de audio (`tag_writer._replace`) y la caché de miniaturas sí reintentan esos errores. Puede ser la causa del fallo intermitente de la prueba de humo (sin confirmar: no se guardó la traza).
   Propuesta: los mismos reintentos (errores 5, 32 y 33, unas décimas de segundo), con una sola función para todos (ver el bloque 6: la escritura atómica, repetida). Pequeño.
 
@@ -158,6 +158,7 @@ Cada hallazgo, con este formato (el número no se reutiliza):
 **Candidatos vistos al planificar** (sin comprobar):
 - Sin uso, según [ARQUITECTURA.md](ARQUITECTURA.md): `controllers/app_modules/placeholder_module.py`, `ui_helpers/inspector/keywords_section.py`, `config/app_info.py`, `ui_helpers/helpers/ui_info.py`.
 - La escritura atómica (temporal y sustituir), hecha en varios sitios: `core/thumbnails/cache.py`, `core/maps/tile_store.py`, `core/userdata/folder_file.py`, `core/catalog/cover_export.py`, `core/audio/tag_writer.py`.
+- Los reintentos ante un archivo en uso en Windows (errores 5, 32 y 33, con su espera), en cuatro sitios: `core/audio/tag_writer.py` (`_replace`), `core/thumbnails/cache.py` (`_retry_while_locked`) y, desde la auditoría, `core/userdata/xmp_writer.py` (`restore_exiftool_temp`, AUD 1.1) y `core/file_ops/moves.py` (`_rename`, AUD 1.4).
 - Dos árboles de carpetas, el del Catálogo y el de los módulos (anotado en las mejoras menores de CATÁLOGO).
 - `ui_helpers/map/map_backend.py`: un contrato con un solo fondo.
 - Módulos grandes de `core/`: `catalog/keywords.py` (1 312), `maps/geocoding.py` (1 124), `catalog/media_queries.py` (983), `file_ops/moves.py` (1 887).
