@@ -35,7 +35,7 @@ Cada hallazgo, con este formato (el número no se reutiliza):
 | # | Bloque | Prioridad | Estado | Revisado (fecha · versión · commit) |
 |---|---|---|---|---|
 | 0 | Línea base | — | Hecho | 03/12/2026 · 26.12 · `cce2210` |
-| 1 | Escritura en los archivos del usuario | Robustez y seguridad | Revisado: 6 hallazgos; hechos AUD 1.1 a 1.4, el resto por decidir | 03/12/2026 · 26.12 · `cce2210` |
+| 1 | Escritura en los archivos del usuario | Robustez y seguridad | Revisado: 6 hallazgos; hechos AUD 1.1 a 1.5; AUD 1.6 aplazado | 03/12/2026 · 26.12 · `cce2210` |
 | 2 | El catálogo: base de datos, transacciones y trabajos | Robustez | Pendiente | |
 | 3 | Ingesta: recorrer, detectar, metadatos y miniaturas | Rendimiento y robustez | Pendiente | |
 | 4 | Fluidez del hilo principal | Rendimiento | Pendiente | |
@@ -84,11 +84,11 @@ Cada hallazgo, con este formato (el número no se reutiliza):
   Qué pasa: renombrar y mover usan `os.rename` sin reintentar: si Windows tiene el archivo en uso un instante (antivirus, indexador, la vista individual a 1:1), falla con `WinError 32` y el usuario ve «No se pudo mover». El motor de audio (`tag_writer._replace`) y la caché de miniaturas sí reintentan esos errores. Puede ser la causa del fallo intermitente de la prueba de humo (sin confirmar: no se guardó la traza).
   Propuesta: los mismos reintentos (errores 5, 32 y 33, unas décimas de segundo), con una sola función para todos (ver el bloque 6: la escritura atómica, repetida). Pequeño.
 
-- **AUD 1.5** · Opcional · `core/audio/tag_writer.py:181`, `core/catalog/cover_export.py` (`save_cover_file`) · Por decidir
+- **AUD 1.5** · Opcional · `core/audio/tag_writer.py:181`, `core/catalog/cover_export.py` (`save_cover_file`) · **Hecho** (03/12/2026; `tag_writer` 1.5.1, `cover_export` 1.0.1): el temporal de una canción se fuerza al disco (`_flush_to_disk`) tras comprobarlo y antes de mirar si el original ha cambiado y sustituirlo; el de la carátula extraída, al escribirlo. Si no se puede, la canción queda como estaba (autoprueba de `tag_writer`, apartado 12)
   Qué pasa: el temporal de una canción no se fuerza al disco (`fsync`) antes de sustituir el original: un corte de luz justo después de escribir podría dejar la canción con su nombre y el contenido sin llegar al disco. El `.arca.json` sí lo hace. Las fotos (ExifTool) tienen el mismo riesgo y no se puede cambiar desde aquí.
   Propuesta: `os.fsync` del temporal antes de sustituir (y en `save_cover_file`). Pequeño; algo más lento en discos mecánicos.
 
-- **AUD 1.6** · Opcional · `core/userdata/xmp_writer.py:676`, `core/metadata/exiftool_runner.py:351` · Por decidir
+- **AUD 1.6** · Opcional · `core/userdata/xmp_writer.py:676`, `core/metadata/exiftool_runner.py:351` · Aplazado (a `GEN 5`, al probar en macOS y Linux)
   Qué pasa: las rutas van a ExifTool en un archivo de argumentos, una por línea, sin escapar. En Linux y macOS un nombre puede llevar un salto de línea: la ruta se partiría en dos argumentos, y uno que empiece por «-» sería una opción de ExifTool. En Windows no puede pasar. El daño posible es pequeño (un nombre no puede llevar «/»), pero ese archivo fallaría siempre.
   Propuesta: que el escáner no catalogue nombres con caracteres de control (los que crea la aplicación ya no pueden llevarlos: `naming.py`), con un aviso en el registro. Pequeño.
 

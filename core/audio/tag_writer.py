@@ -31,13 +31,16 @@ CÓMO ESCRIBE (docs/MOD_MUSICA.md §5; reglas acordadas con el autor el 16 y el 
        lo cataloga nunca, por el punto y por '.tmp') y la familia escribe en él ('save').
     5. Comprueba el temporal antes de usarlo: que tiene las etiquetas previstas y lo que
        comprueba la familia ('verify': lo editado, lo demás, el audio).
-    6. Si el original no ha cambiado mientras tanto, el temporal lo sustituye: en Windows, con
-       'ReplaceFileW', que conserva la fecha de creación, los atributos y los permisos del
-       original; en macOS y Linux, con 'os.replace' (y los permisos del original). Si el
-       archivo está en uso un momento (un antivirus, el indexador), se reintenta.
+    6. Se fuerza el temporal al disco ('os.fsync': un corte de luz no puede dejar la canción
+       con su nombre y sin sus datos) y, si el original no ha cambiado mientras tanto, el
+       temporal lo sustituye: en Windows, con 'ReplaceFileW', que conserva la fecha de
+       creación, los atributos y los permisos del original; en macOS y Linux, con
+       'os.replace' (y los permisos del original). Si el archivo está en uso un momento (un
+       antivirus, el indexador), se reintenta.
 Si algo falla, el original queda como estaba, el temporal se borra y se lanza
 'AudioWriteError'. La fecha de modificación del archivo cambia, como con las fotos.
 
+1.5.1 El temporal se fuerza al disco antes de sustituir el original (AUD 1.5).
 1.5.0 La carátula, también en FLAC, Ogg, Opus y M4A (MUS 9.2b).
 1.4.0 La carátula ('cover': poner una imagen nueva o borrarla; MUS 9.2a): de momento,
       solo en los MP3.
@@ -55,7 +58,7 @@ carpeta temporal):
     python -m core.audio.tag_writer
 """
 
-__version__ = "1.5.0"
+__version__ = "1.5.1"
 __all__ = ["AudioWriteError", "TagWriteResult", "UnsupportedAudioWriteError", "write_tags"]
 
 # Librerías estándar
@@ -181,6 +184,7 @@ def _write_and_replace(
         shutil.copyfile(path, temp)
         writer.save(prepared, temp)
         _verify(temp, writer, prepared)
+        _flush_to_disk(temp)  # antes de comprobar el original: así, sin espera hasta sustituir
         if not _same_state(path, before):
             raise AudioWriteError(f"«{path.name}» ha cambiado mientras se escribía: no se toca")
         _replace(temp, path)
@@ -236,6 +240,19 @@ def _same_state(path: Path, before: os.stat_result) -> bool:
     except OSError:
         return False
     return (now.st_size, now.st_mtime_ns) == (before.st_size, before.st_mtime_ns)
+
+
+def _flush_to_disk(path: Path) -> None:
+    """Fuerza al disco lo escrito en 'path' (el temporal; ver el paso 6 del docstring del
+    archivo). Sin esto, el cambio de nombre podría llegar al disco antes que los datos y, tras
+    un corte de luz, la canción quedaría con su nombre, vacía o a medias (AUD 1.5).
+
+    Raises:
+        OSError: Si no se puede.
+    """
+    # En Windows, 'os.fsync' (FlushFileBuffers) necesita el archivo abierto para escribir
+    with open(path, "r+b") as handle:
+        os.fsync(handle.fileno())
 
 
 def _replace(temp: Path, path: Path) -> None:
@@ -1113,6 +1130,32 @@ if __name__ == "__main__":
         assert write_tags(rich_m4a, {}, cover=CoverEdit(None)).written
         assert "covr" not in MP4(rich_m4a).tags and read_cover(rich_m4a) is None
         assert not write_tags(rich_m4a, {}, cover=CoverEdit(None)).written
+
+        # --- 12. El temporal se fuerza al disco antes de sustituir el original (AUD 1.5); si
+        # no se puede, la canción queda como estaba
+        real_flush = _flush_to_disk
+        flushed: list[Path] = []
+
+        def recording_flush(path: Path) -> None:
+            """Apunta lo que se fuerza y lo fuerza de verdad."""
+            flushed.append(path)
+            real_flush(path)
+
+        def failing_flush(path: Path) -> None:
+            """Como si el disco no respondiera."""
+            raise OSError(f"no responde el disco: {path}")
+
+        synced = root / "al_disco.mp3"
+        synced.write_bytes(AUDIO)
+        _flush_to_disk = recording_flush
+        assert write_tags(synced, {"title": "Forzada"}).written
+        assert [p.name for p in flushed] == [f".al_disco.mp3{_TEMP_SUFFIX}"], flushed
+        assert read_audio(synced).tags.title == "Forzada"
+        before_bytes = synced.read_bytes()
+        _flush_to_disk = failing_flush
+        expect_error(AudioWriteError, synced, {"title": "Sin llegar"})
+        assert synced.read_bytes() == before_bytes
+        _flush_to_disk = real_flush
 
         # Ningún temporal se ha quedado en la carpeta
         leftovers = list(root.glob(f"*{_TEMP_SUFFIX}"))

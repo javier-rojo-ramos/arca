@@ -21,16 +21,18 @@ conectado», «no se encuentra su archivo», «no se puede leer su archivo», «
 tiene carátula» (el catálogo no estaba al día) o «no es una imagen conocida».
 
 'save_cover_file' escribe en un temporal de la misma carpeta ('.folder.jpg.arca.tmp': el
-escáner no lo cataloga) que, comprobado, pasa a ser el archivo (si ya había uno, el usuario
-lo ha aceptado en la ventana de guardar). Es una imagen: se llama desde la interfaz.
+escáner no lo cataloga), lo fuerza al disco ('os.fsync') y, comprobado, pasa a ser el
+archivo (si ya había uno, el usuario lo ha aceptado en la ventana de guardar). Es una
+imagen: se llama desde la interfaz.
 
+1.0.1 El temporal se fuerza al disco antes de sustituir el archivo (AUD 1.5).
 1.0.0 Primera versión (29/11/2026; docs/MOD_MUSICA.md, paso MUS 9.4).
 
 Prueba rápida (desde la raíz del proyecto; un catálogo en memoria y un MP3 mínimo):
     python -m core.catalog.cover_export
 """
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 __all__ = [
     "COVER_FILE_STEM",
     "CoverUnavailableError",
@@ -146,7 +148,12 @@ def save_cover_file(path: Path, data: bytes) -> None:
     """
     temp = path.with_name(f".{path.name}{_TEMP_SUFFIX}")
     try:
-        temp.write_bytes(data)
+        with open(temp, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+            # Al disco antes de sustituir: tras un corte de luz, el archivo que hubiera en
+            # 'path' no puede quedar con su nombre y vacío (AUD 1.5)
+            os.fsync(handle.fileno())
         if temp.stat().st_size != len(data):
             raise OSError(f"no se ha escrito entera en {temp}")
         os.replace(temp, path)
