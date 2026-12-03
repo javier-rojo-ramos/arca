@@ -15,6 +15,10 @@
 - «Catálogo abierto» pasa de Opciones > General a Opciones > Catálogo (01/12/2026).
 - Todas las cifras ocupan lo mismo: las fechas y los números de las listas y las columnas quedan alineados (01/12/2026).
 
+### Corregido
+
+- Al añadir o sincronizar una carpeta, los archivos temporales que deja ExifTool al escribir en una foto (`foto.jpg_exiftool_tmp`) ya no aparecen como fotos (03/12/2026).
+
 ## 26.11.001 — primera versión de uso interno (hasta el 30/11/2026)
 
 Lo que ya hacía la aplicación, a grandes rasgos:

@@ -55,6 +55,9 @@ Dos sentidos:
          archivo, el procesador con 'folder_file_edits'. En los formatos con XMP, los
          escribe el procesador como cualquier metadato extraído (salvo lo pendiente).
 
+1.14.2 Un error que no se espera en un escritor no para el trabajo: lo suyo sigue pendiente,
+       con el error, y lo demás se escribe y se anota (AUD 1.2). Antes, el trabajo entero
+       fallaba, y otra vez en cada pasada, con el aviso «Ha fallado el trabajo».
 1.14.1 Autoprueba: una foto que quedó solo como temporal de ExifTool vuelve a su nombre y
        se escribe (AUD 1.1).
 1.14.0 El año de las canciones (MUS 7.1a): lo editado del '.arca.json' de un campo de
@@ -105,7 +108,7 @@ Prueba rápida (desde la raíz del proyecto; la parte de XMP necesita ExifTool):
     python -m core.userdata.sync
 """
 
-__version__ = "1.14.1"
+__version__ = "1.14.2"
 __all__ = [
     "SCAN_STAGE_USERDATA",
     "FolderFileCache",
@@ -392,8 +395,18 @@ def write_pending_user_data(
         # escritor recibe las partes de sus destinos y apunta en ellas cómo ha ido
         for writer in ordered_writers:
             group = [part for part in parts if writers[part.destination] is writer]
-            if group:
+            if not group:
+                continue
+            try:
                 writer.write(group, cancel_event)
+            except Exception as error:  # noqa: BLE001 - un escritor no debe parar a los demás
+                # Un escritor no debería lanzar excepciones ('UserDataWriter'). Si lo hace, lo
+                # que no llegó a apuntar sigue pendiente, con el error, y lo demás sigue: sin
+                # esto, el trabajo entero fallaba, y otra vez en cada pasada (AUD 1.2)
+                logger.opt(exception=True).error(f"Error inesperado del escritor «{writer.name}»")
+                for part in group:
+                    if not (part.ok or part.deferred or part.message):
+                        part.message = f"Error inesperado al escribir: {error}"
 
         # Resultado en la base de datos (transacción corta)
         try:
@@ -1263,12 +1276,15 @@ if __name__ == "__main__":
             super().__init__()
             self.seen: list[dict[str, Any]] = []
             self.fail = False
+            self.explode = False  # falla con un error que no espera nadie (AUD 1.2)
 
         def fields_for(self, item: WriteItem) -> frozenset[str] | None:
             return frozenset({"title", "rating"})
 
         def write(self, items: list[WriteItem], cancel_event: threading.Event | None = None) -> None:
             for item in items:
+                if self.explode:
+                    raise RuntimeError("fallo no previsto")
                 self.seen.append(dict(item.wanted))
                 item.ok, item.written = not self.fail, not self.fail
                 item.message = "no se pudo" if self.fail else ""
@@ -1321,6 +1337,56 @@ if __name__ == "__main__":
         partial_writer.fail = False
         result = write_pending_user_data(split, writers=custom)
         assert (result.written, result.failed) == (1, 0) and marks() == (0, 0) and errors() == []
+
+        # Un error que no se espera en un escritor no para el trabajo (AUD 1.2; antes salía
+        # la excepción): lo suyo sigue pendiente, con el error; lo del '.arca.json', escrito
+        partial_writer.explode = True
+        update_user_field(split, [photo], "rating", 3)
+        update_user_field(split, [photo], "color_label", "yellow")
+        split.commit()
+        result = write_pending_user_data(split, writers=custom)
+        assert (result.written, result.failed) == (0, 1), result.summary()
+        assert marks() == (USER_FIELD_BITS["rating"], 0), marks()
+        assert read_folder_file(library).items["foto.jpg"]["color_label"] == "yellow"
+        assert len(errors()) == 1 and "fallo no previsto" in errors()[0][0], errors()
+        partial_writer.explode = False
+        update_user_field(split, [photo], "color_label", "red")  # como estaba (lo usa lo de abajo)
+        split.commit()
+        result = write_pending_user_data(split, writers=custom)
+        assert (result.written, result.failed) == (1, 0) and marks() == (0, 0) and errors() == []
+
+        # Lo mismo dentro del escritor de las canciones: un error que no espera (de mutagen,
+        # p. ej.) se apunta en esa canción y no sale de él
+        from core.audio.tag_set import DEFAULT_MP3_TAGS, TagSet
+        from core.audio.write_base import AudioWriteError, CoverEdit, TagWriteResult
+        from core.userdata.audio_writer import AudioFileWriter
+
+        class _ExplodingEngine:
+            """Como 'core.audio.tag_writer', pero falla con un error que no espera nadie."""
+
+            AudioWriteError = AudioWriteError
+
+            @staticmethod
+            def write_tags(
+                path: Path,
+                changes: Mapping[str, Any],
+                preferred: TagSet = DEFAULT_MP3_TAGS,
+                *,
+                cover: CoverEdit | None = None,
+            ) -> TagWriteResult:
+                raise IndexError("fallo de mutagen")
+
+        state = (library / "foto.jpg").stat()
+        song = WriteItem(
+            media_id=photo, location_id=1, relative_path="foto.jpg", path=library / "foto.jpg",
+            destination=UserDataDestination.AUDIO_TAGS,
+            values={"rating": 0, "flag": 0, "color_label": None}, pending=0,
+            file_size=state.st_size, file_mtime_ns=state.st_mtime_ns,
+            thumbnail_mtime_ns=None, sidecar_mtime_ns=None,
+        )  # fmt: skip
+        AudioFileWriter()._write_one(song, _ExplodingEngine)
+        assert not song.ok and song.message == "Error inesperado: IndexError: fallo de mutagen", song
+        print("Un error no previsto en un escritor o en una canción no para la escritura")
         # Con los escritores de siempre, una foto NO se parte: todo al XMP, nada al '.arca.json'
         update_user_field(split, [photo], "color_label", "green")
         update_metadata_fields(split, [photo], {"city": "Canfranc"})

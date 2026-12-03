@@ -24,11 +24,14 @@ Por cada canción (docs/MOD_MUSICA.md §5, MUS 6.2b):
     - Si no ('AudioWriteError'): el archivo queda como estaba y el motivo va a 'message';
       sigue pendiente y se reintenta la próxima vez. Lo que no vale de lo editado (sería un
       error de la aplicación, no del archivo) también va a 'message', para no parar el
-      trabajo por una canción.
+      trabajo por una canción. Y cualquier otro error que no se espera (p. ej., de mutagen
+      ante un archivo raro), igual, con su traza en el registro.
     - Sin mutagen: 'unavailable' y todo queda pendiente ('deferred'), como sin ExifTool.
     - Si se cancela el trabajo: lo que falte, 'deferred'.
 Nunca lanza una excepción por una canción.
 
+1.0.3 Un error que no se espera con una canción se apunta en ella y el trabajo sigue;
+      antes paraba la escritura entera, en cada pasada (docs/AUDITORIA.md, AUD 1.2).
 1.0.2 Escribe también M4A: lo atiende el motor (MUS 6.4); aquí solo cambia la
       documentación.
 1.0.1 Escribe también FLAC, Ogg y Opus: los atiende el motor (MUS 6.3b); aquí solo cambia
@@ -39,7 +42,7 @@ Prueba (la de 'sync.py' lo ejercita de ida y vuelta, con un MP3):
     python -m core.userdata.sync
 """
 
-__version__ = "1.0.2"
+__version__ = "1.0.3"
 __all__ = ["AudioFileWriter"]
 
 # Librerías estándar
@@ -113,6 +116,11 @@ class AudioFileWriter(UserDataWriter):
             # Lo editado no vale: un error de la aplicación (se ve en el registro)
             logger.error(f"No se escriben las etiquetas de «{item.path}»: {error}")
             item.message = f"Valor no válido: {error}"
+        except Exception as error:  # noqa: BLE001 - una canción no debe parar a las demás
+            # Lo que no se espera (mutagen ante un archivo raro, p. ej.): el motor ya ha
+            # dejado el original como estaba; aquí se apunta en ESTA canción (AUD 1.2)
+            logger.opt(exception=True).error(f"Error inesperado al escribir «{item.path}»")
+            item.message = f"Error inesperado: {error.__class__.__name__}: {error}"
         else:
             item.ok = True
             item.written = result.written
