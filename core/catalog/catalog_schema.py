@@ -19,12 +19,21 @@ Cómo añadir un campo (o una tabla) que se nos haya olvidado:
     Limitaciones de 'ALTER TABLE ... ADD COLUMN' en SQLite: una columna NOT NULL
     necesita un DEFAULT constante, y no admite DEFAULT CURRENT_TIMESTAMP (para
     columnas de fecha nuevas: dejarlas NULL y rellenarlas con el reescaneo).
+    Para cambiar una columna o una restricción hay que rehacer la tabla (crear otra,
+    copiar, borrar la vieja y renombrar la nueva; después, sus índices y disparadores):
+    'apply_migrations' desactiva las claves foráneas mientras migra, para que borrar la
+    vieja no borre en cascada lo que cuelga de ella, y deshace la migración si deja
+    referencias rotas (AUD 2.3). Por lo mismo, un DELETE de una migración no borra en
+    cascada: los hijos se borran a mano.
 
 Los datos específicos de cada tipo (EXIF de una foto, códec de un vídeo, álbum
 de una canción...) van en tablas 1:1 con 'media_items' (photo_details,
 video_details, audio_details...), no en la tabla general. Las que falten se
 añadirán como migraciones nuevas, una por una.
 
+2.7.1 'apply_migrations', con las claves foráneas desactivadas mientras migra y su
+      comprobación antes de confirmar cada migración (AUD 2.3): rehacer una tabla ya no
+      borraría en cascada lo que cuelga de ella.
 2.7.0 Migración 7: tabla 'audio_details', los datos propios de las canciones (campos,
       datos técnicos y carátula; docs/MOD_MUSICA.md §3.2, MUS 1.2), vacía hasta MUS 1.3.
 2.6.0 Migración 6: tabla 'folders', las carpetas del catálogo (también las que no tienen
@@ -60,7 +69,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.catalog_schema
 """
 
-__version__ = "2.7.0"
+__version__ = "2.7.1"
 __all__ = [
     "APPLICATION_ID",
     "BUSY_TIMEOUT_SECONDS",
@@ -77,6 +86,7 @@ __all__ = [
 # Librerías estándar
 import sqlite3
 import unicodedata
+from collections import Counter
 
 # Módulos del proyecto
 from core.userdata.editable_fields import file_title
@@ -751,6 +761,13 @@ def apply_migrations(conn: sqlite3.Connection) -> int:
     Cada migración es ATÓMICA: el script y el cambio de 'user_version' van dentro
     de la misma transacción, así que si algo falla no queda nada a medias.
 
+    Las claves foráneas, DESACTIVADAS mientras se migra (AUD 2.3): la forma de SQLite de
+    cambiar una columna o una restricción es rehacer la tabla (crear otra, copiar, borrar
+    la vieja y renombrar), y con ellas activas borrar la vieja borraría en cascada todo lo
+    que cuelga de ella. Antes de confirmar cada migración se comprueban ('PRAGMA
+    foreign_key_check'): si deja referencias rotas que no había, se deshace. Por lo mismo,
+    un DELETE de una migración no borra en cascada: hay que borrar los hijos a mano.
+
     Debe llamarse una sola vez al abrir el catálogo, ANTES de que el gestor
     asíncrono empiece a lanzar consultas (hay que evitar migrar con varios hilos).
 
@@ -763,7 +780,8 @@ def apply_migrations(conn: sqlite3.Connection) -> int:
     Raises:
         SchemaVersionError: Si el catálogo es de una versión más nueva que la de
             esta aplicación.
-        sqlite3.Error: Si falla alguna migración (se deshace y se vuelve a lanzar).
+        sqlite3.Error: Si falla alguna migración (se deshace y se vuelve a lanzar);
+            'sqlite3.IntegrityError' si deja referencias rotas.
     """
     current_version: int = conn.execute("PRAGMA user_version;").fetchone()[0]
 
@@ -774,21 +792,56 @@ def apply_migrations(conn: sqlite3.Connection) -> int:
             "Actualiza la aplicación para poder abrirlo."
         )
 
-    for version in range(current_version + 1, SCHEMA_VERSION + 1):
-        script = MIGRATIONS[version - 1]
-        # Al crear el esquema se marca el archivo como catálogo de esta aplicación
-        mark = f"PRAGMA application_id = {APPLICATION_ID};\n" if version == 1 else ""
-        try:
-            # 'executescript' no admite parámetros, y PRAGMA tampoco: por eso 'version'
-            # se inserta con f-string (es un entero generado por nosotros: seguro).
-            conn.executescript(
-                f"BEGIN;\n{script}\n{mark}PRAGMA user_version = {version};\nCOMMIT;"
-            )
-        except sqlite3.Error:
-            conn.rollback()  # Deshace la migración a medias (y la versión)
-            raise
+    if current_version == SCHEMA_VERSION:
+        return SCHEMA_VERSION
+
+    # 'PRAGMA foreign_keys' no hace nada dentro de una transacción: se cierra la que hubiera
+    # (como haría 'executescript') y se desactivan aquí fuera (ver el docstring)
+    if conn.in_transaction:
+        conn.commit()
+    foreign_keys_on = conn.execute("PRAGMA foreign_keys;").fetchone()[0] == 1
+    conn.execute("PRAGMA foreign_keys = OFF;")
+    try:
+        # Las referencias rotas que ya hubiera no impiden migrar: solo las nuevas (se
+        # cuentan, no se juntan: en una tabla sin 'rowid', dos iguales se verían como una)
+        broken_before = Counter(conn.execute("PRAGMA foreign_key_check;").fetchall())
+        for version in range(current_version + 1, SCHEMA_VERSION + 1):
+            _apply_migration(conn, version, broken_before)
+    finally:
+        if foreign_keys_on:
+            conn.execute("PRAGMA foreign_keys = ON;")
 
     return SCHEMA_VERSION
+
+
+def _apply_migration(
+    conn: sqlite3.Connection, version: int, broken_before: Counter[tuple[object, ...]]
+) -> None:
+    """Aplica la migración 'version' en una transacción y la confirma si no rompe nada.
+
+    Raises:
+        sqlite3.IntegrityError: Si deja referencias rotas que no había (se deshace).
+        sqlite3.Error: Si falla (se deshace).
+    """
+    script = MIGRATIONS[version - 1]
+    # Al crear el esquema se marca el archivo como catálogo de esta aplicación
+    mark = f"PRAGMA application_id = {APPLICATION_ID};\n" if version == 1 else ""
+    try:
+        # 'executescript' no admite parámetros, y PRAGMA tampoco: por eso 'version' se
+        # inserta con f-string (es un entero generado por nosotros: seguro). Sin COMMIT: la
+        # transacción sigue abierta para comprobar las claves foráneas antes de confirmar
+        conn.executescript(f"BEGIN;\n{script}\n{mark}PRAGMA user_version = {version};")
+        broken = Counter(conn.execute("PRAGMA foreign_key_check;").fetchall()) - broken_before
+        if broken:
+            tables = ", ".join(sorted({str(row[0]) for row in broken}))
+            raise sqlite3.IntegrityError(
+                f"La migración {version} del catálogo deja {broken.total()} referencias rotas "
+                f"(en {tables}): no se aplica."
+            )
+        conn.commit()
+    except sqlite3.Error:
+        conn.rollback()  # Deshace la migración a medias (y la versión)
+        raise
 
 
 if __name__ == "__main__":
@@ -1127,5 +1180,91 @@ if __name__ == "__main__":
     assert old.execute("SELECT COUNT(*) FROM audio_details").fetchone()[0] == 0
     old.close()
     print("Migración 7: catálogo v6 al día, con la tabla de las canciones (vacía)")
+
+    # 19. Una migración que rehace una tabla (AUD 2.3): mientras se migra, las claves
+    #     foráneas están desactivadas y lo que cuelga de la tabla se conserva; después se
+    #     vuelven a activar. Una migración que deja referencias rotas se deshace entera, y
+    #     las que ya había no impiden migrar
+    def migrate_with(conn: sqlite3.Connection, extra: str) -> int:
+        """'apply_migrations' con una migración más, de prueba (la 8)."""
+        global MIGRATIONS, SCHEMA_VERSION
+        real = MIGRATIONS
+        MIGRATIONS, SCHEMA_VERSION = (*real, extra), len(real) + 1
+        try:
+            return apply_migrations(conn)
+        finally:
+            MIGRATIONS, SCHEMA_VERSION = real, len(real)
+
+    def rebuild(conn: sqlite3.Connection, table: str) -> str:
+        """Rehacer una tabla como dice SQLite: crear otra, copiar, borrar y renombrar."""
+        create = conn.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", (table,)
+        ).fetchone()[0]
+        return (
+            f"{create.replace(table, f'{table}_new', 1)};\n"
+            f"INSERT INTO {table}_new SELECT * FROM {table};\n"
+            f"DROP TABLE {table};\n"
+            f"ALTER TABLE {table}_new RENAME TO {table};"
+        )
+
+    def catalog_with_photo() -> sqlite3.Connection:
+        """Un catálogo al día con una foto, sus detalles y una colección que la tiene."""
+        conn = sqlite3.connect(":memory:")
+        configure_connection(conn)
+        apply_migrations(conn)
+        conn.execute("INSERT INTO storage_locations(id, name, absolute_path) VALUES (1, 'L', '/l')")
+        conn.execute(
+            """INSERT INTO media_items(id, storage_location_id, relative_path, file_name,
+                   media_type, mime_type, file_size, file_mtime_ns, title)
+               VALUES (1, 1, 'a.jpg', 'a.jpg', 'photo', 'image/jpeg', 1, 0, 'a')"""
+        )
+        conn.execute("INSERT INTO photo_details(media_id) VALUES (1)")
+        conn.execute("INSERT INTO collections(id, name, kind) VALUES (1, 'C', 'static')")
+        conn.execute("INSERT INTO collection_items(collection_id, media_id) VALUES (1, 1)")
+        conn.commit()
+        return conn
+
+    def counts(conn: sqlite3.Connection) -> tuple[int, ...]:
+        """Filas de la ubicación, la foto, sus detalles y la colección."""
+        tables = ("storage_locations", "media_items", "photo_details", "collection_items")
+        return tuple(conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in tables)
+
+    def foreign_keys_on(conn: sqlite3.Connection) -> bool:
+        """True si la conexión tiene las claves foráneas activas."""
+        return conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+
+    # Rehacer la ubicación conserva la foto, sus detalles y la colección; la cascada sigue
+    old = catalog_with_photo()
+    assert migrate_with(old, rebuild(old, "storage_locations")) == 8
+    assert counts(old) == (1, 1, 1, 1), counts(old)
+    assert foreign_keys_on(old) and not old.in_transaction
+    old.execute("DELETE FROM storage_locations WHERE id = 1")
+    assert counts(old) == (0, 0, 0, 0), counts(old)
+    old.close()
+
+    # Una migración que deja referencias rotas (con las claves desactivadas, un DELETE no
+    # borra en cascada) se deshace: el catálogo queda como estaba
+    old = catalog_with_photo()
+    try:
+        migrate_with(old, "DELETE FROM storage_locations;")
+    except sqlite3.IntegrityError as error:
+        assert "media_items" in str(error), error
+    else:
+        raise AssertionError("debía deshacer una migración que deja referencias rotas")
+    assert old.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 7
+    assert counts(old) == (1, 1, 1, 1), counts(old)
+    assert foreign_keys_on(old) and not old.in_transaction
+    old.close()
+
+    # Una referencia rota que ya estaba (de un fallo antiguo) no impide migrar
+    old = catalog_with_photo()
+    old.execute("PRAGMA foreign_keys = OFF")
+    old.execute("INSERT INTO photo_details(media_id) VALUES (99)")
+    old.commit()
+    old.execute("PRAGMA foreign_keys = ON")
+    assert migrate_with(old, rebuild(old, "storage_locations")) == 8
+    assert counts(old) == (1, 1, 2, 1), counts(old)
+    old.close()
+    print("Migración que rehace una tabla: sin borrar en cascada; si rompe algo, se deshace")
 
     print("Autoprueba finalizada correctamente.")

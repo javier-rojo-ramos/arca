@@ -18,6 +18,9 @@
 ### Corregido
 
 - Al añadir o sincronizar una carpeta, los archivos temporales que deja ExifTool al escribir en una foto (`foto.jpg_exiftool_tmp`) ya no aparecen como fotos (03/12/2026).
+- Si ExifTool falla justo al guardar en una foto o en su sidecar, el archivo ya no se queda con el nombre del temporal (y la foto, como ausente): recupera su nombre (03/12/2026).
+- Un error inesperado con una canción o una foto ya no impide guardar los cambios en los demás archivos: ese archivo se queda pendiente, con su aviso (03/12/2026).
+- «Cambiar nombre» y mover archivos o carpetas ya no fallan si otro programa (el antivirus, el indexador de Windows) está leyendo el archivo en ese momento (03/12/2026).
 
 ## 26.11.001 — primera versión de uso interno (hasta el 30/11/2026)
 

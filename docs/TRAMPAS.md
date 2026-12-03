@@ -123,6 +123,7 @@
 
 ## Catálogo, escaneo y metadatos
 
+- **Rehacer una tabla en una migración, con las claves foráneas activas, borra en cascada** (03/12/2026, AUD 2.3; comprobado: rehacer `storage_locations` vació `media_items`, `photo_details` y `collection_items`): SQLite cambia una columna o una restricción rehaciendo la tabla (crear otra, copiar, borrar la vieja, renombrar), y borrar la vieja con `foreign_keys = ON` dispara los `ON DELETE CASCADE`. `PRAGMA foreign_keys` no se puede cambiar dentro de una transacción: por eso `apply_migrations` las desactiva antes de migrar y comprueba `PRAGMA foreign_key_check` antes de confirmar cada migración. La otra cara: un `DELETE` de una migración no borra en cascada (los hijos, a mano; si no, la comprobación la deshace). Tras rehacer una tabla, hay que volver a crear sus índices y disparadores.
 - Un vídeo convertido a otro formato (`.MOV` → `.mp4`) es, para el catálogo, un archivo nuevo: el original queda ausente con sus datos de usuario (idea para reasociarlos en [PENDIENTE.md](PENDIENTE.md), mejoras menores de VÍDEO).
 - Un archivo cuya lectura falla se marca "intentado" y no se reintenta hasta que cambie o suba la versión.
 - `ScanFilter` no distingue el atributo de "oculto" propio de macOS (solo el punto inicial y los atributos de Windows).
