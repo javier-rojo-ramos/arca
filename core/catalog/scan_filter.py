@@ -23,11 +23,14 @@ archivos se ignoraron y por qué. Un archivo ignorado NO es un error.
 
 Para ampliar las reglas, basta con editar las constantes del principio del módulo.
 
+1.1.0 Los temporales de ExifTool ('foto.jpg_exiftool_tmp'), como temporales: antes se
+      catalogaban como una foto más (docs/AUDITORIA.md, AUD 1.3).
+
 Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.scan_filter
 """
 
-__version__ = "1.0.1"
+__version__ = "1.1.0"
 __all__ = ["ScanFilter", "SkipReason"]
 
 # Librerías estándar
@@ -60,6 +63,13 @@ APPLEDOUBLE_PREFIX = "._"
 TEMPORARY_EXTENSIONS: frozenset[str] = frozenset(
     {".part", ".crdownload", ".download", ".partial", ".opdownload", ".tmp", ".temp"}
 )
+
+# Final del nombre de los temporales de ExifTool: escribe en 'foto.jpg_exiftool_tmp' y al
+# terminar lo cambia por el original (el mismo final que en core/userdata/xmp_writer.py).
+# Su «extensión» es '.jpg_exiftool_tmp', que no está arriba, y el detector lo reconocería
+# por su contenido como una foto más. Si quedara como única copia del archivo, se
+# recupera a mano, no catalogándolo (docs/TRAMPAS.md)
+EXIFTOOL_TEMP_SUFFIX = "_exiftool_tmp"
 
 # Carpetas del sistema o de servicios que nunca se recorren (en minúsculas)
 IGNORED_DIRECTORY_NAMES: frozenset[str] = frozenset(
@@ -138,8 +148,11 @@ class ScanFilter:
         if name in IGNORED_FILE_NAMES or name.startswith(APPLEDOUBLE_PREFIX):
             return SkipReason.JUNK_NAME
 
-        # Temporales y descargas a medias (se compara solo la última extensión)
-        if os.path.splitext(name)[1] in TEMPORARY_EXTENSIONS:
+        # Temporales y descargas a medias (se compara solo la última extensión), y los de
+        # ExifTool (por el final del nombre)
+        if os.path.splitext(name)[1] in TEMPORARY_EXTENSIONS or name.endswith(
+            EXIFTOOL_TEMP_SUFFIX
+        ):
             return SkipReason.TEMPORARY
 
         return self._check_hidden_and_system(entry, name)
@@ -217,6 +230,9 @@ if __name__ == "__main__":
             "pelicula.mkv.part": SkipReason.TEMPORARY,
             "descarga.CRDOWNLOAD": SkipReason.TEMPORARY,
             "datos.tmp": SkipReason.TEMPORARY,
+            "foto.jpg_exiftool_tmp": SkipReason.TEMPORARY,  # temporal de ExifTool
+            "IMG_0001.XMP_exiftool_tmp": SkipReason.TEMPORARY,  # (el de un sidecar)
+            "exiftool_tmp.jpg": None,  # solo cuenta al final del nombre
         }
         for nombre in archivos:
             (base / nombre).write_bytes(b"x")

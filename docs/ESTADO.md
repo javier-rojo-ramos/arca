@@ -11,6 +11,7 @@
 
 | Entrega | Qué comprobar |
 |---|---|
+| **AUD 1.3: los temporales de ExifTool no se catalogan** (03/12/2026; `scan_filter` 1.1.0) | En una carpeta de prueba del catálogo, copia un JPEG y cambia el nombre de la copia a `copia.jpg_exiftool_tmp` (con las extensiones visibles en el Explorador). «Sincronizar carpeta»: no aparece ninguna tarjeta nueva (antes salía como una foto más). Después, borra la copia. |
 | **AUD 1.1: el temporal de ExifTool que queda como única copia vuelve a su nombre** (03/12/2026; `xmp_writer` 1.5.0, `writers` 1.2.1; autoprueba de `sync` 1.14.1) | Con copias en una carpeta de prueba: (1) como siempre, estrellas, color y palabras clave en un JPEG y en un RAW con sidecar llegan al archivo (Lightroom o el Explorador). El caso que arregla (ExifTool falla mientras escribe) no se puede provocar desde la aplicación: lo prueban las autopruebas. Imitarlo cambiando el nombre a mano NO sirve (lo probó el autor el 03/12/2026): en 5 s la foto sale ausente y la escritura salta los ausentes; ese caso se queda así, por decisión del autor ([DECISIONES.md](DECISIONES.md)). |
 | **`docs/AUDITORIA.md`: la auditoría del código, por bloques** (03/12/2026; nuevo; enlazado desde `INDEX.md` y `PENDIENTE.md`; solo documentación) | Que sirve para ir bloque a bloque: el criterio y el orden, cómo se trabaja (formato, gravedad y estado de cada hallazgo), la tabla de los bloques, la línea base y los candidatos de cada bloque. |
 
@@ -69,6 +70,7 @@ Se guardan las 20 entradas más recientes, más o menos (las de los últimos dí
 
 Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HISTORIAL.md](HISTORIAL.md)).
 
+- 03/12/2026: hecho AUD 1.3: los temporales de ExifTool (`foto.jpg_exiftool_tmp`) ya no se catalogan como fotos al añadir o sincronizar una carpeta. Antes, en AUD 1.1, el autor decidió dejar como está el temporal que queda de antes (la foto sale ausente y se arregla a mano).
 - 03/12/2026: hecho AUD 1.1 (elegido por el autor): el temporal de ExifTool que queda como única copia de una foto o de un sidecar vuelve a su nombre, en lugar de dar la foto por ausente o borrar el sidecar.
 - 03/12/2026: auditoría, bloque 1 (la escritura en los archivos del usuario) revisado: 6 hallazgos por decidir con el autor (uno grave: el temporal de ExifTool que puede quedar como única copia), en [AUDITORIA.md](AUDITORIA.md).
 - 03/12/2026: verificado `CHANGELOG.md`. Nuevo `docs/AUDITORIA.md` (acordado con el autor): la auditoría del código por bloques, antes de seguir con lo nuevo; hecha la línea base (la prueba de humo falla a veces, en «Cambiar nombre»).
@@ -78,4 +80,3 @@ Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HIST
 - 01/12/2026: el autor verificó la página «Catálogo» (y la deja así) y aparca el resto de `CAT 7`, para planificarlo. Las cifras, todas del mismo ancho, en toda la aplicación (la opción de Inter `tnum`; pedido por el autor: en las barras, las fechas y los números se descuadraban). Verificado por el autor el mismo día.
 - 01/12/2026: verificado `CAT 7.2a`. Hecho `CAT 7.2b` (con él, `CAT 7.2` y el resumen de `CAT 7`): en Opciones > Catálogo, el catálogo abierto (sale de «General») con «Mostrar en el Explorador» y su resumen, calculado en segundo plano al ver la página. Al verla («funciona»), el autor eligió en capturas los grises: los nombres de las filas en gris, como el inspector; la cabecera de la tabla, «Total» (sin negrita) y «Espacio del catálogo», en blanco.
 - 01/12/2026: la versión del programa, 26.12 (año.mes; el autor). Elegido el aspecto de la página «Catálogo» (la variante C, con el espacio del catálogo en dos filas). Hecho `CAT 7.2a`: lo que tarda en Opciones, en un hilo aparte, desde la base de las páginas (la página «Mapa» lo usa desde ahí; refactorización).
-- 01/12/2026: verificados «Música» en la ayuda del botón y en Opciones > Paneles y la raya cuadrada de la carátula. Hecho `CAT 7.1`: los datos del resumen del catálogo (lo que hay, por biblioteca, y lo que ocupa su carpeta), sin interfaz; los ausentes cuentan en los totales (el autor).
