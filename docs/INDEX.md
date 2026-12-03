@@ -13,6 +13,7 @@ Catalogador de archivos multimedia (tipo DAM) de escritorio y multiplataforma (W
 |---|---|---|
 | [ESTADO.md](ESTADO.md) | Lo entregado pendiente de verificar, lo verificado en los últimos días, lo nunca probado y los últimos cambios | Siempre, al empezar |
 | [PENDIENTE.md](PENDIENTE.md) | Hoja de ruta por categorías (GENERAL y una por módulo: CATÁLOGO, IMAGEN, MÚSICA, VÍDEO, EBOOKS y TRACKS), en fases y pasos (`TRK 6.3`); al final, la equivalencia con la numeración anterior (A, B, C) | Al decidir el siguiente paso |
+| [AUDITORIA.md](AUDITORIA.md) | La auditoría del código por bloques (empezada el 03/12/2026, sobre la 26.12): criterio, cómo se trabaja, el estado de cada bloque (con su fecha, versión y commit) y sus hallazgos, con su gravedad y su estado | Al seguir con un bloque o un arreglo de la auditoría |
 | [ARQUITECTURA.md](ARQUITECTURA.md) | Principios, componentes, reglas de arquitectura, **mapa del proyecto (qué hace cada archivo)** y qué corre en cada hilo | Para orientarse o encontrar dónde está algo |
 | [MODELO_DE_DATOS.md](MODELO_DE_DATOS.md) | Convenciones de los datos, tablas, bloques de columnas (quién escribe cada una), migraciones | Al tocar la base de datos o una consulta |
 | [FLUJOS.md](FLUJOS.md) | Paso a paso de cada operación: arranque, catálogo, añadir carpeta, metadatos, miniaturas, cuadrícula, datos del usuario, opciones, barra lateral, cierre, módulos, inspector, eliminar, barra inferior, barra de filtros | Al cambiar el comportamiento de una operación |

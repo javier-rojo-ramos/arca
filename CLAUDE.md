@@ -100,5 +100,6 @@ Este archivo dice **cómo trabajar** en el proyecto. **Qué es y en qué punto e
 | Aparece una limitación o un error fácil de cometer | [docs/TRAMPAS.md](docs/TRAMPAS.md) |
 | Autoprueba o herramienta nueva | [docs/PRUEBAS.md](docs/PRUEBAS.md) |
 | Se añade o cambia un atajo de teclado o de ratón | [docs/ATAJOS.md](docs/ATAJOS.md): su fila en el apartado donde actúa y en «Todas las teclas, por orden» |
+| Se revisa un bloque de la auditoría o se arregla uno de sus hallazgos | [docs/AUDITORIA.md](docs/AUDITORIA.md): los hallazgos del bloque y su fecha, versión y commit en la tabla; el estado de cada hallazgo |
 
 Escribe la documentación en español, breve y concreta. Enlaza a otros documentos en vez de repetir su contenido.

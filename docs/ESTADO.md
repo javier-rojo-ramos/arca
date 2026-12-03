@@ -3,7 +3,7 @@
 > Dónde está el proyecto HOY. Se actualiza al terminar cada paso: lo nuevo entra en «Pendiente de verificar» y en «Últimos cambios»; cuando el autor lo comprueba, pasa a «Verificado», que guarda solo lo de los últimos días (lo anterior, en [HISTORIAL.md](HISTORIAL.md)). El detalle de cómo se probó cada entrega está en [HISTORIAL.md](HISTORIAL.md).
 > Índice: [INDEX.md](INDEX.md).
 
-**Actualizado**: 01/12/2026.
+**Actualizado**: 03/12/2026.
 
 **En resumen**: el Catálogo funciona de punta a punta con imágenes: añadir y sincronizar carpetas, metadatos con ExifTool, miniaturas, cuadrícula y vista individual, clasificación (valoración, marca, color y selección rápida) guardada también en los archivos, palabras clave, colecciones (también inteligentes, con grupos de reglas), barra de filtros («Texto», «Atributos», «Metadatos» y ajustes personalizados) e inspector, que edita las palabras clave en todos los módulos y, en las fotos y vídeos de Imagen, el título, el pie, el creador, el copyright, la ubicación y el GPS (también guardados en los archivos). El módulo Imagen navega por carpetas, fechas y palabras clave. Vídeo, audio, GPX y ebooks se catalogan y se clasifican en bibliotecas. Música lee las etiquetas de las canciones (y las edita en el inspector y las escribe en el propio archivo: MP3, FLAC, Ogg, Opus y M4A) y tiene su sección «Audio» en el inspector, «Artistas» y «Años» en la barra, su orden y sus campos en los filtros y las colecciones, la vista de álbumes y las carátulas (como miniatura y en el inspector, donde se cambian, se borran, se copian y se extraen); Vídeo muestra su biblioteca con la barra de Tracks (biblioteca, carpetas y fechas), a falta de su navegación propia. Lo siguiente, en [PENDIENTE.md](PENDIENTE.md).
 
@@ -11,7 +11,7 @@
 
 | Entrega | Qué comprobar |
 |---|---|
-| **`CHANGELOG.md`: el registro de cambios para quien usa la aplicación** (01/12/2026; nuevo, en la raíz; enlazado desde `INDEX.md`; solo documentación) | (1) Que el formato sirve: por versión, una línea por cambio en Añadido, Cambiado, Corregido y Quitado. (2) Lo de la 26.12 y el resumen de la 26.11.001. La fila de la tabla de `CLAUDE.md` (cuándo se escribe), aplicada a petición del autor. |
+| **`docs/AUDITORIA.md`: la auditoría del código, por bloques** (03/12/2026; nuevo; enlazado desde `INDEX.md` y `PENDIENTE.md`; solo documentación) | Que sirve para ir bloque a bloque: el criterio y el orden, cómo se trabaja (formato, gravedad y estado de cada hallazgo), la tabla de los bloques, la línea base y los candidatos de cada bloque. |
 
 ## Comprobaciones sueltas
 
@@ -43,6 +43,7 @@ Detalles concretos de entregas ya verificadas que todavía no se han mirado. Se 
 
 Se guardan las 20 entradas más recientes, más o menos (las de los últimos días); las anteriores pasan a [HISTORIAL.md](HISTORIAL.md), «Verificado por el autor», tal cual.
 
+- **`CHANGELOG.md`: el registro de cambios para quien usa la aplicación** (01/12/2026; nuevo, en la raíz; solo documentación; verificado el 03/12/2026): por versión, una línea por cambio en Añadido, Cambiado, Corregido y Quitado; lo de la 26.12 y el resumen de la 26.11.001.
 - **`docs/ATAJOS.md`: los atajos de teclado y de ratón** (01/12/2026; nuevo, sacado del código; «comprobado»): por el sitio donde actúa la tecla y todas por orden; su fila en la tabla de `CLAUDE.md`.
 - **Los documentos, recortados** (01/12/2026; `ESTADO.md`, `PENDIENTE.md`, `DECISIONES.md`, `HISTORIAL.md`, `INDEX.md` y dos filas de `CLAUDE.md`; «comprobado»): «Verificado» con lo de los últimos días; `PENDIENTE.md` sin lo terminado; `DECISIONES.md` por apartados.
 - **Las cifras, todas del mismo ancho** (01/12/2026; `theme_fonts` 1.4.0, `resources/map/arca_map.css`; «todo bien»): en las barras, las fechas de las carpetas y los años alineados, y los números cifra bajo cifra; en el resto de la aplicación y en el mapa, nada cortado ni descolocado. A 12 px, cada cifra mide 8 px (10 px: 6; 11: 7; 13: 8; 15 y 16: 10; 22: 14), en Regular, SemiBold y cursiva.
@@ -62,12 +63,13 @@ Se guardan las 20 entradas más recientes, más o menos (las de los últimos dí
 - **`MUS 9.2a`: el motor de la carátula, en los MP3** (29/11/2026; `cover_image` 1.0.0, `id3_writer` 1.3.0, `write_base` 1.2.0, `tag_writer` 1.4.0; «todo OK» en Mp3tag): en las copias de la prueba del asistente, la carátula grande nueva (JPEG de 1 200), la PNG pequeña tal cual (de una de tipo «Otra») y la borrada; lo demás, como en su original.
 - **`GEN 22.2`: la caja de «Palabras clave», con los cambios sin aplicar** (29/11/2026; `keyword_editor_section` 1.4.0; «todo comprobado»): el aviso con un clic en otra tarjeta, «Guardar» y «Cancelar»; Tab y otra caja, sin preguntar; Alt+Tab; la lista de sugerencias y Ctrl+K, como siempre; solo espacios o mayúsculas, sin aviso. Con él, `GEN 22` verificada.
 - **`GEN 22.1`: los cambios sin aplicar, al salir de una caja del inspector** (29/11/2026; `unapplied_edit` 1.0.0, `editable_row` 1.7.0, `inspector_panel` 1.11.0, `settings_dialog` 1.9.0, `app_config_manager` 1.24; «ahora funciona», tras un arreglo el mismo día): un campo cambiado y un clic en otra tarjeta, con el aviso «Metadatos modificados». Lo demás, en «Comprobaciones sueltas».
-- **`MUS 7.4`: la caja «Género» con la lista de géneros** (29/11/2026; `genres` 1.1.0, `id3v1` 1.1.0, `choice_value` 1.0.0, `editable_row` 1.6.0, `audio_section` 1.2.0, `audio_stats` 1.1.0; «todo probado»): la flecha, tenue en reposo; la lista con tus géneros, la raya y el resto; elegir y aplicar (con «Varios», su aviso); las sugerencias (también «Ópera» con su tilde), Tab, Esc y varios géneros; un género nuevo, en la lista a la siguiente; la lista, que se cierra al cambiar de canción.
 
 ## Últimos cambios
 
 Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HISTORIAL.md](HISTORIAL.md)).
 
+- 03/12/2026: auditoría, bloque 1 (la escritura en los archivos del usuario) revisado: 6 hallazgos por decidir con el autor (uno grave: el temporal de ExifTool que puede quedar como única copia), en [AUDITORIA.md](AUDITORIA.md).
+- 03/12/2026: verificado `CHANGELOG.md`. Nuevo `docs/AUDITORIA.md` (acordado con el autor): la auditoría del código por bloques, antes de seguir con lo nuevo; hecha la línea base (la prueba de humo falla a veces, en «Cambiar nombre»).
 - 01/12/2026: nuevo `CHANGELOG.md` (acordado con el autor): qué cambia en cada versión, para quien usa la aplicación; la 26.12 en curso y un resumen de la 26.11.001.
 - 01/12/2026: nuevo `docs/ATAJOS.md` (acordado con el autor): los atajos de teclado y de ratón, por el sitio donde actúan y todas las teclas por orden, sacados del código. Las filas de `CLAUDE.md` de «Verificado», `DECISIONES.md` y los atajos, aplicadas.
 - 01/12/2026: los documentos que se leen al empezar cada sesión, recortados (acordado con el autor): `ESTADO.md` (de 69 a 16 KB; lo verificado antes, a `HISTORIAL.md`), `PENDIENTE.md` (de 54 a 40 KB: sin las fases terminadas ni los pasos hechos) y `DECISIONES.md`, por apartados.
@@ -76,5 +78,3 @@ Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HIST
 - 01/12/2026: la versión del programa, 26.12 (año.mes; el autor). Elegido el aspecto de la página «Catálogo» (la variante C, con el espacio del catálogo en dos filas). Hecho `CAT 7.2a`: lo que tarda en Opciones, en un hilo aparte, desde la base de las páginas (la página «Mapa» lo usa desde ahí; refactorización).
 - 01/12/2026: verificados «Música» en la ayuda del botón y en Opciones > Paneles y la raya cuadrada de la carátula. Hecho `CAT 7.1`: los datos del resumen del catálogo (lo que hay, por biblioteca, y lo que ocupa su carpeta), sin interfaz; los ausentes cuentan en los totales (el autor).
 - 30/11/2026: el orden de Opciones, otra vez (el autor). Guardado el plan de `CAT 7` (el resumen del catálogo en Opciones > Catálogo) en [MOD_CATALOGO.md](MOD_CATALOGO.md); lo siguiente, `CAT 7.1`.
-- 30/11/2026: verificado que Opciones se abre en la última página. El módulo de la clave «audio», «Música» también en el texto de ayuda de su botón y en Opciones > Paneles (antes, «Audio»). En Opciones, «Música» detrás de «Imagen - Metadatos» (cambios del autor).
-- 30/11/2026: verificado `GEN 23.3` (con él, `GEN 23` entera). Opciones se abre en la página que se veía al cerrarla, durante la sesión (pedido por el autor).
