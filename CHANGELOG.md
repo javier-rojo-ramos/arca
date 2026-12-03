@@ -8,10 +8,12 @@
 
 ### Añadido
 
+- Un catálogo solo se puede abrir en una instancia del programa a la vez: en otra, avisa «Este catálogo ya está abierto en otra instancia del programa.» (03/12/2026).
 - Opciones > Catálogo: el resumen del catálogo abierto (cuándo se creó, sus ubicaciones, los archivos y lo que ocupan por biblioteca, los ausentes y lo que ocupa el propio catálogo) y el botón «Mostrar en el Explorador» (01/12/2026).
 
 ### Cambiado
 
+- Elegir en «Nuevo catálogo…» la carpeta del catálogo abierto ya no lo cierra y lo vuelve a abrir (lo que estuviera en marcha se cancelaba): solo avisa «Este catálogo ya está abierto.» (03/12/2026).
 - «Catálogo abierto» pasa de Opciones > General a Opciones > Catálogo (01/12/2026).
 - Todas las cifras ocupan lo mismo: las fechas y los números de las listas y las columnas quedan alineados (01/12/2026).
 
