@@ -11,7 +11,7 @@
 
 | Entrega | Qué comprobar |
 |---|---|
-| **AUD 2.3: las migraciones del catálogo, sin borrar en cascada al rehacer una tabla** (03/12/2026; `catalog_schema` 2.7.1) | El caso que protege (una migración futura que rehaga una tabla) no se puede provocar desde la aplicación: lo prueban la autoprueba y una copia del catálogo del autor. Basta con que abrir el catálogo y cambiar de catálogo sigan como siempre. |
+| **AUD 2.1: un catálogo, una sola instancia del programa** (03/12/2026; `catalog_lock` 1.0.0, `catalog_opener` 1.3.0, `db_manager` 1.2.0, controlador) | (1) Con la aplicación abierta, arrancar otra (`.venv\Scripts\python.exe main.py`): al reabrir el último catálogo avisa «Este catálogo ya está abierto en otra instancia del programa.» con su ruta debajo, y se queda sin catálogo. (2) En esa segunda, «Nuevo catálogo…» con la carpeta de ese catálogo y «Abrir»: el mismo aviso. (3) Cerrar la primera y repetir (2) en la segunda: se abre. (4) «Nuevo catálogo…» con la carpeta del catálogo abierto: solo «Este catálogo ya está abierto.», sin preguntar, y lo que estuviera en marcha sigue. (5) En la carpeta del catálogo queda `catalogo.lock` (vacío): abrir, cambiar de catálogo y Opciones > Catálogo, como siempre. |
 | **`docs/AUDITORIA.md`: la auditoría del código, por bloques** (03/12/2026; nuevo; enlazado desde `INDEX.md` y `PENDIENTE.md`; solo documentación) | Que sirve para ir bloque a bloque: el criterio y el orden, cómo se trabaja (formato, gravedad y estado de cada hallazgo), la tabla de los bloques, la línea base y los candidatos de cada bloque. |
 
 ## Comprobaciones sueltas
@@ -44,6 +44,7 @@ Detalles concretos de entregas ya verificadas que todavía no se han mirado. Se 
 
 Se guardan las 20 entradas más recientes, más o menos (las de los últimos días); las anteriores pasan a [HISTORIAL.md](HISTORIAL.md), «Verificado por el autor», tal cual.
 
+- **AUD 2.3: las migraciones del catálogo, sin borrar en cascada al rehacer una tabla** (03/12/2026; `catalog_schema` 2.7.1; «comprobado que abrir y cambiar a otro catálogo funcionan como antes»).
 - **AUD 1.4: renombrar y mover reintentan si Windows tiene el archivo en uso un momento** (03/12/2026; `moves` 1.6.3; «sin encontrar funcionamientos anómalos»): cambiar el nombre de archivos y carpetas, arrastrar tarjetas y carpetas a otra carpeta y crear una carpeta con lo elegido, como siempre.
 - **AUD 1.2: un error no previsto con un archivo ya no para la escritura en los archivos** (03/12/2026; `audio_writer` 1.0.3, `sync` 1.14.2; ídem): editar las etiquetas de unas canciones y valorar fotos llega a los archivos, como siempre.
 - **AUD 1.1: el temporal de ExifTool que queda como única copia vuelve a su nombre** (03/12/2026; `xmp_writer` 1.5.0, `writers` 1.2.1; ídem): estrellas, color y palabras clave en un JPEG y en un RAW con sidecar llegan al archivo, como siempre.
@@ -63,12 +64,12 @@ Se guardan las 20 entradas más recientes, más o menos (las de los últimos dí
 - **`GEN 23.1`: cada página de Opciones, en su archivo** (30/11/2026; `settings_page`, `general_settings_page`, `catalog_settings_page`, `metadata_settings_page` y `map_settings_page` 1.0.0, nuevos; `settings_dialog` 2.0.0; refactorización; «comprobado»): las 7 páginas, la caché del mapa y guardar las opciones, como antes.
 - **El nombre y la versión del programa, en `config/app_version.py`** (30/11/2026; `app_version` 1.0.0, `app_paths` 1.1.0 y los que los importan; refactorización; «comprobado»): todo como antes (el título de la ventana y de Opciones, «Versión 26.11.001», los avisos, el mapa y los logs). El autor lo deja así: en sus otros programas creará también `config/app_version.py`, del que importa `app_logging_manager.py`, el módulo compartido.
 - **`MUS 9.4`: copiar y extraer la carátula** (29/11/2026; `cover_section` 1.2.0, `cover_actions` 1.2.0, `cover_export` 1.0.0, `image_sources` 1.1.1, `cover_image` 1.4.0, `ui_file_dialogs` 1.03, `inspector_controller` 1.14.0; «comprobados los 6 puntos» el 30/11/2026): el menú del «+» y del botón derecho; copiar y pegar en otra canción (también una de más de 1 200 px, tal cual) y en otro programa; «Extraer carátula…» con «folder.jpg» en la carpeta de la canción; con varias canciones; con el disco desconectado. Con él, `MUS 9` verificada entera. Al verla, el autor pidió la raya de la carátula siempre cuadrada (hecho el 30/11/2026, pendiente de verificar).
-- **El aviso de una carátula no cuadrada** (29/11/2026; `cover_actions` 1.1.0, `cover_image` 1.3.0; «comprobado»): con una canción, «Carátula no cuadrada»; con varias, en el aviso de «Cambiar la carátula»; casi cuadrada, sin aviso.
 
 ## Últimos cambios
 
 Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HISTORIAL.md](HISTORIAL.md)).
 
+- 03/12/2026: verificado AUD 2.3. Hecho AUD 2.1 (con los textos y el comportamiento elegidos por el autor): un catálogo solo se abre en una instancia del programa (el candado `catalogo.lock`); en otra, «Este catálogo ya está abierto en otra instancia del programa.»; y la carpeta del catálogo abierto, elegida con «Nuevo catálogo…», ya no lo vuelve a abrir: «Este catálogo ya está abierto.».
 - 03/12/2026: verificados AUD 1.1, 1.2 y 1.4. Hecho AUD 2.3: las migraciones del catálogo se aplican con las claves foráneas desactivadas y comprobadas antes de confirmar, para que una que rehaga una tabla no borre en cascada lo que cuelga de ella. El fallo «a veces» de la prueba de humo, explicado: era la salida en `cp1252` (ya en `TRAMPAS.md`).
 - 03/12/2026: verificado AUD 1.5; el bloque 1 de la auditoría, cerrado (AUD 1.6, aplazado). Auditoría, bloque 2 (el catálogo: base de datos, transacciones y trabajos) revisado: 8 hallazgos por decidir con el autor (uno grave: el mismo catálogo abierto en dos ventanas), en [AUDITORIA.md](AUDITORIA.md).
 - 03/12/2026: hecho AUD 1.5: el temporal de una canción (y el de una carátula extraída) se fuerza al disco antes de sustituir el original; aplazado AUD 1.6 (nombres con saltos de línea) hasta probar en macOS y Linux (`GEN 5`).
@@ -78,4 +79,3 @@ Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HIST
 - 03/12/2026: hecho AUD 1.1 (elegido por el autor): el temporal de ExifTool que queda como única copia de una foto o de un sidecar vuelve a su nombre, en lugar de dar la foto por ausente o borrar el sidecar.
 - 03/12/2026: auditoría, bloque 1 (la escritura en los archivos del usuario) revisado: 6 hallazgos por decidir con el autor (uno grave: el temporal de ExifTool que puede quedar como única copia), en [AUDITORIA.md](AUDITORIA.md).
 - 03/12/2026: verificado `CHANGELOG.md`. Nuevo `docs/AUDITORIA.md` (acordado con el autor): la auditoría del código por bloques, antes de seguir con lo nuevo; hecha la línea base (la prueba de humo falla a veces, en «Cambiar nombre»).
-- 01/12/2026: nuevo `CHANGELOG.md` (acordado con el autor): qué cambia en cada versión, para quien usa la aplicación; la 26.12 en curso y un resumen de la 26.11.001.

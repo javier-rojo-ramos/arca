@@ -10,7 +10,7 @@ Catalogador de archivos multimedia (tipo DAM) de escritorio y multiplataforma (W
 Principios:
 
 - **Los archivos originales no se mueven, no se renombran ni se borran; lo que el usuario edita sí se guarda en ellos, sin generar copias** (regla del 16/11/2026; [DECISIONES.md](DECISIONES.md)). Previsto: las etiquetas y carátulas del audio ([MOD_MUSICA.md](MOD_MUSICA.md)) y los GPX editados ([MOD_TRACKS.md](MOD_TRACKS.md)). Hoy se escribe: la valoración, la marca, el color, las palabras clave y los metadatos descriptivos editados en la aplicación (título, pie de ilustración, creador, copyright y ubicación) con las reglas de `core/userdata/` (XMP incrustado, sidecar `.xmp` o `.arca.json`; ver su `LEEME.md`); desde `MUS 6.2b`, lo editado de las etiquetas de un MP3, en el propio archivo (sin nada que lo edite hasta `MUS 7`), y se envía a la papelera lo que el usuario pide eliminar del disco.
-- **Un catálogo es una carpeta autónoma**: `catalogo.db` (SQLite en modo WAL) + `cache/<tipo>/` + `media_assets/{backdrops,covers,posters}/` + `export/`.
+- **Un catálogo es una carpeta autónoma**: `catalogo.db` (SQLite en modo WAL) + `cache/<tipo>/` + `media_assets/{backdrops,covers,posters}/` + `export/` + `catalogo.lock` (el candado: una sola instancia del programa lo abre a la vez).
 - **La referencia de metadatos es Lightroom Classic**: se leen los campos que muestran sus paneles EXIF y Ubicación.
 - La interfaz **nunca** toca la base de datos ni hace trabajo largo en el hilo principal.
 
@@ -247,7 +247,8 @@ core/
     cover_export.py                    La carátula de una canción, tal cual, para copiarla o extraerla (MUS 9.4): fetch_song_cover (SongCover: los bytes, su tipo, su carpeta y «folder.jpg»; CoverUnavailableError, con el porqué) y save_cover_file (con un temporal)
     catalog_schema.py                  Esquema SQL: MIGRATIONS, apply_migrations, configure_connection
     catalog_builder.py                 CatalogBuilder: crea carpetas + catalogo.db (WAL) + esquema
-    catalog_opener.py                  open_catalog: valida un catálogo existente (marca APPLICATION_ID) y aplica sus migraciones
+    catalog_opener.py                  open_catalog: coge el candado de un catálogo existente, lo valida (marca APPLICATION_ID) y aplica sus migraciones (OpenedCatalog: la base de datos y el candado); is_same_catalog
+    catalog_lock.py                    CatalogLock: el candado del catálogo abierto ('catalogo.lock', bloqueado con el sistema: msvcrt / fcntl), para que no lo abran dos instancias (AUD 2.1); sin Qt
     catalog_summary.py                 El resumen del catálogo para Opciones > Catálogo (CAT 7.1), sin Qt: fetch_catalog_summary (CatalogSummary: archivos, tamaño y ausentes por biblioteca y tipo; ubicaciones, desconectadas y la fecha de la primera) y catalog_disk_usage (CatalogDiskUsage: lo que ocupan la base de datos, las miniaturas por tipo, media_assets y lo demás de la carpeta)
     storage_locations.py               register_folder (ubicaciones sin solapes), locate_folder (lo mismo, solo lectura), make_relative_path, refresh_location_status
     availability.py                    check_availability: discos desconectados (y cuáles han cambiado: switched_locations), carpetas que faltan, con sus archivos (missing_folders, CAT 6.2b), y archivos visibles que faltan o vuelven (sin Qt)
@@ -256,7 +257,7 @@ core/
     folder_scanner.py                  FolderScanner: recorre carpetas y entrega ScanCandidate
     catalog_writer.py                  save_candidates, mark_missing, replace_walk_issues...
     folder_importer.py                 add_folder: orquesta registrar + escanear + guardar
-  database/db_manager.py             CatalogDatabaseManager: consultas asíncronas (QThreadPool, 4 hilos, compartidos con los trabajos largos); mide la espera de cada tarea en la cola (QueueStats: las de 100 ms o más, al registro; resumen al cerrar el catálogo)
+  database/db_manager.py             CatalogDatabaseManager: consultas asíncronas (QThreadPool, 4 hilos, compartidos con los trabajos largos); mide la espera de cada tarea en la cola (QueueStats: las de 100 ms o más, al registro; resumen al cerrar el catálogo); se queda con el candado del catálogo y lo suelta en shutdown
   jobs/progress.py                   JobProgress, protocolo JobResult, throttled (sin Qt)
   workers/
     job_manager.py                   JobManager: lanza/cancela trabajos con progreso (sobre db_manager)

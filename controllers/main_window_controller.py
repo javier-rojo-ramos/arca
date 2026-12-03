@@ -58,7 +58,7 @@ from controllers.sidebar_visibility import SidebarVisibility
 from controllers.undo_history import UndoHistory
 from core.catalog.availability import AvailabilityCheck, check_availability
 from core.catalog.catalog_builder import CatalogBuilder, CatalogError
-from core.catalog.catalog_opener import open_catalog
+from core.catalog.catalog_opener import is_same_catalog, open_catalog
 from core.catalog.grid_source import ALL_ITEMS, SourceKind
 from core.catalog.libraries import (
     classify_pending_videos,
@@ -1090,6 +1090,12 @@ class MainWindowController(QMainWindow, Ui_MainWindow, WindowSnapMixin):
 
         builder = CatalogBuilder(folder)
 
+        # El catálogo abierto no se vuelve a abrir: se cancelarían sus trabajos, y su
+        # candado no se puede coger dos veces (AUD 2.1)
+        if self.catalog_dir is not None and is_same_catalog(builder.catalog_path, self.catalog_dir):
+            self.message_box.info("Este catálogo ya está abierto.")
+            return
+
         # Ya hay un catálogo en la carpeta: se ofrece abrirlo
         if builder.already_exists():
             answer = self.message_box.question(
@@ -1139,14 +1145,15 @@ class MainWindowController(QMainWindow, Ui_MainWindow, WindowSnapMixin):
     def _open_catalog(self, catalog_dir: Path) -> bool:
         """Abre un catálogo existente y lo deja como catálogo activo.
 
-        Primero lo comprueba y migra su esquema (síncrono, tarda milisegundos) y solo
-        entonces crea el gestor asíncrono de la base de datos.
+        Primero coge su candado, lo comprueba y migra su esquema (síncrono, tarda
+        milisegundos) y solo entonces crea el gestor asíncrono de la base de datos, que se
+        queda con el candado y lo suelta al cerrarlo (AUD 2.1).
 
         Returns:
             True si se abrió; False si falló (el usuario ya ha visto el motivo).
         """
         try:
-            db_path = open_catalog(catalog_dir)
+            opened = open_catalog(catalog_dir)
         except CatalogError as error:
             logger.warning(f"No se pudo abrir el catálogo: {error}")
             self.message_box.critical(str(error))
@@ -1155,8 +1162,8 @@ class MainWindowController(QMainWindow, Ui_MainWindow, WindowSnapMixin):
         # Se cierra el catálogo anterior (si lo había) antes de abrir el nuevo
         self._close_catalog()
 
-        self.db = CatalogDatabaseManager(db_path, parent=self)
-        self.catalog_dir = db_path.parent
+        self.db = CatalogDatabaseManager(opened.db_path, parent=self, lock=opened.lock)
+        self.catalog_dir = opened.db_path.parent
 
         # Trabajos en segundo plano de este catálogo
         self.job_coordinator.attach(self.db)

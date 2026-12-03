@@ -39,6 +39,7 @@ python -m core.database.db_manager
 # core.catalog
 python -m core.catalog.availability
 python -m core.catalog.catalog_builder
+python -m core.catalog.catalog_lock                            (lanza un segundo proceso que coge el candado y lo mata: se suelta solo)
 python -m core.catalog.catalog_opener
 python -m core.catalog.catalog_schema
 python -m core.catalog.catalog_folders

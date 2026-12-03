@@ -28,7 +28,8 @@
 
 ## 1. Qué es un catálogo
 
-- **Una carpeta autónoma**: `catalogo.db` (SQLite en modo WAL), `cache/<tipo>/` (las miniaturas) y `media_assets/` (`backdrops`, `covers`, `posters`). La crea `core/catalog/catalog_builder.py`; la abre `catalog_opener.py` (comprueba que es SQLite y de esta aplicación, `APPLICATION_ID`, y aplica las migraciones).
+- **Una carpeta autónoma**: `catalogo.db` (SQLite en modo WAL), `cache/<tipo>/` (las miniaturas) y `media_assets/` (`backdrops`, `covers`, `posters`). La crea `core/catalog/catalog_builder.py`; la abre `catalog_opener.py` (coge su candado, comprueba que es SQLite y de esta aplicación, `APPLICATION_ID`, y aplica las migraciones).
+- **Una sola instancia por catálogo** (03/12/2026, AUD 2.1; [DECISIONES.md](DECISIONES.md)): mientras está abierto, la instancia que lo abrió tiene bloqueado `catalogo.lock` (`core/catalog/catalog_lock.py`); otra instancia no lo abre («Este catálogo ya está abierto en otra instancia del programa.»), y la misma no lo vuelve a abrir («Este catálogo ya está abierto.»).
 - **Esquema**: `core/catalog/catalog_schema.py` (`MIGRATIONS`, solo se añade al final; hoy, v7). Tablas, bloques de columnas y quién escribe cada uno: [MODELO_DE_DATOS.md](MODELO_DE_DATOS.md).
 - **Lo que no está en el catálogo**: la configuración (`settings.json`, en la carpeta de la aplicación; el catálogo abierto, el estado de cada barra por catálogo) y la caché de teselas del mapa.
 - **Sobrevive a recrearlo**: lo que el usuario pone en los archivos (valoración, marca, color, palabras clave, metadatos editados; `core/userdata/`) vuelve al añadir de nuevo las carpetas. Las colecciones, no: solo están en la base de datos.

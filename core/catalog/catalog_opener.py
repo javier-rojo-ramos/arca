@@ -3,8 +3,9 @@
 Este módulo NO depende de Qt: es Python puro, así que se puede probar desde la
 consola. Es el paso que hay que dar ANTES de crear el 'CatalogDatabaseManager':
 
-    db_path = open_catalog(catalog_directory)   # síncrono: tarda milisegundos
-    manager = CatalogDatabaseManager(db_path)   # ya se puede consultar en hilos
+    opened = open_catalog(catalog_directory)    # síncrono: tarda milisegundos
+    manager = CatalogDatabaseManager(opened.db_path, lock=opened.lock)  # ya en hilos
+    is_same_catalog(carpeta, catalogo_abierto)  # ¿es la carpeta del catálogo abierto?
 
 Por qué es un paso aparte y síncrono: las migraciones del esquema deben aplicarse
 UNA sola vez y sin otras conexiones escribiendo. El gestor asíncrono abre varias
@@ -12,22 +13,29 @@ conexiones en hilos distintos, así que migrar con él en marcha no sería segur
 
 Qué comprueba, en este orden:
     1. Que la carpeta contiene el archivo 'catalogo.db'.
-    2. Que ese archivo es realmente una base de datos SQLite.
-    3. Que es un catálogo nuestro y no un archivo ajeno que casualmente se llama
+    2. Que no lo tiene abierto otra instancia del programa: coge su candado
+       ('catalog_lock.py', AUD 2.1) antes de tocar nada. El candado es del catálogo
+       abierto: lo suelta el gestor de la base de datos al cerrarlo ('shutdown'); si la
+       apertura falla, se suelta aquí. Una misma instancia tampoco puede cogerlo dos
+       veces: el catálogo abierto no se vuelve a abrir (ver 'is_same_catalog').
+    3. Que ese archivo es realmente una base de datos SQLite.
+    4. Que es un catálogo nuestro y no un archivo ajeno que casualmente se llama
        igual: una base de datos con tablas pero sin versión de esquema se rechaza,
        en lugar de añadirle nuestras tablas. Un catálogo con versión tiene que llevar
        la marca 'APPLICATION_ID'; sin ella, es de la fase de pruebas anterior a
        consolidar el esquema (05/11/2026, aún como EMC Manager) y se rechaza con un
        mensaje propio: no se puede migrar.
-    4. Que no es de una versión más NUEVA de la aplicación (se rechaza sin tocarlo).
-    5. Si es de una versión más antigua, aplica las migraciones pendientes.
-    6. Termina o descarta las operaciones con archivos (renombrar, mover) que quedaron a
+    5. Que no es de una versión más NUEVA de la aplicación (se rechaza sin tocarlo).
+    6. Si es de una versión más antigua, aplica las migraciones pendientes.
+    7. Termina o descarta las operaciones con archivos (renombrar, mover) que quedaron a
        medias si la aplicación se cerró ('core/file_ops/moves.reconcile_file_operations').
        Un fallo aquí no impide abrir el catálogo: se apunta en el registro.
 
 Todos los fallos se lanzan como 'CatalogOpenError' (un 'CatalogError'), con un
 mensaje en español pensado para mostrarlo tal cual al usuario.
 
+1.3.0 Paso 2: el candado del catálogo (AUD 2.1); 'open_catalog' devuelve
+      'OpenedCatalog' (la base de datos y el candado). 'is_same_catalog'.
 1.2.0 Paso 6: el registro de operaciones con archivos (CAT 4), al abrir.
 1.1.0 Rechaza los catálogos sin la marca 'APPLICATION_ID' (los de antes de consolidar el
       esquema en la v1).
@@ -36,12 +44,14 @@ Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.catalog_opener
 """
 
-__version__ = "1.2.0"
-__all__ = ["CatalogOpenError", "open_catalog"]
+__version__ = "1.3.0"
+__all__ = ["CatalogOpenError", "OpenedCatalog", "is_same_catalog", "open_catalog"]
 
 # Librerías estándar
+import os
 import sqlite3
 from contextlib import closing
+from dataclasses import dataclass
 from pathlib import Path
 
 # Librerías de terceros
@@ -49,6 +59,7 @@ from loguru import logger
 
 # Módulos del proyecto
 from core.catalog.catalog_builder import CatalogBuilder, CatalogError
+from core.catalog.catalog_lock import CatalogLock
 from core.catalog.catalog_schema import (
     APPLICATION_ID,
     BUSY_TIMEOUT_SECONDS,
@@ -63,18 +74,33 @@ class CatalogOpenError(CatalogError):
     """No se pudo abrir el catálogo (mensaje listo para mostrar al usuario)."""
 
 
-def open_catalog(catalog_directory: str | Path) -> Path:
-    """Comprueba un catálogo existente, lo migra si hace falta y devuelve su .db.
+@dataclass(frozen=True)
+class OpenedCatalog:
+    """Un catálogo abierto por 'open_catalog'.
+
+    Attributes:
+        db_path: Ruta absoluta a 'catalogo.db', lista para 'CatalogDatabaseManager'.
+        lock: Su candado, ya cogido: se le pasa al gestor, que lo suelta al cerrar.
+    """
+
+    db_path: Path
+    lock: CatalogLock
+
+
+def open_catalog(catalog_directory: str | Path) -> OpenedCatalog:
+    """Comprueba un catálogo existente, coge su candado, lo migra si hace falta y lo
+    devuelve abierto.
 
     Args:
         catalog_directory: Carpeta del catálogo (la que contiene 'catalogo.db').
 
     Returns:
-        Ruta absoluta al archivo 'catalogo.db', lista para 'CatalogDatabaseManager'.
+        La ruta de su base de datos y su candado (ver 'OpenedCatalog').
 
     Raises:
-        CatalogOpenError: Si no existe, no es un catálogo válido, es de una versión
-            más nueva de la aplicación o falla alguna migración.
+        CatalogOpenError: Si no existe, lo tiene abierto otra instancia del programa, no
+            es un catálogo válido, es de una versión más nueva de la aplicación o falla
+            alguna migración (el candado, entonces, ya está suelto).
     """
     catalog_path = Path(catalog_directory).resolve()
     db_path = catalog_path / CatalogBuilder.DB_FILENAME
@@ -83,17 +109,57 @@ def open_catalog(catalog_directory: str | Path) -> Path:
     if not db_path.is_file():
         raise CatalogOpenError(f"No hay ningún catálogo en esta carpeta:\n{catalog_path}")
 
+    # 2. El candado, antes de tocar nada (las migraciones y el paso 7 escriben)
+    lock = CatalogLock(catalog_path)
+    try:
+        acquired = lock.acquire()
+    except OSError as exc:
+        logger.opt(exception=True).error(f"No se pudo coger el candado del catálogo: {lock.path}")
+        raise CatalogOpenError(
+            f"No se pudo abrir el catálogo:\n{catalog_path}\n\n({exc})"
+        ) from exc
+    if not acquired:
+        logger.warning(f"El catálogo lo tiene abierto otra instancia: {catalog_path}")
+        raise CatalogOpenError(
+            f"Este catálogo ya está abierto en otra instancia del programa.\n\n{catalog_path}"
+        )
+
+    try:
+        _check_and_migrate(catalog_path, db_path)
+    except BaseException:
+        lock.release()
+        raise
+
+    logger.info(f"Catálogo listo: {db_path}")
+    return OpenedCatalog(db_path, lock)
+
+
+def is_same_catalog(catalog_directory: str | Path, other: str | Path) -> bool:
+    """True si las dos carpetas son la misma (aunque se escriban distinto: mayúsculas,
+    una unidad mapeada...). False si alguna no existe."""
+    try:
+        return os.path.samefile(catalog_directory, other)
+    except OSError:
+        return False
+
+
+def _check_and_migrate(catalog_path: Path, db_path: Path) -> None:
+    """Pasos 3 a 7 de 'open_catalog' (con su candado ya cogido).
+
+    Raises:
+        CatalogOpenError: Ver 'open_catalog'.
+    """
     try:
         with closing(sqlite3.connect(db_path, timeout=BUSY_TIMEOUT_SECONDS)) as conn:
             configure_connection(conn)
 
-            # 2 y 3. ¿Es SQLite y es de los nuestros?
+            # 3 y 4. ¿Es SQLite y es de los nuestros?
             _check_is_our_catalog(conn, catalog_path)
 
-            # 4 y 5. Versión del esquema: se rechaza la más nueva y se migra la antigua
+            # 5 y 6. Versión del esquema: se rechaza la más nueva y se migra la antigua
             apply_migrations(conn)
 
-            # 6. Lo que quedó a medias al renombrar o mover archivos
+            # 7. Lo que quedó a medias al renombrar o mover archivos
             _finish_file_operations(conn)
 
     except SchemaVersionError as exc:
@@ -105,9 +171,6 @@ def open_catalog(catalog_directory: str | Path) -> Path:
         raise CatalogOpenError(
             f"No se pudo abrir la base de datos del catálogo:\n{catalog_path}\n\n({exc})"
         ) from exc
-
-    logger.info(f"Catálogo listo: {db_path}")
-    return db_path
 
 
 def _finish_file_operations(conn: sqlite3.Connection) -> None:
@@ -177,15 +240,35 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp)
 
-        # 1. Un catálogo recién creado se abre y devuelve la ruta del .db
+        # 1. Un catálogo recién creado se abre: la ruta del .db y su candado, cogido
         db_path = CatalogBuilder(base / "Bueno").build()
-        assert open_catalog(base / "Bueno") == db_path
+        opened = open_catalog(base / "Bueno")
+        assert opened.db_path == db_path and opened.lock.is_held
         print("Catálogo válido: abierto")
 
-        # 2. Se puede abrir varias veces (las migraciones no se repiten)
-        assert open_catalog(base / "Bueno") == db_path
+        # 2. Con el candado cogido (otra instancia), no se abre; suelto, se puede abrir
+        #    otra vez (las migraciones no se repiten)
+        try:
+            open_catalog(base / "Bueno")
+        except CatalogOpenError as error:
+            assert str(error).startswith(
+                "Este catálogo ya está abierto en otra instancia del programa."
+            ), error
+            print("Abierto en otra instancia:", str(error).splitlines()[0])
+        else:
+            raise AssertionError("Debería rechazar un catálogo con el candado cogido")
+        opened.lock.release()
+        reopened = open_catalog(base / "Bueno")
+        assert reopened.db_path == db_path
+        reopened.lock.release()
 
-        # 3. Carpeta sin catálogo (y NO se crea un .db vacío por el camino)
+        # 2b. ¿La carpeta del catálogo abierto? Escrita de otra forma, también
+        assert is_same_catalog(base / "Bueno", base / "Bueno" / ".." / "Bueno")
+        if os.name == "nt":  # en Windows, sin distinguir mayúsculas
+            assert is_same_catalog(base / "Bueno", str(base / "Bueno").upper())
+        assert not is_same_catalog(base / "Bueno", base / "No existe")
+
+        # 3. Carpeta sin catálogo (y NO se crea un .db vacío ni el candado por el camino)
         (base / "Vacia").mkdir()
         try:
             open_catalog(base / "Vacia")
@@ -193,9 +276,9 @@ if __name__ == "__main__":
             print("Sin catálogo:", str(error).splitlines()[0])
         else:
             raise AssertionError("Debería rechazar una carpeta sin catálogo")
-        assert not (base / "Vacia" / CatalogBuilder.DB_FILENAME).exists()
+        assert not any((base / "Vacia").iterdir())
 
-        # 4. Archivo que no es SQLite
+        # 4. Archivo que no es SQLite (y el candado queda suelto)
         (base / "Corrupto").mkdir()
         (base / "Corrupto" / CatalogBuilder.DB_FILENAME).write_bytes(b"esto no es sqlite" * 100)
         try:
@@ -204,6 +287,9 @@ if __name__ == "__main__":
             print("Archivo corrupto:", str(error).splitlines()[0])
         else:
             raise AssertionError("Debería rechazar un archivo que no es SQLite")
+        free = CatalogLock(base / "Corrupto")
+        assert free.acquire(), "el candado debía quedar suelto tras el fallo"
+        free.release()
 
         # 5. Base de datos ajena (tiene tablas, pero ninguna versión de esquema)
         (base / "Ajeno").mkdir()
@@ -265,7 +351,7 @@ if __name__ == "__main__":
                 "ALTER TABLE media_items ADD COLUMN bit_depth INTEGER;",
             )
             catalog_schema.SCHEMA_VERSION = len(catalog_schema.MIGRATIONS)
-            open_catalog(base / "Bueno")
+            open_catalog(base / "Bueno").lock.release()
             with closing(sqlite3.connect(db_path)) as conn:
                 columns = [row[1] for row in conn.execute("PRAGMA table_info(media_items)")]
                 assert "bit_depth" in columns
@@ -298,7 +384,7 @@ if __name__ == "__main__":
                    VALUES (1, 'file', 1, 1, 'Antes.jpg', 1, 'Hecho.jpg')"""
             )
             conn.commit()
-        open_catalog(base / "Medias")
+        open_catalog(base / "Medias").lock.release()
         with closing(sqlite3.connect(half)) as conn:
             row = conn.execute("SELECT relative_path, title FROM media_items").fetchone()
             assert row == ("Hecho.jpg", "Hecho"), row

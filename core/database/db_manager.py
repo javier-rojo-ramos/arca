@@ -39,10 +39,16 @@ cada tarea apunta cuánto esperó en la cola antes de empezar y cuánto duró: l
 QUEUE_WAIT_LOG_MS o más salen en el registro (DEBUG) con su nombre y cuántos hilos estaban
 ocupados al pedirla, y al cerrar el catálogo ('shutdown') sale un resumen (INFO).
 
+El candado del catálogo (desde la 1.2.0; 'core/catalog/catalog_lock.py', AUD 2.1): el que
+coge 'open_catalog' se le pasa al gestor, que lo suelta en 'shutdown', cuando ya no queda
+ningún hilo usando el archivo. Así otra instancia no puede abrir el catálogo mientras este
+gestor viva.
+
+1.2.0 Recibe el candado del catálogo y lo suelta al cerrar (AUD 2.1).
 1.1.0 Medida de la espera en la cola de cada tarea, con su resumen al cerrar (GEN 15.4).
 """
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 __all__ = [
     "QUEUE_WAIT_LOG_MS",
     "QUEUE_WAIT_SLOW_MS",
@@ -68,6 +74,7 @@ from loguru import logger
 from qtpy.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal, Slot
 
 # Módulos del proyecto
+from core.catalog.catalog_lock import CatalogLock
 from core.catalog.catalog_schema import BUSY_TIMEOUT_SECONDS, configure_connection
 
 # Hilos máximos para la base de datos. En modo WAL varias conexiones pueden LEER
@@ -254,19 +261,29 @@ class CatalogDatabaseManager(QObject):
     Debe crearse y usarse desde el hilo principal.
     """
 
-    def __init__(self, db_path: str | Path, parent: QObject | None = None) -> None:
+    def __init__(
+        self,
+        db_path: str | Path,
+        parent: QObject | None = None,
+        *,
+        lock: CatalogLock | None = None,
+    ) -> None:
         """Prepara el gestor para un catálogo concreto.
 
         Args:
             db_path: Ruta al archivo 'catalogo.db' (debe existir).
             parent: QObject padre (normalmente la ventana principal).
+            lock: El candado del catálogo, ya cogido ('open_catalog'): el gestor lo suelta
+                en 'shutdown' (o aquí mismo, si falla). None = sin candado (las autopruebas).
 
         Raises:
             FileNotFoundError: Si el archivo de base de datos no existe.
         """
         super().__init__(parent)
+        self._lock = lock
         self.db_path = Path(db_path).resolve()
         if not self.db_path.is_file():
+            self._release_lock()
             raise FileNotFoundError(f"No existe la base de datos: {self.db_path}")
 
         # URI de SQLite: 'mode=rw' = lectura/escritura pero SIN crear el archivo
@@ -345,9 +362,17 @@ class CatalogDatabaseManager(QObject):
         self._pool.clear()  # Descarta las tareas que aún no han empezado
         self._pool.waitForDone()  # Espera a las que ya están ejecutándose
         self._pending.clear()  # Ya nadie esperará sus callbacks
+        # Ya no hay ningún hilo usando el catálogo: otra instancia lo puede abrir
+        self._release_lock()
         summary = self.queue_stats.summary()
         if summary:
             logger.info(summary)
+
+    def _release_lock(self) -> None:
+        """Suelta el candado del catálogo, si lo tiene."""
+        if self._lock is not None:
+            self._lock.release()
+            self._lock = None
 
     # -------------------------------------------------------------------------
     # Slots internos (siempre se ejecutan en el hilo principal)
@@ -467,4 +492,22 @@ if __name__ == "__main__":
         assert (sueltas.tasks, sueltas.waited, sueltas.slow) == (1, 0, 0)
         assert QueueStats().summary() == ""
         print(f"Cola: {stats.summary()}")
+
+        # El candado del catálogo: lo tiene el gestor hasta 'shutdown' (y si el gestor no
+        # se puede crear, lo suelta al momento)
+        candado = CatalogLock(ruta_db.parent)
+        assert candado.acquire()
+        con_candado = CatalogDatabaseManager(ruta_db, lock=candado)
+        assert not CatalogLock(ruta_db.parent).acquire()  # otra instancia: no
+        con_candado.shutdown()
+        assert not candado.is_held
+        libre = CatalogLock(ruta_db.parent)
+        assert libre.acquire()
+        try:
+            CatalogDatabaseManager(ruta_db.parent / "no_existe.db", lock=libre)
+        except FileNotFoundError:
+            assert not libre.is_held
+        else:
+            raise AssertionError("debía fallar: la base de datos no existe")
+        print("Candado: del gestor hasta cerrar; suelto si el gestor no se puede crear")
         print("Autoprueba finalizada correctamente.")
