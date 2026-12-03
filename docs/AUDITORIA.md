@@ -35,7 +35,7 @@ Cada hallazgo, con este formato (el número no se reutiliza):
 | # | Bloque | Prioridad | Estado | Revisado (fecha · versión · commit) |
 |---|---|---|---|---|
 | 0 | Línea base | — | Hecho | 03/12/2026 · 26.12 · `cce2210` |
-| 1 | Escritura en los archivos del usuario | Robustez y seguridad | Revisado: 6 hallazgos por decidir | 03/12/2026 · 26.12 · `cce2210` |
+| 1 | Escritura en los archivos del usuario | Robustez y seguridad | Revisado: 6 hallazgos; hecho AUD 1.1, el resto por decidir | 03/12/2026 · 26.12 · `cce2210` |
 | 2 | El catálogo: base de datos, transacciones y trabajos | Robustez | Pendiente | |
 | 3 | Ingesta: recorrer, detectar, metadatos y miniaturas | Rendimiento y robustez | Pendiente | |
 | 4 | Fluidez del hilo principal | Rendimiento | Pendiente | |
@@ -49,7 +49,7 @@ Cada hallazgo, con este formato (el número no se reutiliza):
 
 - **ruff**: sin avisos.
 - **Autopruebas** (`scripts/run_selftests.py`): 184 bien, 0 con fallo, 3 con ventana sin ejecutar (28 s).
-- **Prueba de humo** (`scripts/smoke_main_window.py`): **falla a veces**. Una vez en 40 ejecuciones (en la primera; después, 39 seguidas bien, 30 de ellas en un bucle que se paraba en el primer fallo para guardar la traza), en el paso 9 («Cambiar nombre»: `foto_01.jpg` → `Renombrada.jpg`); la traza no se guardó. En el bloque 1, una causa posible: AUD 1.4.
+- **Prueba de humo** (`scripts/smoke_main_window.py`): **falla a veces**. Una vez en 120 ejecuciones (en la primera; después, 119 seguidas bien, 110 de ellas en bucles que se paraban en el primer fallo para guardar la traza), en el paso 9 («Cambiar nombre»: `foto_01.jpg` → `Renombrada.jpg`); la traza no se guardó. En el bloque 1, una causa posible: AUD 1.4.
 - **Reglas de arquitectura**, comprobadas con búsquedas:
   - `core/` no importa Qt fuera de `core/database/` y `core/workers/`.
   - La interfaz solo usa `sqlite3` en las autopruebas, salvo `controllers/track_detail_controller.py`, que tiene funciones de base de datos (bloque 5).
@@ -67,7 +67,8 @@ Cada hallazgo, con este formato (el número no se reutiliza):
 
 **Hallazgos** (de más a menos importante):
 
-- **AUD 1.1** · Grave · `core/userdata/xmp_writer.py:495` (`_remove_stale_temp`) y `:572` · Por decidir
+- **AUD 1.1** · Grave · `core/userdata/xmp_writer.py:495` (`_remove_stale_temp`) y `:572` · **Hecho** (03/12/2026; `xmp_writer` 1.5.0, `writers` 1.2.1, autoprueba de `sync` 1.14.1): `restore_exiftool_temp` devuelve su nombre al temporal si el original no está, nada más escribir y antes de cada lote; `writers.py`, antes de mirar el archivo y de elegir el sidecar de un RAW; un temporal antiguo solo se borra si el original está. Pendiente de verificar por el autor ([ESTADO.md](ESTADO.md)).
+  **Un caso queda así, decidido por el autor** (03/12/2026, al probarlo; [DECISIONES.md](DECISIONES.md)): el temporal que ya estaba de antes, con la foto marcada ausente (si al recuperarlo seguía bloqueado más de 1 s, o si la aplicación se cerró en ese instante). La escritura salta los ausentes (`is_missing = 0` en `sync._PENDING_SQL`), y la comprobación de disponibilidad (cada 5 s) marca ausente la foto antes de que se escriba. No vuelve sola, aunque el temporal ya no se borra. Se descartó que la comprobación le devolviera el nombre (opción A): «ausente» junto a un `_exiftool_tmp` es la señal de que algo ha pasado, y se arregla a mano ([TRAMPAS.md](TRAMPAS.md)). Con esta decisión, AUD 1.3 gana importancia: hoy, «Sincronizar carpeta» catalogaría el temporal como una foto nueva y la señal se confundiría.
   Qué pasa: en Windows, si ExifTool no puede cambiar su temporal por el original (p. ej., un antivirus tiene abierto el temporal recién escrito), borra el original y lo intenta otra vez; si vuelve a fallar, deja el temporal `archivo_exiftool_tmp` como **única copia** (`exiftool.pl:3627`, «it is all we have left»). Después, la aplicación: con una foto, dice «El archivo no existe», la marca ausente y el temporal se catalogaría como una foto nueva (AUD 1.3); con un sidecar `.xmp`, `_remove_stale_temp` **borra** el temporal a los 10 minutos y crea un sidecar nuevo solo con lo de la aplicación: se pierden los ajustes de revelado de Lightroom. Visto leyendo los dos códigos; no reproducido (hace falta que fallen dos cambios de nombre seguidos).
   Propuesta: si el original no está y su `_exiftool_tmp` sí, devolverle su nombre (es la versión nueva y completa: ExifTool solo llega ahí tras escribirla entera) y apuntarlo en el registro; borrar el temporal solo si el original existe. Pequeño (una función y su caso en la autoprueba).
 

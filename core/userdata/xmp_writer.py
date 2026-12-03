@@ -65,7 +65,14 @@ Medidas de seguridad:
     - Un archivo que falla no afecta a los demás del lote.
     - Si una escritura anterior se cortó y dejó el temporal de ExifTool
       ('foto.jpg_exiftool_tmp'), ExifTool se negaría a escribir para siempre: un temporal
-      de más de 10 minutos se borra (el original nunca llegó a sustituirse: está intacto).
+      de más de 10 minutos se borra, SOLO si el original está (nunca llegó a sustituirse:
+      está intacto).
+    - El temporal como ÚNICA copia: en Windows, si ExifTool no puede cambiar su temporal
+      por el original (p. ej., un antivirus tiene abierto el temporal recién escrito), borra
+      el original, lo intenta otra vez y, si vuelve a fallar, deja el temporal («it is all
+      we have left», exiftool.pl). Ese temporal es la versión nueva y completa: vuelve al
+      nombre del original ('restore_exiftool_temp') nada más escribir y, por si quedó de
+      antes, al empezar cada lote (docs/AUDITORIA.md, AUD 1.1).
     - Una nota del fabricante que ExifTool no sabe reescribir ('[minor] Maker notes could
       not be parsed': la de los DNG de los drones DJI, con sus offsets mal) le impide
       escribir. Si es el ÚNICO problema del archivo, se reintenta con '-m': ExifTool copia
@@ -76,6 +83,9 @@ Rendimiento: arrancar ExifTool tarda unos cientos de milisegundos, así que cada
 de archivos se escribe con UNA sola llamada ('-execute' separa los archivos dentro de
 la misma llamada) y se lee con otra antes y otra después.
 
+1.5.0 El temporal de ExifTool que queda como única copia del archivo vuelve a su nombre
+      ('restore_exiftool_temp'; AUD 1.1); antes, el de un sidecar se borraba a los 10
+      minutos (con los ajustes de Lightroom) y el de una foto la dejaba ausente.
 1.4.0 Reintento con '-m' de los archivos cuyo único error es la nota del fabricante que
       ExifTool no sabe reescribir (los DNG de los drones DJI no se podían escribir).
 1.3.1 Solo conoce los campos editables con etiqueta XMP (los demás, como la actividad de
@@ -96,7 +106,7 @@ Prueba rápida (necesita ExifTool instalado; trabaja sobre archivos de prueba te
     python -m core.userdata.xmp_writer
 """
 
-__version__ = "1.4.0"
+__version__ = "1.5.0"
 __all__ = [
     "XMP_READ_TAGS",
     "XmpUserDataWriter",
@@ -104,10 +114,12 @@ __all__ = [
     "XmpWriteRequest",
     "edited_values_from_tags",
     "keyword_paths_from_tags",
+    "restore_exiftool_temp",
     "user_values_from_tags",
 ]
 
 # Librerías estándar
+import os
 import re
 import subprocess
 import tempfile
@@ -211,8 +223,18 @@ _WRITE_BATCH_SIZE = 25
 # DNG grandes en una unidad de red pueden tardar)
 _WRITE_TIMEOUT_SECONDS = 600.0
 
+# El temporal en el que ExifTool escribe un archivo: 'foto.jpg' -> 'foto.jpg_exiftool_tmp'
+_EXIFTOOL_TEMP_SUFFIX = "_exiftool_tmp"
+
 # Antigüedad a partir de la cual un temporal de ExifTool se considera abandonado
 _STALE_TEMP_SECONDS = 600.0
+
+# Devolver su nombre a un temporal que quedó como única copia: intentos si está en uso un
+# momento (el antivirus que se lo impidió a ExifTool puede seguir con él) y la espera entre
+# ellos. Errores de Windows que pueden ser de un momento: acceso denegado, en uso, bloqueado
+_RESTORE_ATTEMPTS = 10
+_RESTORE_WAIT = 0.1  # segundos
+_TRANSIENT_WINERRORS: frozenset[int] = frozenset({5, 32, 33})
 
 # Marca que se escribe en la salida de errores antes de cada archivo, para saber a qué
 # archivo pertenece cada mensaje de ExifTool
@@ -492,17 +514,65 @@ def _matches(tags: Mapping[str, Any], wanted: Mapping[str, Any]) -> bool:
     return True
 
 
-def _remove_stale_temp(path: Path) -> None:
-    """Borra el temporal que deja ExifTool si una escritura anterior se cortó.
+def _exiftool_temp(path: Path) -> Path:
+    """El temporal en el que ExifTool escribe 'path' ('foto.jpg' -> 'foto.jpg_exiftool_tmp')."""
+    return path.with_name(path.name + _EXIFTOOL_TEMP_SUFFIX)
 
-    ExifTool escribe en 'archivo_exiftool_tmp' y solo al final lo cambia por el original;
-    si se corta (cierre, apagado, tiempo agotado), el temporal se queda y ExifTool ya no
-    escribe ese archivo nunca más ("Temporary file already exists"). El original sigue
-    intacto. Solo se borra si tiene más de unos minutos (no es de una escritura en curso).
+
+def restore_exiftool_temp(path: Path) -> bool:
+    """Si 'path' no está y su temporal de ExifTool sí, devuelve al temporal su nombre.
+
+    Ese temporal es la única copia del archivo (ver «El temporal como ÚNICA copia» en la
+    cabecera): la versión nueva y completa, porque ExifTool solo intenta cambiarlo por el
+    original después de escribirlo entero. Nunca sustituye un archivo que exista. Si el
+    temporal está en uso un momento, se reintenta; si no se puede, se queda como está
+    (nunca se borra) y se intentará en la próxima escritura.
+
+    Returns:
+        True si el archivo vuelve a estar en su sitio.
     """
-    temp = path.with_name(path.name + "_exiftool_tmp")
+    temp = _exiftool_temp(path)
+    for attempt in range(1, _RESTORE_ATTEMPTS + 1):
+        try:
+            if path.exists() or not temp.is_file():
+                return False
+            os.rename(temp, path)  # en Windows, falla si 'path' existe: nunca lo sustituye
+        except OSError as error:
+            transient = getattr(error, "winerror", None) in _TRANSIENT_WINERRORS
+            if transient and attempt < _RESTORE_ATTEMPTS:
+                time.sleep(_RESTORE_WAIT)
+                continue
+            logger.error(
+                f"No se pudo devolver su nombre a «{temp}», la única copia de «{path.name}»: {error}"
+            )
+            return False
+        logger.warning(
+            f"«{path}» no estaba y su temporal de ExifTool sí (la versión nueva, completa): "
+            "vuelve a su nombre"
+        )
+        return True
+    return False
+
+
+def _tidy_temp(path: Path) -> None:
+    """Lo que quedó de una escritura anterior de ExifTool en 'path', antes de escribirlo.
+
+    - Sin el original y con su temporal: el temporal es la única copia y vuelve a su
+      nombre ('restore_exiftool_temp').
+    - Con el original y un temporal de hace más de unos minutos (no es de una escritura en
+      curso): es de una escritura cortada (cierre, apagado, tiempo agotado) y el original
+      está intacto. Se borra: si no, ExifTool no volvería a escribir ese archivo ("Temporary
+      file already exists").
+    """
+    if restore_exiftool_temp(path):
+        return
+    temp = _exiftool_temp(path)
     try:
-        if temp.is_file() and time.time() - temp.stat().st_mtime > _STALE_TEMP_SECONDS:
+        if (
+            path.exists()
+            and temp.is_file()
+            and time.time() - temp.stat().st_mtime > _STALE_TEMP_SECONDS
+        ):
             temp.unlink()
             logger.warning(f"Borrado un temporal antiguo de ExifTool: {temp}")
     except OSError as error:
@@ -561,6 +631,10 @@ class XmpUserDataWriter:
 
     def _write_batch(self, batch: list[XmpWriteRequest]) -> list[XmpWriteOutcome]:
         """Lee, escribe lo que haga falta y comprueba un lote de archivos."""
+        # 0. Lo que quedó de una escritura anterior de ExifTool (antes de ver qué existe)
+        for request in batch:
+            _tidy_temp(request.path)
+
         # 1. Valores actuales. Un sidecar que aún no existe no tiene ninguno.
         existing = [request.path for request in batch if request.path.exists()]
         before = self._read(existing)
@@ -581,7 +655,6 @@ class XmpUserDataWriter:
                 results[index] = XmpWriteOutcome(request, ok=False, message="El archivo no existe")
                 continue
 
-            _remove_stale_temp(request.path)
             args = _arguments_for(request, tags, creating=not request.path.exists())
             if not args:
                 results[index] = XmpWriteOutcome(request, ok=True)  # ya los tenía
@@ -625,6 +698,10 @@ class XmpUserDataWriter:
         messages = self._run_write(
             [(request.path, args) for _, request, args in entries], ignore_minor=ignore_minor
         )
+        # Si ExifTool no pudo cambiar su temporal por el original, puede haberlo dejado como
+        # única copia: vuelve a su nombre, y lo escrito se comprueba igual al releer
+        for _, request, _ in entries:
+            restore_exiftool_temp(request.path)
         after = self._read([request.path for _, request, _ in entries if request.path.exists()])
         results: dict[int, XmpWriteOutcome] = {}
         for position, (index, request, _) in enumerate(entries):
@@ -767,7 +844,6 @@ def _only_maker_notes_error(message: str) -> bool:
 if __name__ == "__main__":
     # Autoprueba con ExifTool real sobre archivos temporales (no toca nada tuyo).
     # Ejecutar desde la raíz del proyecto:  python -m core.userdata.xmp_writer
-    import os
     import sys
 
     from PIL import Image
@@ -1057,7 +1133,48 @@ if __name__ == "__main__":
             assert image.size == (2, 2) and image.getpixel((1, 1)) == (200, 50, 50)
         print("Nota del fabricante dañada: se escribe con '-m'; la imagen, intacta")
 
-    # 10. Detalles sin ExifTool: números como texto, saltos de línea y avisos menores
+        # 10. El temporal de ExifTool como ÚNICA copia (AUD 1.1)
+        #   a) Nada más escribir: ExifTool no pudo cambiarlo por el original (en Windows, con
+        #      el original ya borrado). Vuelve a su nombre y lo escrito cuenta
+        class LosingRenameWriter(XmpUserDataWriter):
+            """Como ExifTool cuando no puede cambiar su temporal por el original."""
+
+            def _run_write(
+                self, items: list[tuple[Path, list[str]]], *, ignore_minor: bool = False
+            ) -> dict[int, str]:
+                messages = super()._run_write(items, ignore_minor=ignore_minor)
+                for position, (path, _args) in enumerate(items):
+                    path.rename(_exiftool_temp(path))
+                    messages[position] = f"Warning: Error renaming temporary file to {path}"
+                return messages
+
+        lone = folder / "sola.jpg"
+        Image.new("RGB", (32, 24), "green").save(lone)
+        outcome = LosingRenameWriter(runner).write([req(lone, 4, 1, "green")])[0]
+        assert outcome.ok and outcome.written, outcome
+        assert lone.exists() and not _exiftool_temp(lone).exists()
+        assert user_values_from_tags(read_tags(lone)) == {"rating": 4, "flag": 1, "color_label": "green"}
+        #   b) De una escritura anterior, aunque sea antiguo: vuelve a su nombre (no se borra)
+        lone.rename(_exiftool_temp(lone))
+        os.utime(_exiftool_temp(lone), (old, old))
+        again = writer.write([req(lone, 4, 1, "green")])[0]
+        assert again.ok and not again.written and lone.exists(), again  # ya lo tenía
+        #   c) Un sidecar con los ajustes de Lightroom: vuelve entero (antes se borraba y se
+        #      creaba otro solo con lo de la aplicación)
+        develop = folder / "IMG_0002.xmp"
+        exiftool("-XMP-crs:Exposure2012=0.5", "-XMP-xmp:Rating=1", str(develop))
+        develop.rename(_exiftool_temp(develop))
+        os.utime(_exiftool_temp(develop), (old, old))
+        kept = writer.write([req(develop, 2, 0, None)])[0]
+        assert kept.ok and kept.written and not _exiftool_temp(develop).exists(), kept
+        exposure = runner.read([develop], tags=["XMP-crs:Exposure2012"])[develop].tags
+        assert exposure.get("XMP-crs:Exposure2012") == 0.5, exposure
+        assert read_tags(develop)["XMP-xmp:Rating"] == 2
+        #   d) Sin temporal, o con el original en su sitio, no hace nada
+        assert not restore_exiftool_temp(lone) and not restore_exiftool_temp(folder / "no.jpg")
+        print("Temporal de ExifTool como única copia: vuelve a su nombre (foto y sidecar)")
+
+    # 11. Detalles sin ExifTool: números como texto, saltos de línea y avisos menores
     assert _same_text("1.5", "1.50") and _same_text("7", "007") and not _same_text("1.5", "1,5")
     assert not _same_text(None, "1") and _same_text(None, None)
     assert _argument_line("-XMP-dc:Title=Una") == "-XMP-dc:Title=Una"

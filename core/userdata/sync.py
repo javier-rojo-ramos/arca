@@ -55,6 +55,8 @@ Dos sentidos:
          archivo, el procesador con 'folder_file_edits'. En los formatos con XMP, los
          escribe el procesador como cualquier metadato extraído (salvo lo pendiente).
 
+1.14.1 Autoprueba: una foto que quedó solo como temporal de ExifTool vuelve a su nombre y
+       se escribe (AUD 1.1).
 1.14.0 El año de las canciones (MUS 7.1a): lo editado del '.arca.json' de un campo de
        'media_items' que es solo de algunos tipos se aplica solo en ellos, con las
        columnas que van con él (su precisión). Autoprueba: el año de un MP3, de ida y
@@ -103,7 +105,7 @@ Prueba rápida (desde la raíz del proyecto; la parte de XMP necesita ExifTool):
     python -m core.userdata.sync
 """
 
-__version__ = "1.14.0"
+__version__ = "1.14.1"
 __all__ = [
     "SCAN_STAGE_USERDATA",
     "FolderFileCache",
@@ -1108,6 +1110,20 @@ if __name__ == "__main__":
         write_pending_user_data(rebuilt)
         assert pending(rebuilt) == 0
         print("Cambio pendiente protegido frente a la relectura, y escrito después")
+
+        # --- 4b. La foto que quedó solo como temporal de ExifTool (AUD 1.1) ------------
+        # (lo que deja ExifTool en Windows si no puede cambiar su temporal por el original)
+        photo = library / "foto.jpg"
+        update_user_field(rebuilt, [ids_rebuilt["foto.jpg"]], "rating", 2)
+        rebuilt.commit()
+        photo.rename(library / "foto.jpg_exiftool_tmp")
+        lost = write_pending_user_data(rebuilt)
+        assert lost.written == 1 and lost.failed == 0 and pending(rebuilt) == 0, lost.summary()
+        assert photo.exists() and tags_of(photo)["XMP-xmp:Rating"] == 2
+        update_user_field(rebuilt, [ids_rebuilt["foto.jpg"]], "rating", 5)  # como estaba
+        rebuilt.commit()
+        write_pending_user_data(rebuilt)
+        print("Foto que quedó solo como temporal de ExifTool: vuelve a su nombre y se escribe")
 
         # --- 5. Otro programa cambia los archivos: al reescanear, manda el archivo ----
         command = runner.command

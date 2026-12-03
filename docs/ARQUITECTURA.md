@@ -287,7 +287,7 @@ core/
     policy.py                        ► destino de cada formato: XMP incrustado, sidecar .xmp o archivo de carpeta; y las preguntas a un destino (uses_xmp, has_folder_entry, folder_file_fields, waits_for_first_read): no preguntar «¿es FOLDER_FILE?»
     editable_fields.py               ► metadatos descriptivos editables: columna, bit de pendiente, etiquetas XMP y antiguas, clave del .arca.json
     folder_file.py                     Archivo de carpeta '.arca.json' (lectura, escritura atómica, copia .bak)
-    xmp_writer.py                      Escritura en XMP con ExifTool (solo los campos pendientes; comprueba releyendo); el GPS, también en el EXIF
+    xmp_writer.py                      Escritura en XMP con ExifTool (solo los campos pendientes; comprueba releyendo); el GPS, también en el EXIF; el temporal de ExifTool que queda como única copia, de vuelta a su nombre (restore_exiftool_temp)
     writers.py                         UserDataWriter (la interfaz de un escritor), WriteItem, FolderFileWriter (.arca.json) y XmpFileWriter (ExifTool); split_items (un archivo entre el escritor de su formato y el .arca.json) y default_writers. AQUÍ se añade un escritor nuevo
     audio_writer.py                    AudioFileWriter: las etiquetas de las canciones (hoy, MP3) en la cola de escritura, con write_tags y la etiqueta preferida de las Opciones (MUS 6.2b)
     audio_fields.py                    AUDIO_TAG_COLUMNS (columna del catálogo → campo de la etiqueta) y tag_changes (lo pendiente, para write_tags)

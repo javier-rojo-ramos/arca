@@ -43,6 +43,9 @@ Reglas que cumple todo escritor (CLAUDE.md, «Archivos del usuario»): solo camb
 pedidos ('WriteItem.wanted': los pendientes), conserva lo que no conoce, comprueba lo escrito
 y nunca deja un archivo a medias.
 
+1.2.1 XMP: antes de mirar el archivo (o de elegir el sidecar de un RAW), el temporal de
+      ExifTool que quedó como única copia vuelve a su nombre ('restore_exiftool_temp',
+      AUD 1.1); antes, la foto contaba como «no existe».
 1.2.0 El escritor de las etiquetas de las canciones ('audio_writer.AudioFileWriter', destino
       AUDIO_TAGS) en 'default_writers', con la etiqueta preferida de los MP3 de las
       Opciones ('preferred_mp3'); 'WriteItem.reread' (MUS 6.2b).
@@ -56,7 +59,7 @@ Prueba (la de 'sync.py' los ejercita de ida y vuelta; necesita ExifTool):
     python -m core.userdata.sync
 """
 
-__version__ = "1.2.0"
+__version__ = "1.2.1"
 __all__ = [
     "USER_COLUMNS",
     "FolderFileWriter",
@@ -102,7 +105,7 @@ from core.userdata.folder_file import (
     write_folder_file,
 )
 from core.userdata.policy import UserDataDestination, sidecar_path_for_writing
-from core.userdata.xmp_writer import XmpUserDataWriter, XmpWriteRequest
+from core.userdata.xmp_writer import XmpUserDataWriter, XmpWriteRequest, restore_exiftool_temp
 
 # Columnas de los datos del usuario que se sincronizan (mismo orden en todo el paquete)
 USER_COLUMNS: tuple[str, ...] = ("rating", "flag", "color_label")
@@ -252,6 +255,9 @@ def _write_xmp_items(
     targets: list[WriteItem] = []
     before: dict[int, os.stat_result | None] = {}  # estado del destino antes de escribir
     for item in items:
+        # Si una escritura anterior dejó el temporal de ExifTool como única copia, vuelve a
+        # su nombre antes de mirar el archivo (AUD 1.1; en un RAW, no hace nada: no se escribe)
+        restore_exiftool_temp(item.path)
         try:
             original = item.path.stat()
         except FileNotFoundError:
@@ -262,6 +268,10 @@ def _write_xmp_items(
             continue
 
         if item.destination is UserDataDestination.XMP_SIDECAR:
+            # Lo mismo con sus sidecars, antes de elegir en cuál se escribe (si no, con el
+            # suyo perdido, se crearía otro). En Windows, '.xmp' vale también por '.XMP'
+            for sidecar in (item.path.with_suffix(".xmp"), Path(f"{item.path}.xmp")):
+                restore_exiftool_temp(sidecar)
             target = sidecar_path_for_writing(item.path)
             try:
                 before[item.media_id] = target.stat()
