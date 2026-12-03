@@ -36,7 +36,7 @@ Cada hallazgo, con este formato (el número no se reutiliza):
 |---|---|---|---|---|
 | 0 | Línea base | — | Hecho | 03/12/2026 · 26.12 · `cce2210` |
 | 1 | Escritura en los archivos del usuario | Robustez y seguridad | Revisado: 6 hallazgos; hechos AUD 1.1 a 1.5; AUD 1.6 aplazado | 03/12/2026 · 26.12 · `cce2210` |
-| 2 | El catálogo: base de datos, transacciones y trabajos | Robustez | Pendiente | |
+| 2 | El catálogo: base de datos, transacciones y trabajos | Robustez | Revisado: 8 hallazgos, por decidir | 03/12/2026 · 26.12 · `4a54a1e` |
 | 3 | Ingesta: recorrer, detectar, metadatos y miniaturas | Rendimiento y robustez | Pendiente | |
 | 4 | Fluidez del hilo principal | Rendimiento | Pendiente | |
 | 5 | Capas y acoplamiento | Modularidad | Pendiente | |
@@ -84,7 +84,7 @@ Cada hallazgo, con este formato (el número no se reutiliza):
   Qué pasa: renombrar y mover usan `os.rename` sin reintentar: si Windows tiene el archivo en uso un instante (antivirus, indexador, la vista individual a 1:1), falla con `WinError 32` y el usuario ve «No se pudo mover». El motor de audio (`tag_writer._replace`) y la caché de miniaturas sí reintentan esos errores. Puede ser la causa del fallo intermitente de la prueba de humo (sin confirmar: no se guardó la traza).
   Propuesta: los mismos reintentos (errores 5, 32 y 33, unas décimas de segundo), con una sola función para todos (ver el bloque 6: la escritura atómica, repetida). Pequeño.
 
-- **AUD 1.5** · Opcional · `core/audio/tag_writer.py:181`, `core/catalog/cover_export.py` (`save_cover_file`) · **Hecho** (03/12/2026; `tag_writer` 1.5.1, `cover_export` 1.0.1): el temporal de una canción se fuerza al disco (`_flush_to_disk`) tras comprobarlo y antes de mirar si el original ha cambiado y sustituirlo; el de la carátula extraída, al escribirlo. Si no se puede, la canción queda como estaba (autoprueba de `tag_writer`, apartado 12)
+- **AUD 1.5** · Opcional · `core/audio/tag_writer.py:181`, `core/catalog/cover_export.py` (`save_cover_file`) · **Hecho** (03/12/2026; `tag_writer` 1.5.1, `cover_export` 1.0.1): el temporal de una canción se fuerza al disco (`_flush_to_disk`) tras comprobarlo y antes de mirar si el original ha cambiado y sustituirlo; el de la carátula extraída, al escribirlo. Si no se puede, la canción queda como estaba (autoprueba de `tag_writer`, apartado 12). **Verificado** por el autor el 03/12/2026.
   Qué pasa: el temporal de una canción no se fuerza al disco (`fsync`) antes de sustituir el original: un corte de luz justo después de escribir podría dejar la canción con su nombre y el contenido sin llegar al disco. El `.arca.json` sí lo hace. Las fotos (ExifTool) tienen el mismo riesgo y no se puede cambiar desde aquí.
   Propuesta: `os.fsync` del temporal antes de sustituir (y en `save_cover_file`). Pequeño; algo más lento en discos mecánicos.
 
@@ -110,9 +110,51 @@ Cada hallazgo, con este formato (el número no se reutiliza):
 
 **Qué se busca**: cancelar un trabajo o cerrar el catálogo con tareas en marcha; una migración que falla a medias; el mismo catálogo abierto dos veces (dos ventanas o dos equipos); las transacciones de los trabajos (lotes, `cancel_event`, lo que queda si fallan); la regla de la conexión como primer parámetro y sin `commit`; los errores que se tragan sin decir nada.
 
-**Candidatos vistos al planificar**: ninguno concreto.
+**Revisado**: 03/12/2026 · 26.12 · `4a54a1e`. Leídos el gestor de la base de datos, el de los trabajos, la apertura y las migraciones, el cierre del catálogo (`_close_catalog`, `job_coordinator.detach`) y las transacciones de los trabajos (metadatos, miniaturas, añadir carpeta, eliminar, escribir, mover, disponibilidad). Comprobado con guiones aparte: lo que hace SQLite con la URI de una ruta de red y con una migración que rehace una tabla. Mirados los 20 registros de la aplicación que hay (ningún «database is locked»).
 
-**Hallazgos**: todavía ninguno.
+**Hallazgos** (de más a menos importante):
+
+- **AUD 2.1** · Grave · `core/catalog/catalog_opener.py:66`, `core/database/db_manager.py:257` · Por decidir
+  Qué pasa: nada impide abrir el mismo catálogo en dos ventanas de la aplicación a la vez. SQLite lo aguanta en un mismo equipo, pero la aplicación no: cada ventana lanza sus trabajos sobre lo pendiente del catálogo común, así que las dos pueden escribir a la vez en el mismo archivo. En una canción, las dos usan el mismo temporal (`.cancion.mp3.arca.tmp`): en Windows, lo peor es que una sustituya el original por la copia sin editar de la otra y dé lo editado por escrito (se pierde la edición sin aviso); en macOS y Linux podría quedar la canción a medias. Además, cada ventana repite el trabajo de la otra (metadatos, miniaturas) y no ve lo que cambia la otra.
+  Propuesta: un candado en la carpeta del catálogo (`catalogo.lock`, con el bloqueo del sistema: `msvcrt.locking` en Windows y `fcntl.flock` en macOS y Linux, que el sistema suelta solo si la aplicación se cierra mal; sin Qt, en `core/catalog/`). Si ya está cogido, un aviso del tipo «Este catálogo ya está abierto en otra ventana de Arca Media» y no se abre. El texto, el autor. Pequeño.
+
+- **AUD 2.2** · Mejora · `core/database/db_manager.py:268` · Por decidir
+  Qué pasa: un catálogo en una unidad de red se abre (`open_catalog` usa la ruta tal cual), pero después fallan todas las consultas con «invalid uri authority»: `Path.resolve()` convierte la letra de una unidad mapeada en su ruta UNC (`\\servidor\fotos\...`) y la URI que se da a SQLite lleva el servidor como «autoridad», que SQLite no admite (comprobado). Y aunque se arreglara la URI, SQLite no garantiza el modo WAL en una unidad de red (necesita memoria compartida entre procesos de un mismo equipo); con dos equipos a la vez, el catálogo se podría dañar. Lightroom, por lo mismo, no abre catálogos en unidades de red.
+  Propuesta: al crear o abrir un catálogo, si está en una unidad de red (`is_network_path`, que ya existe), no abrirlo y decir por qué, con un texto claro. Así se evita también el caso de dos equipos. Si el autor prefiere permitirlo (un solo equipo), arreglar la URI (`file:////servidor/...`) y avisar del riesgo. Pequeño.
+
+- **AUD 2.3** · Mejora · `core/catalog/catalog_schema.py:733` y `:784` · Por decidir
+  Qué pasa: las migraciones se aplican con las claves foráneas activas (`configure_connection`) y `PRAGMA foreign_keys` no se puede cambiar dentro de su transacción. La forma de SQLite de cambiar una columna o una restricción es rehacer la tabla (crear otra, copiar, borrar la vieja, renombrar). Con las claves activas, borrar la vieja borra en cascada todo lo que cuelga de ella: comprobado al rehacer `storage_locations`, que dejó vacías `media_items`, `photo_details` y `collection_items`. Hoy ninguna migración lo hace (las siete añaden o quitan columnas y tablas), pero la primera que lo haga vaciaría el catálogo del autor al abrirlo.
+  Propuesta: `apply_migrations` desactiva las claves foráneas antes de migrar (fuera de la transacción), comprueba `PRAGMA foreign_key_check` antes de confirmar cada migración (si algo no cuadra, la deshace) y las vuelve a activar. Con una autoprueba que rehace una tabla y conserva lo que cuelga de ella, y una línea en `TRAMPAS.md`. Pequeño.
+
+- **AUD 2.4** · Mejora · `core/catalog/catalog_opener.py:94` · Por decidir
+  Qué pasa: un catálogo de una versión anterior se migra sin copia de seguridad. Una migración que falla se deshace sola (cada una va en su transacción), pero una que «sale bien» y hace algo mal (un fallo en la copia de los datos, como la de `folders` en la 6) no tiene vuelta atrás, y lo que solo está en el catálogo (colecciones, carpetas, lo pendiente de escribir) se perdería.
+  Propuesta: antes de aplicar las migraciones a un catálogo existente, una copia con la API de copia de SQLite junto al catálogo (p. ej. `catalogo.v7.bak`, la versión de la que viene). Cuántas se guardan y dónde, el autor (ver la copia de seguridad prevista en `CAT 7`). Pequeño.
+
+- **AUD 2.5** · Mejora · `controllers/folder_import.py:164` y `:221` · Por decidir
+  Qué pasa: eliminar, mover y cambiar la carátula no empiezan mientras se añade una carpeta, pero al revés no se comprueba: «Añadir carpeta» y «Sincronizar carpeta» empiezan aunque se estén moviendo o eliminando archivos. Si se sincroniza la carpeta que se está moviendo, el recorrido puede ver los archivos ya en su sitio nuevo antes de que el catálogo lo sepa: los da de alta como nuevos (fichas repetidas) y el resumen ofrece quitar los «ausentes», que son los mismos archivos con sus colecciones.
+  Propuesta: que `request_add` y `request_sync` miren antes `busy_reason` (el aviso ya existe: «Hay un trabajo en marcha: …»). Pequeño.
+
+- **AUD 2.6** · Opcional · `core/file_ops/moves.py:710` y `:1200`, `core/catalog/catalog_schema.py:736` · Por decidir
+  Qué pasa: el registro de operaciones se confirma antes de tocar el disco, pero con `synchronous = NORMAL` (modo WAL) una confirmación no llega al disco hasta un rato después. Si se va la luz justo después de mover, el disco puede tener el cambio de nombre y el catálogo no tener la nota: el archivo sale ausente y, al sincronizar, entra como nuevo (sin sus colecciones). Un cierre de la aplicación no tiene este problema, solo un corte del equipo.
+  Propuesta: confirmar esa nota con `PRAGMA synchronous = FULL` (y volver a `NORMAL`). Es una nota por operación, no por archivo: no se nota. Pequeño.
+
+- **AUD 2.7** · Opcional · `core/catalog/availability.py:159` · Por decidir
+  Qué pasa: la comprobación de cada 5 s salta las carpetas mientras hay una operación con archivos a medias, pero no los archivos: si lee la ruta antigua justo antes de que se mueva el archivo, lo marca ausente ya en su ruta nueva. Se arregla solo a los 5 s, pero mientras tanto sale el círculo naranja, la escritura lo salta y «Quitar archivos ausentes» lo quitaría.
+  Propuesta: marcarlo ausente solo si su ruta sigue siendo la que se miró (`AND relative_path = ?`). Una línea.
+
+- **AUD 2.8** · Opcional · `core/database/db_manager.py:345` · Por decidir
+  Qué pasa: al cerrar el catálogo, `shutdown` descarta lo que está en la cola sin empezar. Si los 4 hilos estuvieran ocupados (añadir una carpeta, metadatos, miniaturas y la comprobación de disponibilidad), un cambio del usuario hecho justo antes de cerrar (unas estrellas) se perdería. Muy improbable: los registros no muestran ninguna espera en la cola.
+  Propuesta: no descartar la cola (los trabajos ya cancelados terminan al empezar). Pero «Añadir carpeta» dejaría dada de alta la carpeta aunque no se recorra. Recomiendo dejarlo como está.
+
+**Revisado sin hallazgos**:
+- `db_manager`: una conexión por tarea, `commit` al terminar y `rollback` si falla; las respuestas llegan al hilo principal por señales, y las que llegan tarde tras cerrar el catálogo se ignoran (`_pending` se vacía). Las 44 llamadas a `execute_async` de la interfaz tienen su `on_error`.
+- Los trabajos largos (metadatos, miniaturas, añadir carpeta, eliminar, escribir): leen los archivos sin transacción abierta y guardan cada lote en una transacción corta; la cancelación, entre lote y lote. Lo que lee y después escribe abre la transacción con `BEGIN IMMEDIATE` (así no falla por otro que escribió entre medias).
+- La regla de la conexión como primer parámetro y sin `commit`: se cumple (los `commit` fuera de los trabajos están en las autopruebas).
+- Las migraciones: cada una, con su `user_version`, en una sola transacción; se rechaza un catálogo más nuevo o ajeno.
+- La cola de los 4 hilos: en los 20 registros, ninguna tarea esperó 100 ms o más.
+- Los errores que se tragan en `core/catalog/`: solo los esperados (un texto que no es un número) o en las autopruebas.
+
+**Riesgos aceptados**: con `synchronous = NORMAL`, un corte de luz puede perder las últimas confirmaciones (unos segundos de cambios), pero el catálogo no se daña; lo que se pierde de los datos del usuario se vuelve a escribir o a leer del archivo (salvo el registro de operaciones: AUD 2.6). Cerrar la aplicación espera al lote en curso de cada trabajo (un lote de ExifTool, unos segundos como mucho): se mira en el bloque 4.
 
 ## 3. Ingesta: recorrer, detectar, metadatos y miniaturas
 
