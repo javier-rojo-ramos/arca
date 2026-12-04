@@ -53,7 +53,7 @@ Resultado por archivo: **leído** (se borra su error previo) · **falla** (error
 
 1. `default_registry()`: orígenes disponibles (Pillow; HEIC si hay `pillow-heif` o `pi-heif`; RAW si ExifTool funciona; desde `MUS 3.1`, la carátula de las canciones, con mutagen).
 2. Cuenta y pide los pendientes (definición en la [MODELO_DE_DATOS.md](MODELO_DE_DATOS.md)) por `id`, en lotes de **48**.
-3. Cada lote se genera en un grupo de hasta 4 hilos, **sin transacción abierta**: `generate_thumbnails` por archivo (origen → imagen derecha → sRGB → escalera → caché). Solo el hilo del trabajo escribe en la BD.
+3. Cada lote se genera en un grupo de hilos (4 o, en los equipos con más de 8 núcleos lógicos, la mitad, hasta 8: `_default_workers`, AUD 3.3), **sin transacción abierta**: `generate_thumbnails` por archivo (origen → imagen derecha → sRGB → escalera → caché). Solo el hilo del trabajo escribe en la BD.
 4. `_write_outcomes` (transacción corta, `commit` por lote): `thumbnail_status`, `thumbnail_mtime_ns`, `thumbnail_version`, `thumbnail_source` y `scan_errors` (fase `thumbnail`).
 5. Progreso y cancelación igual que en los metadatos; el resultado (`ThumbnailJobResult`) incluye `generated_ids` para refrescar tarjetas.
 

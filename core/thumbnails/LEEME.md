@@ -48,7 +48,7 @@ y sustituye todos los tamaños. Es seguro repetirla y llamarla desde varios hilo
 
 ```
 add_folder → process_pending_metadata → generate_pending_thumbnails     (encadenados en el controlador)
-                                              │  lotes de 48 · grupo de hasta 4 hilos · un commit por lote
+                                              │  lotes de 48 · grupo de 4 a 8 hilos · un commit por lote
                                               ▼
                           media_items: thumbnail_status (0 pendiente · 1 lista · 2 error),
                           thumbnail_mtime_ns, thumbnail_version, thumbnail_source;  scan_errors (fase 'thumbnail')
