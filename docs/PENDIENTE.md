@@ -61,7 +61,7 @@ Las de vídeo y las carátulas de audio, en `VID 4` y `MUS 3`.
 - **GEN 4.2** `rawpy`: RAW sin vista previa o con una pequeña; también para el 1:1 de la vista individual, que hoy en un RAW es su mayor vista previa (en un DNG de Lightroom, a veces de solo 1024 px).
 - **GEN 4.3** Limpiar los huérfanos de la caché y comprobar que los archivos existen.
 - **GEN 4.4** Insignia «editada en Lightroom» a partir de `XMP-crs:HasCrop` / `HasSettings` (y, opcional, aplicar solo el recorte cuando `CropAngle` sea 0).
-- **GEN 4.5** Solo si el espacio llegara a importar (hoy ≈ 38 % de los originales): el tamaño de 2560 solo a demanda y, después, WebP en los dos tamaños grandes; las dos cosas obligan a subir `THUMBNAIL_VERSION`. Medir antes cuánto pesa cada `cache/photo/<tamaño>`.
+- **GEN 4.5** Solo si el espacio llegara a importar (hoy ≈ 38 % de los originales): el tamaño de 2560 solo a demanda y, después, WebP en los dos tamaños grandes; las dos cosas obligan a subir `THUMBNAIL_VERSION`. **Medido** el 04/12/2026 (auditoría, bloque 3): la caché de fotos del autor ocupa 13 GB para 37 GB de originales (35 %); el tamaño de 2560 es el 78 % de ella y dos tercios del tiempo de generar las miniaturas (sin él, 17 ms por foto en lugar de 50, con 4 hilos).
 
 ### Fase GEN 5 — Empaquetado
 
@@ -88,7 +88,7 @@ De [MOD_TRACKS.md](MOD_TRACKS.md) §10, «Después (sin fecha)»:
 
 ### Fase GEN 10 — Optimizaciones (cuando se midan)
 
-Pedir a ExifTool solo las etiquetas necesarias, `-stay_open` o varios procesos; un grupo de hilos propio para los trabajos (hoy comparten los 4 del gestor de BD: metadatos o escritura, miniaturas y añadir carpeta pueden ocupar 3 a la vez); más índices (p. ej. por valoración).
+Pedir a ExifTool solo las etiquetas necesarias, `-stay_open` o varios procesos; un grupo de hilos propio para los trabajos (hoy comparten los 4 del gestor de BD: metadatos o escritura, miniaturas y añadir carpeta pueden ocupar 3 a la vez); más índices (p. ej. por valoración). **Medido** el 04/12/2026 (auditoría, bloque 3, con 200 fotos del autor): `-stay_open` ahorra un 5 % de la lectura de metadatos y pedir solo 12 etiquetas, un 27 % de lo que tarda ExifTool (con la lista real, menos): no compensan por ahora. Lo más lento de la ingesta son las miniaturas ([AUDITORIA.md](AUDITORIA.md), AUD 3.3, y `GEN 4.5`).
 
 ### Preparar el crecimiento (`GEN 15` a `GEN 19`)
 

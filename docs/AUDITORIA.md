@@ -37,7 +37,7 @@ Cada hallazgo, con este formato (el número no se reutiliza):
 | 0 | Línea base | — | Hecho | 03/12/2026 · 26.12 · `cce2210` |
 | 1 | Escritura en los archivos del usuario | Robustez y seguridad | Revisado: 6 hallazgos; hechos y verificados AUD 1.1 a 1.5; AUD 1.6 aplazado | 03/12/2026 · 26.12 · `cce2210` |
 | 2 | El catálogo: base de datos, transacciones y trabajos | Robustez | Revisado: 8 hallazgos; hechos y verificados AUD 2.1 a 2.7; AUD 2.8 descartado | 03/12/2026 · 26.12 · `4a54a1e` |
-| 3 | Ingesta: recorrer, detectar, metadatos y miniaturas | Rendimiento y robustez | Pendiente | |
+| 3 | Ingesta: recorrer, detectar, metadatos y miniaturas | Rendimiento y robustez | Revisado: 3 hallazgos por decidir | 04/12/2026 · 26.12 · `f6017d8` |
 | 4 | Fluidez del hilo principal | Rendimiento | Pendiente | |
 | 5 | Capas y acoplamiento | Modularidad | Pendiente | |
 | 6 | Duplicación, código sin uso y abstracciones prematuras | Simplicidad | Pendiente | |
@@ -164,9 +164,38 @@ Cada hallazgo, con este formato (el número no se reutiliza):
 - **Rendimiento**, medido sin ventana con una carpeta de prueba (`core/` no usa Qt): lo que cuesta cada fase por archivo. Con los números se decide lo de [PENDIENTE.md](PENDIENTE.md) `GEN 10` (`-stay_open` de ExifTool) y, si sale, `GEN 15.4`.
 - **Archivos malformados**: imágenes enormes o truncadas en Pillow; GPX con XML malicioso; etiquetas de audio corruptas; ExifTool que se cuelga (tiempo de espera); un archivo que falla siempre y atasca la cola.
 
-**Candidatos vistos al planificar**: ninguno concreto.
+**Revisado**: 04/12/2026 · 26.12 · `f6017d8`. Leídos el lector de ExifTool (`exiftool_runner`, `exiftool_extractor`), cómo trata el procesador cada resultado, el trabajo y el generador de miniaturas, el origen de Pillow, los lectores de GPX y de audio, el recorrido (`folder_scanner`, `scan_filter`), el detector y el cierre de `add_folder` (los ausentes). Comprobado con guiones aparte, sin ventana: matar el `exiftool.exe` incluido a mitad de una lectura; un archivo que cuelga ExifTool, con un ExifTool falso; y el rendimiento, con 200 fotos del catálogo del autor (solo leídas; el catálogo, con `immutable=1`; las miniaturas, en una caché aparte). Mirados los 20 registros de la aplicación.
 
-**Hallazgos**: todavía ninguno.
+**Medidas** (04/12/2026, en el equipo del autor: 16 núcleos lógicos; 200 fotos repartidas por su catálogo: 192 JPG, 4 HEIC, 2 JPEG y 2 DNG, 700 MB):
+- **Metadatos**: ExifTool, 14,8 ms por foto en lotes de 100 (arrancarlo cuesta 0,1 s por lote: 1 ms por foto); el extractor de fotos entero, 15,7 ms (la traducción a campos, 0,8 ms; el JSON, 15 KB y 333 etiquetas por foto, se analiza en 0,05 ms). En la aplicación, según sus registros, unos 20 a 30 ms por foto, con la escritura en el catálogo.
+- **`GEN 10`**: con `-stay_open`, 14,0 ms por foto (un 5 % menos); pidiendo solo 12 etiquetas, 10,3 ms (un 27 % menos; con la lista real serían más, y cada campo nuevo tendría que añadir las suyas). No compensan por ahora.
+- **Miniaturas** (los cuatro tamaños): 192 ms por JPEG en cada hilo (HEIC y DNG, unos 450 ms); con los 4 hilos del trabajo, 50 ms por foto de tiempo real, tres veces lo de los metadatos: es la fase más lenta. El tamaño de 2560 es dos tercios de ese tiempo (sin él, 17 ms por foto) y el 78 % de lo que ocupa la caché de fotos del autor (13 GB para 37 GB de originales). Dato para `GEN 4.5` (el 2560, a demanda), que pedía medirlo.
+- Añadir y sincronizar carpetas: en los registros, ninguno pasa de 5 s.
+
+**Hallazgos** (de más a menos importante):
+
+- **AUD 3.1** · Mejora · `core/metadata/exiftool_extractor.py:160` · Por decidir
+  Qué pasa: un archivo que cuelga ExifTool (o con el que tarda más de 120 s) cuesta unos 14 minutos con la aplicación bloqueada por la ventana «Leyendo metadatos». Al vencer el plazo, el lote se parte en dos para aislar al culpable, y cada mitad que lo contiene vuelve a esperar los 120 s: 7 esperas en un lote de 100 (medido con un ExifTool falso y un plazo de 1 s: 13 llamadas, 7 s). Si se cancela antes, no queda nada anotado y la lectura siguiente empieza por el mismo lote: los archivos que vienen detrás no se leen nunca. Muy improbable (ExifTool es robusto; en los registros no ha pasado), pero el plazo está para eso.
+  Propuesta: si un lote falla por el plazo (con otros errores, que fallan al momento, se sigue partiendo en dos), leer sus archivos de uno en uno: una espera para el lote y otra para el culpable, unos 4 minutos en lugar de 14 (los demás, 0,1 s cada uno por arrancar ExifTool). Pequeño: una excepción propia para el plazo en `exiftool_runner` y el cambio en `exiftool_extractor`, con su autoprueba (con un ExifTool falso).
+- **AUD 3.2** · Mejora · `core/metadata/exiftool_runner.py:356` · Por decidir
+  Qué pasa: «Cancelar» no corta una lectura de ExifTool en curso: se mira entre lote y lote, y `subprocess.run` espera a que ExifTool termine o venza su plazo. Normalmente un lote dura 2 o 3 s y no se nota, pero con un archivo que lo cuelga, «Cancelar» tarda hasta 2 minutos en responder (medido con un plazo de 5 s: vuelve a los 5,0 s).
+  Propuesta: lanzar ExifTool con `Popen` y esperar en pasos cortos (`communicate(timeout=0.2)`, que se puede repetir sin perder la salida), mirando el `cancel_event`; al cancelar, `kill()`. Comprobado que basta: el `exiftool.exe` incluido lleva Perl dentro del mismo proceso, así que matarlo corta la lectura al momento, sin procesos huérfanos. Pequeño (`exiftool_runner` y su autoprueba). Con AUD 3.1, un archivo que cuelga ExifTool ya no bloquea: se espera unos minutos o se cancela al momento.
+- **AUD 3.3** · Opcional · `core/thumbnails/job.py:284` · Por decidir
+  Qué pasa: las miniaturas se generan con 4 hilos como mucho (`min(4, núcleos)`). En el equipo del autor, con las 200 fotos: 50 ms por foto con 4 hilos y 31 ms con 8 (1,6 veces más rápido); 10 000 fotos, unos 8,5 minutos o 5.
+  Propuesta: hasta 8 hilos (p. ej. `min(8, núcleos // 2)`, para dejar sitio a la interfaz). Una línea, pero hay que comprobar en la aplicación que la cuadrícula sigue fluida mientras se generan (el bloque 4 lo medirá) y la memoria (cada hilo tiene una foto decodificada a medio tamaño: unos 20 MB). Pequeño.
+
+**Revisado sin hallazgos**:
+- ExifTool: al vencer el plazo, `kill()` termina el `exiftool.exe` incluido (el lanzador de Windows, con Perl dentro) y la lectura vuelve al momento: comprobado, sin `perl.exe` aparte que pudiera dejarla colgada para siempre. Un archivo que falla se anota en `scan_errors` y no se reintenta hasta que cambie o suba la versión de los campos: no atasca la cola (salvo lo de AUD 3.1).
+- Cualquier error de un extractor, también los inesperados, queda como fallo de ese archivo sin parar a los demás (`extract_batch` y `_to_outcome`).
+- Pillow, con sus valores por defecto: una imagen truncada o de más de unos 179 megapíxeles da un error de miniatura, sin cerrar nada (`translated_errors`). Los JPEG se decodifican reducidos (`draft`) y los cuatro tamaños se hacen en cascada (`build_ladder`).
+- El trabajo de miniaturas: un fallo deja el estado 2 y su error, sin reintentos; si la caché no se puede escribir, se para sin culpar a los archivos.
+- GPX: con `defusedxml` y por partes (`iterparse`), en el lector y en `gpx_document`: protegidos del XML malicioso y de los archivos enormes.
+- Audio: los errores de mutagen y los de estructura (`struct.error`, `IndexError`...) pasan a `AudioReadError`; una imagen de Vorbis que no se descifra se salta.
+- El recorrido: sin recursión (con una pila), no sigue enlaces ni uniones (y si se siguieran, detecta los bucles), anota las carpetas sin permiso y no entra en las carpetas de catálogo.
+- Los ausentes tras recorrer: no se marcan si se canceló, si la raíz no se pudo leer o si la carpeta sale vacía; las rutas que no se pudieron leer quedan fuera.
+- El detector decide por la extensión y solo lee la cabecera (`puremagic`) de las desconocidas; la escritura en el catálogo, por lotes (`executemany`, hasta 900).
+
+**Riesgos aceptados**: una foto de más de unos 179 megapíxeles (una panorámica enorme) se queda sin miniatura: es el límite de Pillow contra las «bombas de descompresión», ya apuntado en `pillow_source`. En el catálogo del autor, la mayor tiene 64 MP y no hay ninguna miniatura con error.
 
 ## 4. Fluidez del hilo principal
 
