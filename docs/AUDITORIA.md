@@ -36,7 +36,7 @@ Cada hallazgo, con este formato (el número no se reutiliza):
 |---|---|---|---|---|
 | 0 | Línea base | — | Hecho | 03/12/2026 · 26.12 · `cce2210` |
 | 1 | Escritura en los archivos del usuario | Robustez y seguridad | Revisado: 6 hallazgos; hechos y verificados AUD 1.1 a 1.5; AUD 1.6 aplazado | 03/12/2026 · 26.12 · `cce2210` |
-| 2 | El catálogo: base de datos, transacciones y trabajos | Robustez | Revisado: 8 hallazgos; hechos AUD 2.1 a 2.7; AUD 2.8, por decidir (se recomienda dejarlo) | 03/12/2026 · 26.12 · `4a54a1e` |
+| 2 | El catálogo: base de datos, transacciones y trabajos | Robustez | Revisado: 8 hallazgos; hechos y verificados AUD 2.1 a 2.7; AUD 2.8 descartado | 03/12/2026 · 26.12 · `4a54a1e` |
 | 3 | Ingesta: recorrer, detectar, metadatos y miniaturas | Rendimiento y robustez | Pendiente | |
 | 4 | Fluidez del hilo principal | Rendimiento | Pendiente | |
 | 5 | Capas y acoplamiento | Modularidad | Pendiente | |
@@ -138,11 +138,11 @@ Cada hallazgo, con este formato (el número no se reutiliza):
   Qué pasa: el registro de operaciones se confirma antes de tocar el disco, pero con `synchronous = NORMAL` (modo WAL) una confirmación no llega al disco hasta un rato después. Si se va la luz justo después de mover, el disco puede tener el cambio de nombre y el catálogo no tener la nota: el archivo sale ausente y, al sincronizar, entra como nuevo (sin sus colecciones). Un cierre de la aplicación no tiene este problema, solo un corte del equipo.
   Propuesta: confirmar esa nota con `PRAGMA synchronous = FULL` (y volver a `NORMAL`). Es una nota por operación, no por archivo: no se nota. Pequeño.
 
-- **AUD 2.7** · Opcional · `core/catalog/availability.py:159` · **Hecho** (04/12/2026; `availability` 1.2.1; elegido por el autor): el `UPDATE` que marca un archivo ausente lleva también su ubicación y su ruta (`AND storage_location_id = ? AND relative_path = ?`; la ubicación, pensando en mover entre discos, `CAT 4.5`) y solo se cuenta como cambio si ha marcado algo (`rowcount`). Autoprueba de `availability`, caso 8: la carrera simulada (al mirar la ruta antigua, el archivo y el catálogo ya están en la nueva) no lo deja ausente; el mismo caso con la línea antigua (copia en el scratchpad) falla: lo marcaba ausente
+- **AUD 2.7** · Opcional · `core/catalog/availability.py:159` · **Hecho** (04/12/2026; `availability` 1.2.1; elegido por el autor): el `UPDATE` que marca un archivo ausente lleva también su ubicación y su ruta (`AND storage_location_id = ? AND relative_path = ?`; la ubicación, pensando en mover entre discos, `CAT 4.5`) y solo se cuenta como cambio si ha marcado algo (`rowcount`). Autoprueba de `availability`, caso 8: la carrera simulada (al mirar la ruta antigua, el archivo y el catálogo ya están en la nueva) no lo deja ausente; el mismo caso con la línea antigua (copia en el scratchpad) falla: lo marcaba ausente. **Verificado** por el autor el 04/12/2026
   Qué pasa: la comprobación de cada 5 s salta las carpetas mientras hay una operación con archivos a medias, pero no los archivos: si lee la ruta antigua justo antes de que se mueva el archivo, lo marca ausente ya en su ruta nueva. Se arregla solo a los 5 s, pero mientras tanto sale el círculo naranja, la escritura lo salta y «Quitar archivos ausentes» lo quitaría.
   Propuesta: marcarlo ausente solo si su ruta sigue siendo la que se miró (`AND relative_path = ?`). Una línea.
 
-- **AUD 2.8** · Opcional · `core/database/db_manager.py:345` · Por decidir
+- **AUD 2.8** · Opcional · `core/database/db_manager.py:345` · **Descartado** (04/12/2026, el autor, con la recomendación del asistente): muy improbable (los registros no muestran ninguna espera en la cola) y el arreglo tiene su contrapartida: una carpeta añadida justo antes de cerrar quedaría dada de alta sin recorrer
   Qué pasa: al cerrar el catálogo, `shutdown` descarta lo que está en la cola sin empezar. Si los 4 hilos estuvieran ocupados (añadir una carpeta, metadatos, miniaturas y la comprobación de disponibilidad), un cambio del usuario hecho justo antes de cerrar (unas estrellas) se perdería. Muy improbable: los registros no muestran ninguna espera en la cola.
   Propuesta: no descartar la cola (los trabajos ya cancelados terminan al empezar). Pero «Añadir carpeta» dejaría dada de alta la carpeta aunque no se recorra. Recomiendo dejarlo como está.
 
