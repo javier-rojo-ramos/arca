@@ -10,7 +10,7 @@ Catalogador de archivos multimedia (tipo DAM) de escritorio y multiplataforma (W
 Principios:
 
 - **Los archivos originales no se mueven, no se renombran ni se borran; lo que el usuario edita sí se guarda en ellos, sin generar copias** (regla del 16/11/2026; [DECISIONES.md](DECISIONES.md)). Previsto: las etiquetas y carátulas del audio ([MOD_MUSICA.md](MOD_MUSICA.md)) y los GPX editados ([MOD_TRACKS.md](MOD_TRACKS.md)). Hoy se escribe: la valoración, la marca, el color, las palabras clave y los metadatos descriptivos editados en la aplicación (título, pie de ilustración, creador, copyright y ubicación) con las reglas de `core/userdata/` (XMP incrustado, sidecar `.xmp` o `.arca.json`; ver su `LEEME.md`); desde `MUS 6.2b`, lo editado de las etiquetas de un MP3, en el propio archivo (sin nada que lo edite hasta `MUS 7`), y se envía a la papelera lo que el usuario pide eliminar del disco.
-- **Un catálogo es una carpeta autónoma**: `catalogo.db` (SQLite en modo WAL) + `cache/<tipo>/` + `media_assets/{backdrops,covers,posters}/` + `export/` + `catalogo.lock` (el candado: una sola instancia del programa lo abre a la vez).
+- **Un catálogo es una carpeta autónoma**: `catalogo.db` (SQLite en modo WAL) + `cache/<tipo>/` + `media_assets/{backdrops,covers,posters}/` + `export/` + `catalogo.lock` (el candado: una sola instancia del programa lo abre a la vez) + `backups/` (las copias de antes de migrar, AUD 2.4).
 - **La referencia de metadatos es Lightroom Classic**: se leen los campos que muestran sus paneles EXIF y Ubicación.
 - La interfaz **nunca** toca la base de datos ni hace trabajo largo en el hilo principal.
 
@@ -246,8 +246,9 @@ core/
     cover_changes.py                   Cambiar la carátula de unas canciones (MUS 9.3a): change_covers (el trabajo «Cambiando la carátula»: el motor en cada una; en el catálogo, su tamaño y su fecha y que se relea y se rehaga su miniatura) y cover_skip_reason (por qué no se puede); change_covers_from_image (la imagen, preparada en el trabajo; MUS 9.3b)
     cover_export.py                    La carátula de una canción, tal cual, para copiarla o extraerla (MUS 9.4): fetch_song_cover (SongCover: los bytes, su tipo, su carpeta y «folder.jpg»; CoverUnavailableError, con el porqué) y save_cover_file (con un temporal)
     catalog_schema.py                  Esquema SQL: MIGRATIONS, apply_migrations, configure_connection
-    catalog_builder.py                 CatalogBuilder: crea carpetas + catalogo.db (WAL) + esquema
-    catalog_opener.py                  open_catalog: coge el candado de un catálogo existente, lo valida (marca APPLICATION_ID) y aplica sus migraciones (OpenedCatalog: la base de datos y el candado); is_same_catalog
+    catalog_backup.py                  backup_catalog: copia catalogo.db en backups/ (catalogo_AAAA-MM-DD_HHMM_vN.db, las 10 más recientes), antes de migrar (AUD 2.4; después, CAT 7); sin Qt
+    catalog_builder.py                 CatalogBuilder: crea carpetas + catalogo.db (WAL) + esquema; no en una unidad de red (check_location)
+    catalog_opener.py                  open_catalog: rechaza los de una unidad de red, coge el candado de un catálogo existente, lo valida (marca APPLICATION_ID) y aplica sus migraciones, con una copia antes (OpenedCatalog: la base de datos y el candado); is_same_catalog
     catalog_lock.py                    CatalogLock: el candado del catálogo abierto ('catalogo.lock', bloqueado con el sistema: msvcrt / fcntl), para que no lo abran dos instancias (AUD 2.1); sin Qt
     catalog_summary.py                 El resumen del catálogo para Opciones > Catálogo (CAT 7.1), sin Qt: fetch_catalog_summary (CatalogSummary: archivos, tamaño y ausentes por biblioteca y tipo; ubicaciones, desconectadas y la fecha de la primera) y catalog_disk_usage (CatalogDiskUsage: lo que ocupan la base de datos, las miniaturas por tipo, media_assets y lo demás de la carpeta)
     storage_locations.py               register_folder (ubicaciones sin solapes), locate_folder (lo mismo, solo lectura), make_relative_path, refresh_location_status

@@ -12,7 +12,9 @@ UNA sola vez y sin otras conexiones escribiendo. El gestor asíncrono abre varia
 conexiones en hilos distintos, así que migrar con él en marcha no sería seguro.
 
 Qué comprueba, en este orden:
-    1. Que la carpeta contiene el archivo 'catalogo.db'.
+    1. Que la carpeta contiene el archivo 'catalogo.db' y no está en una unidad de red
+       (un NAS, una carpeta compartida): allí SQLite no puede usar el modo WAL y la base
+       de datos se podría dañar (AUD 2.2; al crear, 'CatalogBuilder.check_location').
     2. Que no lo tiene abierto otra instancia del programa: coge su candado
        ('catalog_lock.py', AUD 2.1) antes de tocar nada. El candado es del catálogo
        abierto: lo suelta el gestor de la base de datos al cerrarlo ('shutdown'); si la
@@ -26,7 +28,9 @@ Qué comprueba, en este orden:
        consolidar el esquema (05/11/2026, aún como EMC Manager) y se rechaza con un
        mensaje propio: no se puede migrar.
     5. Que no es de una versión más NUEVA de la aplicación (se rechaza sin tocarlo).
-    6. Si es de una versión más antigua, aplica las migraciones pendientes.
+    6. Si es de una versión más antigua, aplica las migraciones pendientes. Antes, una
+       copia de seguridad en su carpeta 'backups/' ('catalog_backup.py', AUD 2.4): si no
+       se puede hacer, no se migra ni se abre (el catálogo no se ha tocado).
     7. Termina o descarta las operaciones con archivos (renombrar, mover) que quedaron a
        medias si la aplicación se cerró ('core/file_ops/moves.reconcile_file_operations').
        Un fallo aquí no impide abrir el catálogo: se apunta en el registro.
@@ -34,6 +38,8 @@ Qué comprueba, en este orden:
 Todos los fallos se lanzan como 'CatalogOpenError' (un 'CatalogError'), con un
 mensaje en español pensado para mostrarlo tal cual al usuario.
 
+1.5.0 Paso 6: la copia de seguridad antes de migrar (AUD 2.4).
+1.4.0 Paso 1: rechaza los catálogos de una unidad de red (AUD 2.2).
 1.3.0 Paso 2: el candado del catálogo (AUD 2.1); 'open_catalog' devuelve
       'OpenedCatalog' (la base de datos y el candado). 'is_same_catalog'.
 1.2.0 Paso 6: el registro de operaciones con archivos (CAT 4), al abrir.
@@ -44,7 +50,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.catalog_opener
 """
 
-__version__ = "1.3.0"
+__version__ = "1.5.0"
 __all__ = ["CatalogOpenError", "OpenedCatalog", "is_same_catalog", "open_catalog"]
 
 # Librerías estándar
@@ -58,15 +64,18 @@ from pathlib import Path
 from loguru import logger
 
 # Módulos del proyecto
+from core.catalog.catalog_backup import CatalogBackupError, backup_catalog
 from core.catalog.catalog_builder import CatalogBuilder, CatalogError
 from core.catalog.catalog_lock import CatalogLock
 from core.catalog.catalog_schema import (
     APPLICATION_ID,
     BUSY_TIMEOUT_SECONDS,
+    SCHEMA_VERSION,
     SchemaVersionError,
     apply_migrations,
     configure_connection,
 )
+from core.catalog.media_removal import is_network_path
 from core.file_ops.moves import reconcile_file_operations
 
 
@@ -98,8 +107,8 @@ def open_catalog(catalog_directory: str | Path) -> OpenedCatalog:
         La ruta de su base de datos y su candado (ver 'OpenedCatalog').
 
     Raises:
-        CatalogOpenError: Si no existe, lo tiene abierto otra instancia del programa, no
-            es un catálogo válido, es de una versión más nueva de la aplicación o falla
+        CatalogOpenError: Si no existe, está en una unidad de red, lo tiene abierto otra
+            instancia del programa, no es un catálogo válido, es de una versión más nueva de la aplicación o falla
             alguna migración (el candado, entonces, ya está suelto).
     """
     catalog_path = Path(catalog_directory).resolve()
@@ -108,6 +117,14 @@ def open_catalog(catalog_directory: str | Path) -> OpenedCatalog:
     # 1. ¿Existe el archivo? (si no, SQLite crearía uno vacío al conectar)
     if not db_path.is_file():
         raise CatalogOpenError(f"No hay ningún catálogo en esta carpeta:\n{catalog_path}")
+    #    ¿Y está en un disco de este equipo? (en una unidad de red se podría dañar)
+    if is_network_path(catalog_path):
+        logger.warning(f"Unidad de red: no se abre el catálogo {catalog_path}")
+        raise CatalogOpenError(
+            "Este catálogo está en una unidad de red (un NAS o una carpeta compartida), "
+            "donde su base de datos se podría dañar. Cópialo a un disco de este equipo y "
+            f"ábrelo desde allí.\n\n{catalog_path}"
+        )
 
     # 2. El candado, antes de tocar nada (las migraciones y el paso 7 escriben)
     lock = CatalogLock(catalog_path)
@@ -156,7 +173,9 @@ def _check_and_migrate(catalog_path: Path, db_path: Path) -> None:
             # 3 y 4. ¿Es SQLite y es de los nuestros?
             _check_is_our_catalog(conn, catalog_path)
 
-            # 5 y 6. Versión del esquema: se rechaza la más nueva y se migra la antigua
+            # 5 y 6. Versión del esquema: se rechaza la más nueva y se migra la antigua,
+            #        con una copia antes
+            _backup_before_migrating(conn, catalog_path)
             apply_migrations(conn)
 
             # 7. Lo que quedó a medias al renombrar o mover archivos
@@ -170,6 +189,28 @@ def _check_and_migrate(catalog_path: Path, db_path: Path) -> None:
         logger.opt(exception=True).error(f"No se pudo abrir el catálogo: {db_path}")
         raise CatalogOpenError(
             f"No se pudo abrir la base de datos del catálogo:\n{catalog_path}\n\n({exc})"
+        ) from exc
+
+
+def _backup_before_migrating(conn: sqlite3.Connection, catalog_path: Path) -> None:
+    """Paso 6: una copia del catálogo en su carpeta 'backups/', si se va a migrar (AUD 2.4).
+
+    Una migración que falla se deshace sola, pero una que «sale bien» y hace algo mal no
+    tiene vuelta atrás. No se copia un catálogo vacío (versión 0: aún no tiene nada) ni
+    uno más nuevo (lo rechaza 'apply_migrations').
+
+    Raises:
+        CatalogOpenError: Si no se puede hacer: no se migra ni se abre.
+    """
+    version: int = conn.execute("PRAGMA user_version;").fetchone()[0]
+    if not 0 < version < SCHEMA_VERSION:
+        return
+    try:
+        backup_catalog(conn, catalog_path, version)
+    except CatalogBackupError as exc:
+        raise CatalogOpenError(
+            "No se pudo hacer la copia de seguridad del catálogo antes de actualizarlo; "
+            f"no se ha tocado.\n\n{catalog_path}\n\n({exc})"
         ) from exc
 
 
@@ -244,6 +285,7 @@ if __name__ == "__main__":
         db_path = CatalogBuilder(base / "Bueno").build()
         opened = open_catalog(base / "Bueno")
         assert opened.db_path == db_path and opened.lock.is_held
+        assert not (base / "Bueno" / "backups").exists(), "sin migrar, sin copia"
         print("Catálogo válido: abierto")
 
         # 2. Con el candado cogido (otra instancia), no se abre; suelto, se puede abrir
@@ -277,6 +319,26 @@ if __name__ == "__main__":
         else:
             raise AssertionError("Debería rechazar una carpeta sin catálogo")
         assert not any((base / "Vacia").iterdir())
+
+        # 3b. Un catálogo en una unidad de red no se abre, ni se coge su candado (simulada:
+        #     en la prueba no hay ninguna; el sustituto, con la firma del real)
+        def pretend_network(path: str | Path) -> bool:
+            return True
+
+        real_is_network_path = is_network_path
+        is_network_path = pretend_network
+        try:
+            open_catalog(base / "Bueno")
+        except CatalogOpenError as error:
+            assert str(error).startswith("Este catálogo está en una unidad de red"), error
+            print("Unidad de red:", str(error).splitlines()[0][:50], "...")
+        else:
+            raise AssertionError("Debería rechazar un catálogo de una unidad de red")
+        finally:
+            is_network_path = real_is_network_path
+        free = CatalogLock(base / "Bueno")
+        assert free.acquire(), "el candado debía quedar suelto"
+        free.release()
 
         # 4. Archivo que no es SQLite (y el candado queda suelto)
         (base / "Corrupto").mkdir()
@@ -340,27 +402,58 @@ if __name__ == "__main__":
             with closing(sqlite3.connect(path)) as conn:
                 assert conn.execute("PRAGMA user_version").fetchone()[0] == 17
 
-        # 7. Un catálogo con la versión anterior se migra al abrirlo (simulado: se
-        #    añade una migración falsa a la lista, así el catálogo queda "antiguo")
+        # 7. Un catálogo con la versión anterior se migra al abrirlo, con una copia antes
+        #    (simulado: se añade una migración falsa a la lista, así el catálogo queda
+        #    "antiguo"; la versión, también en este módulo, que la importa)
         from core.catalog import catalog_schema
 
+        no_copy_db = CatalogBuilder(base / "SinCopia").build()  # antes de cambiar la lista
         original_migrations = catalog_schema.MIGRATIONS
+        old_version = len(original_migrations)
         try:
             catalog_schema.MIGRATIONS = (
                 *original_migrations,
                 "ALTER TABLE media_items ADD COLUMN bit_depth INTEGER;",
             )
             catalog_schema.SCHEMA_VERSION = len(catalog_schema.MIGRATIONS)
+            SCHEMA_VERSION = catalog_schema.SCHEMA_VERSION
+
+            # 7a. Si la copia no se puede hacer ('backups' es un archivo), no se migra ni
+            #     se abre, y el candado queda suelto
+            (base / "SinCopia" / "backups").write_text("no es una carpeta", encoding="utf-8")
+            try:
+                open_catalog(base / "SinCopia")
+            except CatalogOpenError as error:
+                assert str(error).startswith(
+                    "No se pudo hacer la copia de seguridad del catálogo antes de actualizarlo"
+                ), error
+                print("Sin copia:", str(error).splitlines()[0])
+            else:
+                raise AssertionError("Sin copia, no debía migrar ni abrir el catálogo")
+            with closing(sqlite3.connect(no_copy_db)) as conn:
+                assert conn.execute("PRAGMA user_version").fetchone()[0] == old_version
+            free = CatalogLock(base / "SinCopia")
+            assert free.acquire(), "el candado debía quedar suelto tras el fallo"
+            free.release()
+
+            # 7b. Con la copia: en 'backups/', con la versión de antes y sin la columna nueva
             open_catalog(base / "Bueno").lock.release()
             with closing(sqlite3.connect(db_path)) as conn:
                 columns = [row[1] for row in conn.execute("PRAGMA table_info(media_items)")]
                 assert "bit_depth" in columns
-                expected_version = len(original_migrations) + 1
-                assert conn.execute("PRAGMA user_version").fetchone()[0] == expected_version
-            print(f"Migración al abrir: v{len(original_migrations)} -> v{expected_version} aplicada")
+                assert conn.execute("PRAGMA user_version").fetchone()[0] == old_version + 1
+            copies = list((base / "Bueno" / "backups").iterdir())
+            assert len(copies) == 1 and copies[0].name.endswith(f"_v{old_version}.db"), copies
+            with closing(sqlite3.connect(copies[0])) as conn:
+                assert conn.execute("PRAGMA user_version").fetchone()[0] == old_version
+                columns = [row[1] for row in conn.execute("PRAGMA table_info(media_items)")]
+                assert "bit_depth" not in columns
+            print(f"Migración al abrir: v{old_version} -> v{old_version + 1}, con la copia",
+                  copies[0].name)
         finally:
             catalog_schema.MIGRATIONS = original_migrations
             catalog_schema.SCHEMA_VERSION = len(original_migrations)
+            SCHEMA_VERSION = catalog_schema.SCHEMA_VERSION
 
         # 8. Al abrir, se termina lo que quedó a medias al renombrar (el archivo ya tiene su
         #    nombre nuevo en el disco y el catálogo aún no lo sabía)

@@ -1106,10 +1106,11 @@ class MainWindowController(QMainWindow, Ui_MainWindow, WindowSnapMixin):
                 self._open_catalog(builder.catalog_path)
             return
 
-        if not self._confirm_catalog_folder(builder.catalog_path):
-            return
-
         try:
+            # En una unidad de red, no (AUD 2.2): antes de pedir confirmación en balde
+            builder.check_location()
+            if not self._confirm_catalog_folder(builder.catalog_path):
+                return
             builder.build()
         except CatalogError as error:
             self.message_box.critical(str(error))

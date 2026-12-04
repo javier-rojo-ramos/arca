@@ -179,7 +179,7 @@ Acordado con el autor el 20/11/2026 ([DECISIONES.md](DECISIONES.md)): que el ár
 
 Acordado con el autor el 30/11/2026 ([DECISIONES.md](DECISIONES.md)): en Opciones > Catálogo, de un vistazo, dónde está el catálogo, lo que hay y lo que ocupa; más adelante, su mantenimiento. Después de `GEN 23` (hecha). **El plan detallado** (cómo se verá, lo acordado, lo medido, las funciones, dónde se engancha y lo que queda por decidir), en [MOD_CATALOGO.md](MOD_CATALOGO.md), «Plan de `CAT 7`». Hechos y verificados `CAT 7.1` y `7.2` (01/12/2026): el resumen, en Opciones > Catálogo. Los pasos del mantenimiento, **aparcados** (01/12/2026): el autor los planificará.
 
-- Después, pasos por definir: copia de seguridad del catálogo (`catalogo.db` basta: las miniaturas se regeneran), compactar la base de datos, comprobar su integridad, limpiar las miniaturas huérfanas (`GEN 4.3`).
+- Después, pasos por definir: copia de seguridad del catálogo (`catalogo.db` basta: las miniaturas se regeneran; la función ya existe, `catalog_backup.py`, la de antes de migrar: AUD 2.4), compactar la base de datos, comprobar su integridad, limpiar las miniaturas huérfanas (`GEN 4.3`).
 
 ### Mejoras menores (CATÁLOGO)
 

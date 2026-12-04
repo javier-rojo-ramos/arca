@@ -25,11 +25,17 @@ media_types.py -> CACHEABLE_MEDIA_TYPES (y en la class MediaType)
 Los archivos 'catalogo.db-wal' y 'catalogo.db-shm' los crea SQLite solos mientras
 hay conexiones abiertas; al cerrar la última conexión, desaparecen.
 
+No se crea un catálogo en una unidad de red (un NAS, una carpeta compartida): allí SQLite
+no puede usar el modo WAL y la base de datos se podría dañar ('check_location', AUD 2.2).
+'open_catalog' tampoco abre uno que esté allí.
+
+1.04 'check_location': rechaza las carpetas de una unidad de red (AUD 2.2).
+
 Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.catalog_builder
 """
 
-__version__ = "1.03"
+__version__ = "1.04"
 # ruff: noqa: RUF022
 __all__ = ["CatalogBuilder", "CatalogAlreadyExistsError", "CatalogError"]
 
@@ -47,6 +53,7 @@ from core.catalog.catalog_schema import (
     apply_migrations,
     configure_connection,
 )
+from core.catalog.media_removal import is_network_path
 from core.catalog.media_types import CACHEABLE_MEDIA_TYPES
 
 
@@ -93,6 +100,25 @@ class CatalogBuilder:
         """Indica si la carpeta ya contiene un catálogo (existe 'catalogo.db')."""
         return self.db_path.exists()
 
+    def check_location(self) -> None:
+        """Rechaza una carpeta de una unidad de red (AUD 2.2).
+
+        En una unidad de red (un NAS, una carpeta compartida) SQLite no puede usar el modo
+        WAL, que necesita memoria compartida entre los procesos de un mismo equipo, y los
+        bloqueos de la red no siempre son fiables: la base de datos se podría dañar. Lo
+        llama 'build' y, antes, el controlador, para no pedir confirmaciones en balde.
+
+        Raises:
+            CatalogError: Si la carpeta está en una unidad de red.
+        """
+        if is_network_path(self.catalog_path):
+            logger.warning(f"Unidad de red: no se crea el catálogo en {self.catalog_path}")
+            raise CatalogError(
+                "No se puede crear un catálogo en una unidad de red (un NAS o una carpeta "
+                "compartida), donde su base de datos se podría dañar. Elige una carpeta de "
+                f"un disco de este equipo.\n\n{self.catalog_path}"
+            )
+
     def build(self) -> Path:
         """Crea las carpetas y la base de datos SQLite con el esquema inicial.
 
@@ -103,7 +129,8 @@ class CatalogBuilder:
 
         Raises:
             CatalogAlreadyExistsError: Si ya existe 'catalogo.db' en la carpeta.
-            CatalogError: Si falla la creación de carpetas o de la base de datos.
+            CatalogError: Si la carpeta está en una unidad de red ('check_location') o
+                falla la creación de carpetas o de la base de datos.
         """
         logger.info(f"Creando catálogo en: {self.catalog_path}")
 
@@ -112,6 +139,9 @@ class CatalogBuilder:
             raise CatalogAlreadyExistsError(
                 f"Ya existe un catálogo en esta carpeta:\n{self.catalog_path}"
             )
+
+        # Ni crearlo en una unidad de red (antes de crear ninguna carpeta)
+        self.check_location()
 
         # 1. Carpetas (si falla, aún no hay base de datos que limpiar)
         try:
@@ -232,5 +262,25 @@ if __name__ == "__main__":
             CatalogBuilder(carpeta).build()
         except CatalogAlreadyExistsError as err:
             print("Segundo intento rechazado correctamente:", str(err).splitlines()[0])
+
+        # Una carpeta de una unidad de red se rechaza sin crear nada (simulada: en la
+        # prueba no hay ninguna; el sustituto, con la firma del real)
+        def pretend_network(path: str | Path) -> bool:
+            return True
+
+        real_is_network_path = is_network_path
+        is_network_path = pretend_network
+        try:
+            en_red = Path(tmp) / "EnLaRed"
+            try:
+                CatalogBuilder(en_red).build()
+            except CatalogError as err:
+                assert str(err).startswith("No se puede crear un catálogo en una unidad de red")
+                print("Unidad de red rechazada:", str(err).splitlines()[0][:60], "...")
+            else:
+                raise AssertionError("Debería rechazar una carpeta de una unidad de red")
+            assert not en_red.exists(), "no debía crear ninguna carpeta"
+        finally:
+            is_network_path = real_is_network_path
 
         print("Autoprueba finalizada correctamente.")
