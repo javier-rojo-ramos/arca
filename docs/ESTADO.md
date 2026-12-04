@@ -11,6 +11,7 @@
 
 | Entrega | Qué comprobar |
 |---|---|
+| **AUD 2.6: la nota de una operación con archivos, a salvo de un corte de luz** (04/12/2026; `moves` 1.6.4) | Que renombrar y mover archivos y carpetas funciona como siempre y a la misma velocidad (la diferencia es de un milisegundo por operación). Lo que arregla, un corte de luz justo después de mover, no se puede comprobar a mano. |
 | **`docs/AUDITORIA.md`: la auditoría del código, por bloques** (03/12/2026; nuevo; enlazado desde `INDEX.md` y `PENDIENTE.md`; solo documentación) | Que sirve para ir bloque a bloque: el criterio y el orden, cómo se trabaja (formato, gravedad y estado de cada hallazgo), la tabla de los bloques, la línea base y los candidatos de cada bloque. |
 
 ## Comprobaciones sueltas
@@ -68,6 +69,7 @@ Se guardan las 20 entradas más recientes, más o menos (las de los últimos dí
 
 Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HISTORIAL.md](HISTORIAL.md)).
 
+- 04/12/2026: verificado AUD 2.5. Hecho AUD 2.6: la nota que se apunta antes de renombrar o mover archivos se escribe en el disco al momento (`synchronous = FULL`), para que un corte de luz justo después no deje el disco cambiado y el catálogo sin saberlo.
 - 04/12/2026: verificado AUD 2.4. Hecho AUD 2.5: «Añadir carpeta» y «Sincronizar carpeta» no empiezan mientras se elimina, se mueven archivos o se cambia una carátula (con la lectura de metadatos y las miniaturas, sí).
 - 04/12/2026: verificado AUD 2.2; su línea en `CHANGELOG.md`. Hecho AUD 2.4: antes de migrar un catálogo de una versión anterior, una copia en su carpeta `backups/` (`catalogo_AAAA-MM-DD_HHMM_vN.db`, las 10 más recientes); si no se puede hacer, no se migra ni se abre.
 - 04/12/2026: hecho AUD 2.2 (elegido por el autor, con los textos aprobados): un catálogo en una unidad de red (un NAS, una carpeta compartida) no se crea ni se abre. Elegido AUD 2.4: la copia del catálogo antes de migrarlo, en `backups/` (hasta 10).
@@ -77,4 +79,3 @@ Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HIST
 - 03/12/2026: verificado AUD 1.5; el bloque 1 de la auditoría, cerrado (AUD 1.6, aplazado). Auditoría, bloque 2 (el catálogo: base de datos, transacciones y trabajos) revisado: 8 hallazgos por decidir con el autor (uno grave: el mismo catálogo abierto en dos ventanas), en [AUDITORIA.md](AUDITORIA.md).
 - 03/12/2026: hecho AUD 1.5: el temporal de una canción (y el de una carátula extraída) se fuerza al disco antes de sustituir el original; aplazado AUD 1.6 (nombres con saltos de línea) hasta probar en macOS y Linux (`GEN 5`).
 - 03/12/2026: hecho AUD 1.4: renombrar y mover archivos y carpetas reintentan durante un segundo si Windows los tiene en uso un momento (un antivirus, el indexador), en lugar de fallar al primer intento.
-- 03/12/2026: verificado AUD 1.3. Hecho AUD 1.2: un error no previsto con una canción (o en un escritor) ya no para la escritura en los archivos ni avisa en cada pasada; se apunta en ese archivo, que sigue pendiente, y lo demás se escribe.

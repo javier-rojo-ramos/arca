@@ -16,7 +16,10 @@ El catálogo SIGUE al archivo: el 'id' no cambia, así que la valoración, las p
 las colecciones y las miniaturas (la caché va por 'id') se conservan. Por cada archivo:
 
     1. Se apunta en el REGISTRO DE OPERACIONES ('file_operations', migración 5) y se
-       confirma, ANTES de tocar el disco.
+       confirma, ANTES de tocar el disco, con la sincronización completa ('synchronous =
+       FULL', '_durable_transaction'; AUD 2.6): la nota llega al disco antes de seguir.
+       Con la de siempre (NORMAL), un corte de luz justo después podía dejar el disco
+       cambiado y el catálogo sin la nota (el archivo, ausente; al sincronizar, nuevo).
     2. En el disco: el archivo ('os.rename'), después su '.xmp' si es un RAW (se COPIA si lo
        comparte con otro RAW del mismo nombre, que conserva el suyo) y su entrada del
        '.arca.json' si es de los que guardan ahí sus datos (vídeo, audio, GPX...).
@@ -85,6 +88,8 @@ Uso:
     result = execute_file_moves(conn, plan, progress=..., cancel_event=...)   # el trabajo
     reconcile_file_operations(conn)                               # al abrir el catálogo
 
+1.6.4 La nota del registro de operaciones se confirma con 'synchronous = FULL', y después
+      se vuelve al de antes ('_durable_transaction'; docs/AUDITORIA.md, AUD 2.6).
 1.6.3 Cambiar de nombre o de sitio, con reintentos si Windows tiene el archivo en uso un
       momento ('_rename'; docs/AUDITORIA.md, AUD 1.4). Antes fallaba al primer intento.
 1.6.2 La entrada del '.arca.json' va con los archivos que la tienen
@@ -120,7 +125,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m core.file_ops.moves
 """
 
-__version__ = "1.6.3"
+__version__ = "1.6.4"
 __all__ = [
     "FileMoveRequest",
     "FileMoveResult",
@@ -152,7 +157,8 @@ import sqlite3
 import sys
 import threading
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -686,6 +692,38 @@ def _begin(conn: sqlite3.Connection) -> None:
         conn.execute("BEGIN IMMEDIATE;")
 
 
+@contextmanager
+def _durable_transaction(conn: sqlite3.Connection) -> Iterator[None]:
+    """Una transacción que, al confirmarse, ya está en el disco (para las notas del
+    registro; AUD 2.6).
+
+    El catálogo trabaja con 'synchronous = NORMAL' (modo WAL: aguanta un cierre de la
+    aplicación, pero un corte de luz se puede llevar lo último confirmado). Para la nota
+    que va antes de tocar el disco se pide FULL y después se vuelve al de antes: una
+    escritura forzada por operación (unos milisegundos), no por archivo.
+
+    SQLite no deja cambiarlo con una transacción abierta ("Safety level may not be
+    changed inside a transaction"): se cambia antes de abrirla. Si ya había una abierta
+    (no debería), se sigue en ella y se confirma como siempre. Si algo falla, se deshace
+    la transacción, si es suya, y el error sigue su camino.
+    """
+    restore = None
+    if not conn.in_transaction:
+        restore = int(conn.execute("PRAGMA synchronous;").fetchone()[0])
+        conn.execute("PRAGMA synchronous = FULL;")
+    try:
+        _begin(conn)
+        yield
+        conn.commit()
+    except BaseException:
+        if restore is not None:  # la transacción es suya
+            conn.rollback()
+        raise
+    finally:
+        if restore is not None and not conn.in_transaction:
+            conn.execute(f"PRAGMA synchronous = {restore};")
+
+
 def _record(conn: sqlite3.Connection, batch_id: int, moves: Sequence[PlannedMove]) -> None:
     """Apunta en el registro todo lo que se va a mover, en una transacción."""
     rows: list[tuple[Any, ...]] = []
@@ -700,14 +738,13 @@ def _record(conn: sqlite3.Connection, batch_id: int, moves: Sequence[PlannedMove
                 (batch_id, kind, move.media_id, source, sidecar.source_path, target,
                  sidecar.target_path)
             )  # fmt: skip
-    _begin(conn)
-    conn.executemany(
-        """INSERT INTO file_operations(batch_id, kind, media_id, source_location_id,
-               source_path, target_location_id, target_path)
-           VALUES (?, ?, ?, ?, ?, ?, ?)""",
-        rows,
-    )
-    conn.commit()
+    with _durable_transaction(conn):
+        conn.executemany(
+            """INSERT INTO file_operations(batch_id, kind, media_id, source_location_id,
+                   source_path, target_location_id, target_path)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            rows,
+        )
 
 
 def _forget(conn: sqlite3.Connection, batch_id: int, media_ids: Iterable[int]) -> None:
@@ -1189,15 +1226,14 @@ def execute_folder_rename(
 
     batch = conn.execute("SELECT COALESCE(MAX(batch_id), 0) + 1 FROM file_operations")
     batch_id = int(batch.fetchone()[0])
-    _begin(conn)
-    cursor = conn.execute(
-        """INSERT INTO file_operations(batch_id, kind, source_location_id, source_path,
-               target_location_id, target_path)
-           VALUES (?, 'folder', ?, ?, ?, ?)""",
-        (batch_id, plan.location_id, plan.source_path, plan.location_id, plan.target_path),
-    )
+    with _durable_transaction(conn):
+        cursor = conn.execute(
+            """INSERT INTO file_operations(batch_id, kind, source_location_id, source_path,
+                   target_location_id, target_path)
+               VALUES (?, 'folder', ?, ?, ?, ?)""",
+            (batch_id, plan.location_id, plan.source_path, plan.location_id, plan.target_path),
+        )
     operation_id = int(cursor.lastrowid)
-    conn.commit()
 
     def forget() -> None:
         conn.execute("DELETE FROM file_operations WHERE id = ?", (operation_id,))
@@ -1957,6 +1993,47 @@ if __name__ == "__main__":
             print("16. En uso un momento: se reintenta; en uso todo el rato, falla sin tocar nada")
         else:
             print("16. (Solo en Windows: lo que está abierto no se puede renombrar)")
+
+    # 17. Las notas del registro se confirman con 'synchronous = FULL' (AUD 2.6) y después
+    #     se vuelve al de antes (NORMAL, el de 'configure_connection'), también si fallan;
+    #     con una transacción ya abierta no se puede cambiar: se confirma como siempre
+    def synchronous() -> int:
+        return int(db.execute("PRAGMA synchronous").fetchone()[0])
+
+    def note(batch: int) -> None:
+        db.execute(
+            "INSERT INTO file_operations(batch_id, kind, source_location_id, source_path, "
+            "target_location_id, target_path) VALUES (?, 'folder', 1, 'a', 1, 'b')",
+            (batch,),
+        )
+
+    def notes(batch: int) -> int:
+        query = "SELECT COUNT(*) FROM file_operations WHERE batch_id = ?"
+        return int(db.execute(query, (batch,)).fetchone()[0])
+
+    assert synchronous() == 1 and not db.in_transaction  # tras todas las operaciones
+    with _durable_transaction(db):
+        assert synchronous() == 2  # FULL, mientras se apunta
+        note(99)
+    assert synchronous() == 1 and not db.in_transaction and notes(99) == 1
+    try:
+        with _durable_transaction(db):
+            note(98)
+            raise OSError("disco lleno")
+    except OSError:
+        pass
+    else:
+        raise AssertionError("el error debía seguir su camino")
+    assert synchronous() == 1 and not db.in_transaction and notes(98) == 0  # deshecha
+    db.execute("BEGIN")
+    note(97)
+    with _durable_transaction(db):
+        assert synchronous() == 1  # con la transacción abierta no se puede cambiar
+        note(97)
+    assert not db.in_transaction and notes(97) == 2
+    db.execute("DELETE FROM file_operations WHERE batch_id IN (97, 99)")
+    db.commit()
+    print("17. Las notas del registro, con 'synchronous = FULL'; después, el de antes")
 
     db.close()
     print("Autoprueba finalizada correctamente.")

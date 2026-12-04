@@ -36,7 +36,7 @@ Cada hallazgo, con este formato (el número no se reutiliza):
 |---|---|---|---|---|
 | 0 | Línea base | — | Hecho | 03/12/2026 · 26.12 · `cce2210` |
 | 1 | Escritura en los archivos del usuario | Robustez y seguridad | Revisado: 6 hallazgos; hechos y verificados AUD 1.1 a 1.5; AUD 1.6 aplazado | 03/12/2026 · 26.12 · `cce2210` |
-| 2 | El catálogo: base de datos, transacciones y trabajos | Robustez | Revisado: 8 hallazgos; hechos AUD 2.1 a 2.5; el resto, por decidir | 03/12/2026 · 26.12 · `4a54a1e` |
+| 2 | El catálogo: base de datos, transacciones y trabajos | Robustez | Revisado: 8 hallazgos; hechos AUD 2.1 a 2.6; el resto, por decidir | 03/12/2026 · 26.12 · `4a54a1e` |
 | 3 | Ingesta: recorrer, detectar, metadatos y miniaturas | Rendimiento y robustez | Pendiente | |
 | 4 | Fluidez del hilo principal | Rendimiento | Pendiente | |
 | 5 | Capas y acoplamiento | Modularidad | Pendiente | |
@@ -134,7 +134,7 @@ Cada hallazgo, con este formato (el número no se reutiliza):
   Qué pasa: eliminar, mover y cambiar la carátula no empiezan mientras se añade una carpeta, pero al revés no se comprueba: «Añadir carpeta» y «Sincronizar carpeta» empiezan aunque se estén moviendo o eliminando archivos. Si se sincroniza la carpeta que se está moviendo, el recorrido puede ver los archivos ya en su sitio nuevo antes de que el catálogo lo sepa: los da de alta como nuevos (fichas repetidas) y el resumen ofrece quitar los «ausentes», que son los mismos archivos con sus colecciones.
   Propuesta: que `request_add` y `request_sync` miren antes `busy_reason` (el aviso ya existe: «Hay un trabajo en marcha: …»). Pequeño.
 
-- **AUD 2.6** · Opcional · `core/file_ops/moves.py:710` y `:1200`, `core/catalog/catalog_schema.py:736` · Por decidir
+- **AUD 2.6** · Opcional · `core/file_ops/moves.py:710` y `:1200`, `core/catalog/catalog_schema.py:736` · **Hecho** (04/12/2026; `moves` 1.6.4; elegido por el autor): las dos notas del registro (la de los archivos, `_record`, y la de una carpeta, `execute_folder_rename`) se confirman en `_durable_transaction`, que pide `synchronous = FULL` antes de abrir la transacción y vuelve al de antes al cerrarla (también si falla: entonces la deshace). SQLite no deja cambiarlo con la transacción abierta (comprobado: «Safety level may not be changed inside a transaction»; en [TRAMPAS.md](TRAMPAS.md)); si ya hubiera una abierta, se confirma como siempre. Medido en el scratchpad (modo WAL, disco C:): confirmar con NORMAL, 0,012 ms; con FULL, 1,1 ms (una vez por operación, no por archivo). Autoprueba de `moves`, apartado 17 (FULL mientras se apunta; después, NORMAL; si falla, deshecha; con una transacción abierta, como siempre)
   Qué pasa: el registro de operaciones se confirma antes de tocar el disco, pero con `synchronous = NORMAL` (modo WAL) una confirmación no llega al disco hasta un rato después. Si se va la luz justo después de mover, el disco puede tener el cambio de nombre y el catálogo no tener la nota: el archivo sale ausente y, al sincronizar, entra como nuevo (sin sus colecciones). Un cierre de la aplicación no tiene este problema, solo un corte del equipo.
   Propuesta: confirmar esa nota con `PRAGMA synchronous = FULL` (y volver a `NORMAL`). Es una nota por operación, no por archivo: no se nota. Pequeño.
 
@@ -154,7 +154,7 @@ Cada hallazgo, con este formato (el número no se reutiliza):
 - La cola de los 4 hilos: en los 20 registros, ninguna tarea esperó 100 ms o más.
 - Los errores que se tragan en `core/catalog/`: solo los esperados (un texto que no es un número) o en las autopruebas.
 
-**Riesgos aceptados**: con `synchronous = NORMAL`, un corte de luz puede perder las últimas confirmaciones (unos segundos de cambios), pero el catálogo no se daña; lo que se pierde de los datos del usuario se vuelve a escribir o a leer del archivo (salvo el registro de operaciones: AUD 2.6). Cerrar la aplicación espera al lote en curso de cada trabajo (un lote de ExifTool, unos segundos como mucho): se mira en el bloque 4.
+**Riesgos aceptados**: con `synchronous = NORMAL`, un corte de luz puede perder las últimas confirmaciones (unos segundos de cambios), pero el catálogo no se daña; lo que se pierde de los datos del usuario se vuelve a escribir o a leer del archivo (el registro de operaciones, desde AUD 2.6, se confirma con FULL). Cerrar la aplicación espera al lote en curso de cada trabajo (un lote de ExifTool, unos segundos como mucho): se mira en el bloque 4.
 
 ## 3. Ingesta: recorrer, detectar, metadatos y miniaturas
 
