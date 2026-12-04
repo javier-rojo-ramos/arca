@@ -11,7 +11,7 @@
 
 | Entrega | Qué comprobar |
 |---|---|
-| **AUD 2.6: la nota de una operación con archivos, a salvo de un corte de luz** (04/12/2026; `moves` 1.6.4) | Que renombrar y mover archivos y carpetas funciona como siempre y a la misma velocidad (la diferencia es de un milisegundo por operación). Lo que arregla, un corte de luz justo después de mover, no se puede comprobar a mano. |
+| **AUD 2.7: un archivo movido no queda ausente por la comprobación de cada 5 s** (04/12/2026; `availability` 1.2.1) | Que los ausentes se siguen viendo como siempre: borrar o renombrar una foto visible fuera de la aplicación le pone el círculo naranja en unos segundos, y al devolverla se le quita. Lo que arregla (una carrera de milisegundos al mover desde la aplicación) no se puede provocar a mano. |
 | **`docs/AUDITORIA.md`: la auditoría del código, por bloques** (03/12/2026; nuevo; enlazado desde `INDEX.md` y `PENDIENTE.md`; solo documentación) | Que sirve para ir bloque a bloque: el criterio y el orden, cómo se trabaja (formato, gravedad y estado de cada hallazgo), la tabla de los bloques, la línea base y los candidatos de cada bloque. |
 
 ## Comprobaciones sueltas
@@ -44,6 +44,7 @@ Detalles concretos de entregas ya verificadas que todavía no se han mirado. Se 
 
 Se guardan las 20 entradas más recientes, más o menos (las de los últimos días); las anteriores pasan a [HISTORIAL.md](HISTORIAL.md), «Verificado por el autor», tal cual.
 
+- **AUD 2.6: la nota de una operación con archivos, a salvo de un corte de luz** (04/12/2026; `moves` 1.6.4; «comprobado»): renombrar y mover archivos y carpetas, como siempre.
 - **AUD 2.5: añadir y sincronizar carpetas esperan a eliminar y mover** (04/12/2026; `job_coordinator` 1.4.0, `folder_import` 1.2.0, controlador; «comprobado»): añadir y sincronizar, como siempre, también con la lectura de metadatos o las miniaturas en marcha; mientras se elimina, se mueve o se cambia una carátula, avisan y no empiezan.
 - **AUD 2.4: una copia del catálogo antes de migrarlo** (04/12/2026; `catalog_backup` 1.0.0, `catalog_opener` 1.5.0; «comprobado»): abrir y cambiar de catálogo, como siempre, y sin la carpeta `backups/` (sin migración pendiente). La copia de verdad, con la próxima migración (la v8).
 - **AUD 2.2: el catálogo, en un disco de este equipo** (04/12/2026; `catalog_builder` 1.04, `catalog_opener` 1.4.0, controlador; «comprobado»): abrir y crear catálogos en un disco de este equipo, como siempre; en una unidad de red, no se crean ni se abren, con su aviso.
@@ -63,12 +64,12 @@ Se guardan las 20 entradas más recientes, más o menos (las de los últimos dí
 - **El módulo Música, «Música» para el usuario** (30/11/2026; `app_modules` 1.0.1, `ui/main_window.ui`; comprobado el 01/12/2026): el texto de ayuda del botón del módulo y el desplegable «Módulo» de Opciones > Paneles, «Música»; la sección «Audio» del inspector y el tipo «Audio» de «Atributos», como antes.
 - **La raya de la carátula, siempre cuadrada** (30/11/2026; `ui_helpers/widgets/cover_image.py` 1.1.0; comprobado el 01/12/2026): con una carátula no cuadrada, la raya rodea el cuadrado entero y la imagen va centrada dentro; con una cuadrada y con el marcador, como antes; el marco, cuadrado con el inspector más ancho y más estrecho.
 - **Opciones se abre en la última página** (30/11/2026; `settings_dialog` 2.2.0; «comprobado»): durante la sesión, en la que se veía al cerrarla; al reiniciar, en «General». El autor, además, movió «Música» detrás de «Metadatos» en `PAGES` y llamó a esta «Imagen - Metadatos».
-- **`GEN 23.3`: las piezas comunes de las páginas de Opciones** (30/11/2026; `settings_page` 1.2.0 y las páginas; refactorización; «funciona»): las páginas, como antes; las casillas se guardan y se cargan. Con él, `GEN 23` verificada entera.
 
 ## Últimos cambios
 
 Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HISTORIAL.md](HISTORIAL.md)).
 
+- 04/12/2026: verificado AUD 2.6. Hecho AUD 2.7: la comprobación de cada 5 s marca un archivo como ausente solo si sigue en la ruta que miró (un archivo que se mueve desde la aplicación justo entonces ya no queda ausente en su sitio nuevo). Del bloque 2 solo queda AUD 2.8 (se recomienda dejarlo como está).
 - 04/12/2026: verificado AUD 2.5. Hecho AUD 2.6: la nota que se apunta antes de renombrar o mover archivos se escribe en el disco al momento (`synchronous = FULL`), para que un corte de luz justo después no deje el disco cambiado y el catálogo sin saberlo.
 - 04/12/2026: verificado AUD 2.4. Hecho AUD 2.5: «Añadir carpeta» y «Sincronizar carpeta» no empiezan mientras se elimina, se mueven archivos o se cambia una carátula (con la lectura de metadatos y las miniaturas, sí).
 - 04/12/2026: verificado AUD 2.2; su línea en `CHANGELOG.md`. Hecho AUD 2.4: antes de migrar un catálogo de una versión anterior, una copia en su carpeta `backups/` (`catalogo_AAAA-MM-DD_HHMM_vN.db`, las 10 más recientes); si no se puede hacer, no se migra ni se abre.
@@ -78,4 +79,3 @@ Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HIST
 - 03/12/2026: verificados AUD 1.1, 1.2 y 1.4. Hecho AUD 2.3: las migraciones del catálogo se aplican con las claves foráneas desactivadas y comprobadas antes de confirmar, para que una que rehaga una tabla no borre en cascada lo que cuelga de ella. El fallo «a veces» de la prueba de humo, explicado: era la salida en `cp1252` (ya en `TRAMPAS.md`).
 - 03/12/2026: verificado AUD 1.5; el bloque 1 de la auditoría, cerrado (AUD 1.6, aplazado). Auditoría, bloque 2 (el catálogo: base de datos, transacciones y trabajos) revisado: 8 hallazgos por decidir con el autor (uno grave: el mismo catálogo abierto en dos ventanas), en [AUDITORIA.md](AUDITORIA.md).
 - 03/12/2026: hecho AUD 1.5: el temporal de una canción (y el de una carátula extraída) se fuerza al disco antes de sustituir el original; aplazado AUD 1.6 (nombres con saltos de línea) hasta probar en macOS y Linux (`GEN 5`).
-- 03/12/2026: hecho AUD 1.4: renombrar y mover archivos y carpetas reintentan durante un segundo si Windows los tiene en uso un momento (un antivirus, el indexador), en lugar de fallar al primer intento.

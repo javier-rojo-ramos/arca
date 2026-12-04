@@ -36,6 +36,13 @@ Las carpetas no se miran mientras haya una operación con archivos a medias (la 
 existir un momento antes de que el catálogo lo sepa, y sus archivos no deben quedar como
 ausentes. La operación se apunta ANTES de tocar el disco y se borra al terminar.
 
+Un archivo se marca ausente solo si en el catálogo sigue en la ruta que se ha mirado (AUD
+2.7): si justo entre leer su ruta y mirar el disco se mueve desde la aplicación, el
+catálogo ya tiene la nueva, y marcarlo por su 'id' lo dejaría ausente donde sí está (con
+el círculo naranja, sin escribir sus cambios y a tiro de «Quitar archivos ausentes» hasta
+la pasada siguiente). Así no se toca: la próxima pasada lo mira en su ruta nueva.
+
+1.2.1 Un archivo se marca ausente solo si sigue en la ruta que se ha mirado (AUD 2.7).
 1.2.0 'check_folders': los archivos de las carpetas que ya no están en el disco, ausentes;
       'AvailabilityCheck.missing_folders' (CAT 6.2b).
 1.1.0 'AvailabilityCheck.switched_locations': las ubicaciones que se han conectado o
@@ -45,7 +52,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.availability
 """
 
-__version__ = "1.2.0"
+__version__ = "1.2.1"
 __all__ = ["AvailabilityCheck", "check_availability"]
 
 # Librerías estándar
@@ -156,8 +163,14 @@ def check_availability(
                 info = os.stat(root / relative_path)
             except FileNotFoundError:
                 if not is_missing:
-                    conn.execute("UPDATE media_items SET is_missing = 1 WHERE id = ?", (media_id,))
-                    changes[media_id] = MISSING
+                    # Solo si sigue en la ruta que se ha mirado (AUD 2.7; ver la cabecera)
+                    marked = conn.execute(
+                        "UPDATE media_items SET is_missing = 1 "
+                        "WHERE id = ? AND storage_location_id = ? AND relative_path = ?",
+                        (media_id, location_id, relative_path),
+                    ).rowcount
+                    if marked:
+                        changes[media_id] = MISSING
                 continue
             except OSError:
                 continue  # error de acceso puntual: mejor no concluir nada
@@ -336,5 +349,42 @@ if __name__ == "__main__":
         disk.mkdir()
         db.execute("UPDATE media_items SET is_missing = 0")
         assert check_availability(db, (), True).changes == {}
+
+        # 8. Se mueve desde la aplicación justo entre leer su ruta y mirar el disco (AUD
+        #    2.7; simulado: al mirar la ruta antigua, el archivo y el catálogo ya están en la
+        #    nueva): no queda ausente en su sitio nuevo; la próxima pasada lo ve allí
+        (disk / "Antes").mkdir()
+        (disk / "Despues").mkdir()
+        (disk / "Antes" / "f.jpg").write_bytes(b"f")
+        info = (disk / "Antes" / "f.jpg").stat()
+        db.execute(
+            """INSERT INTO media_items(storage_location_id, relative_path, file_name,
+                   media_type, mime_type, file_size, file_mtime_ns, title)
+               VALUES (1, 'Antes/f.jpg', 'f.jpg', 'photo', 'image/jpeg', ?, ?, 'f')""",
+            (info.st_size, info.st_mtime_ns),
+        )
+        moved_id = db.execute("SELECT id FROM media_items WHERE file_name = 'f.jpg'").fetchone()[0]
+        real_stat = os.stat
+
+        def stat_while_moving(path: object, *args: object, **kwargs: object) -> os.stat_result:
+            """'os.stat', con la mudanza justo antes de mirar la ruta antigua."""
+            if Path(str(path)) == disk / "Antes" / "f.jpg":
+                os.rename(disk / "Antes" / "f.jpg", disk / "Despues" / "f.jpg")
+                db.execute(
+                    "UPDATE media_items SET relative_path = 'Despues/f.jpg' WHERE id = ?",
+                    (moved_id,),
+                )
+            return real_stat(path, *args, **kwargs)  # type: ignore[arg-type]
+
+        os.stat = stat_while_moving  # type: ignore[assignment]
+        try:
+            result = check_availability(db, [moved_id])
+        finally:
+            os.stat = real_stat
+        assert result.changes == {}, result
+        assert db.execute("SELECT relative_path, is_missing FROM media_items WHERE id = ?",
+                          (moved_id,)).fetchone() == ("Despues/f.jpg", 0)  # fmt: skip
+        assert check_availability(db, [moved_id]).changes == {}  # en su sitio nuevo, está
+        print("8. Movido entre leer su ruta y mirar el disco: no queda ausente")
         db.close()
     print("Autoprueba finalizada correctamente.")
