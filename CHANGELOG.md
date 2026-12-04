@@ -13,6 +13,7 @@
 
 ### Cambiado
 
+- «Cancelar» en «Leyendo metadatos» responde al momento (antes esperaba a que terminara el grupo de archivos que se estaba leyendo y, si un archivo bloqueaba la lectura, hasta 2 minutos) (04/12/2026).
 - «Añadir carpeta» y «Sincronizar carpeta» esperan a que termine lo que se esté eliminando, moviendo o la carátula que se esté cambiando: avisan «Hay un trabajo en marcha…» (04/12/2026).
 - Un catálogo en una unidad de red (un NAS o una carpeta compartida) ya no se crea ni se abre: avisa de que su base de datos se podría dañar (antes se abría, pero no funcionaba) (04/12/2026).
 - Elegir en «Nuevo catálogo…» la carpeta del catálogo abierto ya no lo cierra y lo vuelve a abrir (lo que estuviera en marcha se cancelaba): solo avisa «Este catálogo ya está abierto.» (03/12/2026).

@@ -9,18 +9,23 @@ cambia de un tipo de medio a otro (foto, vídeo, audio...):
       guarda las ediciones de los RAW y de los HEIC).
     - Aplica la lista de campos del tipo ('fields': qué etiqueta va a qué columna).
     - Aplica las reglas especiales del tipo ('apply_rules').
-    - Si ExifTool falla con un lote, lo reintenta por partes para aislar al archivo
-      culpable, de modo que un archivo problemático no impide leer los demás.
+    - Si ExifTool falla con un lote, lo reintenta por partes (por mitades; si venció el
+      plazo, de uno en uno) para aislar al archivo culpable, de modo que un archivo
+      problemático no impide leer los demás.
 
 Un tipo de medio nuevo solo tiene que heredar de 'ExifToolExtractor' y definir qué
 tipo es, su versión, su tabla de detalles y su lista de campos. Ver
 'core/metadata/image/' como ejemplo y 'LEEME.md' para los pasos.
 
+1.3.0 Un lote que agota el plazo de ExifTool se lee de uno en uno, no por mitades (AUD
+      3.1): un archivo que colgaba ExifTool costaba 7 plazos en un lote de 100 (unos 14
+      minutos con la ventana «Leyendo metadatos» abierta); ahora, 2 (unos 4).
+
 Prueba rápida (usa un ExifTool simulado):
     python -m core.metadata.exiftool_extractor
 """
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 __all__ = ["ExifToolExtractor"]
 
 # Librerías estándar
@@ -38,6 +43,7 @@ from core.metadata.base import ExtractionResult, MetadataError, MetadataExtracto
 from core.metadata.exiftool_runner import (
     ExifToolFileError,
     ExifToolRunner,
+    ExifToolTimeoutError,
     FileMetadata,
     find_sidecars,
 )
@@ -160,7 +166,13 @@ class ExifToolExtractor(MetadataExtractor):
     def _read_isolating(
         self, paths: list[Path], cancel_event: threading.Event | None
     ) -> dict[Path, FileMetadata]:
-        """Lee con ExifTool; si falla un lote, lo divide para aislar al archivo culpable."""
+        """Lee con ExifTool; si falla un lote, lo divide para aislar al archivo culpable.
+
+        Si falla al momento (ExifTool se cae, salida ilegible), lo parte en mitades. Si
+        vence el plazo, lee los archivos de uno en uno: por mitades, cada una con el
+        culpable volvería a esperar el plazo entero (7 veces en un lote de 100, unos 14
+        minutos con el de 120 s); de uno en uno, solo una vez más (AUD 3.1).
+        """
         if not paths:
             return {}
         try:
@@ -170,6 +182,14 @@ class ExifToolExtractor(MetadataExtractor):
                 # Este es el culpable: se anota como un fallo de ese archivo
                 logger.warning(f"ExifTool no pudo leer '{paths[0]}': {error}")
                 return {paths[0]: FileMetadata(paths[0], error=str(error))}
+            if isinstance(error, ExifToolTimeoutError):
+                logger.warning(f"{error} Se leen de uno en uno para aislar al culpable.")
+                results: dict[Path, FileMetadata] = {}
+                for path in paths:
+                    if cancel_event is not None and cancel_event.is_set():
+                        break  # lo que falta vuelve como no leído
+                    results.update(self._read_isolating([path], cancel_event))
+                return results
             middle = len(paths) // 2
             logger.debug(f"ExifTool falló con {len(paths)} archivos; se reintenta por partes")
             results = self._read_isolating(paths[:middle], cancel_event)
@@ -272,13 +292,17 @@ if __name__ == "__main__":
     from core.metadata.field_spec import common, detail, integer, text
 
     FAKE_EXIFTOOL = r'''
-import json, os, sys
+import json, os, sys, time
 args = sys.argv[1:]
 if "-ver" in args:
     print("12.99"); sys.exit(0)
 files = open(args[args.index("-@") + 1], encoding="utf-8").read().splitlines()
 if any("explota" in f for f in files):
     sys.stderr.write("caída"); sys.exit(1)
+if any("cuelga" in f for f in files):  # se queda colgado; cada vez, una línea en 'cuelgues.txt'
+    with open(os.path.join(os.path.dirname(files[0]), "cuelgues.txt"), "a") as log:
+        log.write("x\n")
+    time.sleep(30)
 entries = []
 for f in files:
     name = os.path.basename(f)
@@ -380,5 +404,25 @@ sys.stdout.buffer.write(json.dumps(entries, ensure_ascii=False).encode("utf-8"))
         else:
             raise AssertionError("Un fallo general debería propagarse")
         assert not isinstance(UnsupportedFormatError("x"), ExifToolLaunchError)
+
+        # 6. Un archivo que cuelga ExifTool (AUD 3.1): agota el plazo con el lote y, al
+        # leerlos de uno en uno, solo una vez más (por mitades, 4 veces con 8 archivos)
+        hanging = [base / f"sano_{number}.jpg" for number in range(7)]
+        hanging.insert(5, base / "cuelga.jpg")
+        for path in hanging:
+            path.write_bytes(b"x")
+        slow_runner = ExifToolRunner(command=[sys.executable, str(fake)], timeout=2.0)
+        results = TestExtractor(slow_runner).extract_batch(hanging)
+        timeouts = len((base / "cuelgues.txt").read_text().splitlines())
+        assert timeouts == 2, timeouts
+        assert slow_runner.calls == 1 + len(hanging), slow_runner.calls
+        by_name = {path.name: result for path, result in zip(hanging, results, strict=True)}
+        assert isinstance(by_name["cuelga.jpg"], MetadataError)
+        assert "tardó más de 2 s" in str(by_name["cuelga.jpg"])
+        assert all(isinstance(by_name[p.name], ExtractionResult) for p in hanging[:5] + hanging[6:])
+        print(
+            f"Archivo que cuelga ExifTool: {timeouts} plazos agotados y {slow_runner.calls} "
+            f"llamadas para {len(hanging)} archivos; solo ese falla"
+        )
 
     print("Autoprueba finalizada correctamente.")

@@ -34,6 +34,8 @@ Plazo y cancelación: cada llamada tiene un plazo (120 s por defecto). Mientras 
 lee, se mira cada 0,2 s si se ha cancelado; si es así, o si vence el plazo, se detiene
 ExifTool al momento, sin esperar a que termine el lote.
 
+1.3.0 'ExifToolTimeoutError' (una 'ExifToolFileError'): el plazo vencido, aparte de los
+      demás fallos, para que el extractor aísle al culpable de uno en uno (AUD 3.1).
 1.2.0 Cancelar detiene ExifTool a mitad de un lote (AUD 3.2): antes se miraba solo entre
       lote y lote, y con un archivo que lo colgaba, «Cancelar» tardaba hasta el plazo
       (2 minutos) en responder. Se ejecuta con 'Popen' y se espera en pasos cortos.
@@ -42,7 +44,7 @@ Prueba rápida (usa un ExifTool simulado, no necesita tener ExifTool instalado):
     python -m core.metadata.exiftool_runner
 """
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 __all__ = [
     "DEFAULT_BATCH_SIZE",
     "DEFAULT_SEARCH_DIRS",
@@ -51,6 +53,7 @@ __all__ = [
     "ExifToolLaunchError",
     "ExifToolNotFoundError",
     "ExifToolRunner",
+    "ExifToolTimeoutError",
     "FileMetadata",
     "find_exiftool",
     "find_sidecars",
@@ -128,6 +131,15 @@ class ExifToolFileError(ExifToolError):
 
     Es un fallo que puede deberse a UN archivo concreto del lote: quien llame puede
     reintentar por partes para aislar al culpable.
+    """
+
+
+class ExifToolTimeoutError(ExifToolFileError):
+    """ExifTool no terminó un lote dentro del plazo (se le ha detenido).
+
+    Aparte de los demás fallos de un lote porque reintentar cuesta otro plazo entero: para
+    aislar al culpable conviene leer de uno en uno, no por mitades (ver
+    'ExifToolExtractor._read_isolating').
     """
 
 
@@ -339,8 +351,8 @@ class ExifToolRunner:
 
         Raises:
             ExifToolLaunchError: Si ExifTool no se puede ejecutar (fallo general).
-            ExifToolFileError: Si un lote tarda demasiado, falla o devuelve algo
-                ilegible (puede deberse a un solo archivo: ver su docstring).
+            ExifToolFileError: Si un lote tarda demasiado ('ExifToolTimeoutError'), falla o
+                devuelve algo ilegible (puede deberse a un solo archivo: ver su docstring).
         """
         results: dict[Path, FileMetadata] = {}
         file_list = [Path(path) for path in paths]
@@ -381,7 +393,7 @@ class ExifToolRunner:
                 [*self._command, *_BASE_ARGS, *tags, "-@", list_name], cancel_event
             )
         except subprocess.TimeoutExpired as exc:
-            raise ExifToolFileError(
+            raise ExifToolTimeoutError(
                 f"ExifTool tardó más de {self._timeout:.0f} s en leer {len(batch)} archivos."
             ) from exc
         except OSError as exc:
@@ -589,7 +601,7 @@ sys.exit(2 if any(not os.path.exists(f) for f in files) else 0)
         (base / "lento.jpg").write_bytes(b"x")
         try:
             runner.read([base / "lento.jpg"])
-        except ExifToolFileError as error:  # un fallo que puede ser de un solo archivo
+        except ExifToolTimeoutError as error:  # un fallo que puede ser de un solo archivo
             print("Tiempo agotado:", error)
         else:
             raise AssertionError("Debería agotar el tiempo")
@@ -615,6 +627,7 @@ sys.exit(2 if any(not os.path.exists(f) for f in files) else 0)
         try:
             runner.read([base / "roto_total.jpg"])
         except ExifToolFileError as error:
+            assert not isinstance(error, ExifToolTimeoutError)  # se aísla por mitades, no de uno en uno
             print("Caída de ExifTool:", error)
         else:
             raise AssertionError("Debería fallar")

@@ -11,7 +11,7 @@
 
 | Entrega | Qué comprobar |
 |---|---|
-| **AUD 3.2: «Cancelar» detiene la lectura de ExifTool al momento** (04/12/2026; `exiftool_runner` 1.2.0) | Que la lectura de metadatos va como siempre: añadir o sincronizar una carpeta con fotos nuevas las lee bien (datos en el inspector, miniaturas después). Y que «Cancelar» en la ventana «Leyendo metadatos» (al añadir una carpeta con muchas fotos nuevas) la cierra enseguida, sin ningún error, y que al sincronizar después esa carpeta se leen las que quedaron. Lo que arregla (un archivo que cuelga ExifTool) no se puede provocar a mano. |
+| **AUD 3.1: un archivo que cuelga ExifTool se busca de uno en uno** (04/12/2026; `exiftool_extractor` 1.3.0, `exiftool_runner` 1.3.0) | Que la lectura de metadatos va como siempre: añadir o sincronizar una carpeta con fotos nuevas las lee bien (datos en el inspector, miniaturas después). Lo que arregla (un archivo que cuelga ExifTool) no se puede provocar a mano. |
 | **`docs/AUDITORIA.md`: la auditoría del código, por bloques** (03/12/2026; nuevo; enlazado desde `INDEX.md` y `PENDIENTE.md`; solo documentación) | Que sirve para ir bloque a bloque: el criterio y el orden, cómo se trabaja (formato, gravedad y estado de cada hallazgo), la tabla de los bloques, la línea base y los candidatos de cada bloque. |
 
 ## Comprobaciones sueltas
@@ -44,6 +44,7 @@ Detalles concretos de entregas ya verificadas que todavía no se han mirado. Se 
 
 Se guardan las 20 entradas más recientes, más o menos (las de los últimos días); las anteriores pasan a [HISTORIAL.md](HISTORIAL.md), «Verificado por el autor», tal cual.
 
+- **AUD 3.2: «Cancelar» detiene la lectura de ExifTool al momento** (04/12/2026; `exiftool_runner` 1.2.0; «comprobado»): la lectura de metadatos, como siempre, y «Cancelar» en «Leyendo metadatos» la cierra enseguida.
 - **AUD 2.7: un archivo movido no queda ausente por la comprobación de cada 5 s** (04/12/2026; `availability` 1.2.1; «comprobado»): los ausentes se ven como siempre.
 - **AUD 2.6: la nota de una operación con archivos, a salvo de un corte de luz** (04/12/2026; `moves` 1.6.4; «comprobado»): renombrar y mover archivos y carpetas, como siempre.
 - **AUD 2.5: añadir y sincronizar carpetas esperan a eliminar y mover** (04/12/2026; `job_coordinator` 1.4.0, `folder_import` 1.2.0, controlador; «comprobado»): añadir y sincronizar, como siempre, también con la lectura de metadatos o las miniaturas en marcha; mientras se elimina, se mueve o se cambia una carátula, avisan y no empiezan.
@@ -63,12 +64,12 @@ Se guardan las 20 entradas más recientes, más o menos (las de los últimos dí
 - **`CAT 7.1` y `7.2b`: el resumen del catálogo, en Opciones > Catálogo** (01/12/2026; `core/catalog/catalog_summary.py` 1.0.0, `catalog_settings_page` 1.2.0, `general_settings_page` 1.1.0, `settings_page` 1.4.0, `settings_dialog` 2.2.3; «funciona», con una captura; después, los grises, «comprobado»): «Catálogo abierto» con «Mostrar en el Explorador»; el resumen con sus cifras (15 305 archivos, 2 ausentes, 8 ubicaciones, 13,6 GB de catálogo), calculado al ver la página; «General» sin «Catálogo abierto»; los nombres de las filas en gris y en blanco la cabecera, «Total» y «Espacio del catálogo». Con él, el resumen de `CAT 7` verificado; el mantenimiento, aparcado por el autor para planificarlo.
 - **`CAT 7.2a`: lo que tarda en Opciones, en la base de las páginas** (01/12/2026; `settings_page` 1.3.0, `map_settings_page` 1.0.2; refactorización; «comprobado»): en Opciones > Mapa, lo que ocupa la caché, vaciarla y cerrar Opciones enseguida, como antes.
 - **El módulo Música, «Música» para el usuario** (30/11/2026; `app_modules` 1.0.1, `ui/main_window.ui`; comprobado el 01/12/2026): el texto de ayuda del botón del módulo y el desplegable «Módulo» de Opciones > Paneles, «Música»; la sección «Audio» del inspector y el tipo «Audio» de «Atributos», como antes.
-- **La raya de la carátula, siempre cuadrada** (30/11/2026; `ui_helpers/widgets/cover_image.py` 1.1.0; comprobado el 01/12/2026): con una carátula no cuadrada, la raya rodea el cuadrado entero y la imagen va centrada dentro; con una cuadrada y con el marcador, como antes; el marco, cuadrado con el inspector más ancho y más estrecho.
 
 ## Últimos cambios
 
 Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HISTORIAL.md](HISTORIAL.md)).
 
+- 04/12/2026: verificado AUD 3.2; su línea en `CHANGELOG.md`. Hecho AUD 3.1: si un archivo cuelga ExifTool, su lote se lee de uno en uno para encontrarlo (unos 4 minutos con la ventana «Leyendo metadatos», en lugar de 14).
 - 04/12/2026: hecho AUD 3.2: «Cancelar» detiene ExifTool a mitad de un lote (antes, con un archivo que lo colgaba, tardaba hasta 2 minutos en responder).
 - 04/12/2026: auditoría, bloque 3 (la ingesta: recorrer, detectar, metadatos y miniaturas) revisado y medido: 3 hallazgos por decidir con el autor (un archivo que cuelga ExifTool cuesta unos 14 minutos y «Cancelar» no lo corta; las miniaturas, con más hilos), en [AUDITORIA.md](AUDITORIA.md). `-stay_open` (`GEN 10`) no compensa; lo más lento son las miniaturas.
 - 04/12/2026: verificado AUD 2.7 y descartado AUD 2.8 (el autor): el bloque 2 de la auditoría (el catálogo: base de datos, transacciones y trabajos), cerrado, con AUD 2.1 a 2.7 hechos y verificados. Lo siguiente, el bloque 3 (la ingesta), en [AUDITORIA.md](AUDITORIA.md).
@@ -77,5 +78,4 @@ Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HIST
 - 04/12/2026: verificado AUD 2.4. Hecho AUD 2.5: «Añadir carpeta» y «Sincronizar carpeta» no empiezan mientras se elimina, se mueven archivos o se cambia una carátula (con la lectura de metadatos y las miniaturas, sí).
 - 04/12/2026: verificado AUD 2.2; su línea en `CHANGELOG.md`. Hecho AUD 2.4: antes de migrar un catálogo de una versión anterior, una copia en su carpeta `backups/` (`catalogo_AAAA-MM-DD_HHMM_vN.db`, las 10 más recientes); si no se puede hacer, no se migra ni se abre.
 - 04/12/2026: hecho AUD 2.2 (elegido por el autor, con los textos aprobados): un catálogo en una unidad de red (un NAS, una carpeta compartida) no se crea ni se abre. Elegido AUD 2.4: la copia del catálogo antes de migrarlo, en `backups/` (hasta 10).
-- 03/12/2026: verificado AUD 2.1 (con una captura del aviso en una segunda instancia); sus líneas en `CHANGELOG.md`. Del bloque 2 quedan por decidir AUD 2.2, 2.4 a 2.8.
 - 03/12/2026: verificado AUD 2.3. Hecho AUD 2.1 (con los textos y el comportamiento elegidos por el autor): un catálogo solo se abre en una instancia del programa (el candado `catalogo.lock`); en otra, «Este catálogo ya está abierto en otra instancia del programa.»; y la carpeta del catálogo abierto, elegida con «Nuevo catálogo…», ya no lo vuelve a abrir: «Este catálogo ya está abierto.».
