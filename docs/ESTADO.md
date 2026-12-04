@@ -11,7 +11,6 @@
 
 | Entrega | Qué comprobar |
 |---|---|
-| **AUD 3.3: las miniaturas, con más hilos en los equipos con muchos núcleos** (04/12/2026; `core/thumbnails/job.py` 1.3.0) | En tu equipo, 8 hilos en lugar de 4. Con muchas miniaturas por generar (p. ej. seleccionar varios cientos de fotos y, en el menú contextual, «Regenerar miniaturas»): que se generan bien y más deprisa que antes, y que mientras tanto la aplicación se mueve con fluidez (desplazarse por la cuadrícula, cambiar de carpeta, seleccionar, el inspector). Si se nota más lenta, se vuelve a 4. |
 | **`docs/AUDITORIA.md`: la auditoría del código, por bloques** (03/12/2026; nuevo; enlazado desde `INDEX.md` y `PENDIENTE.md`; solo documentación) | Que sirve para ir bloque a bloque: el criterio y el orden, cómo se trabaja (formato, gravedad y estado de cada hallazgo), la tabla de los bloques, la línea base y los candidatos de cada bloque. |
 
 ## Comprobaciones sueltas
@@ -44,6 +43,7 @@ Detalles concretos de entregas ya verificadas que todavía no se han mirado. Se 
 
 Se guardan las 20 entradas más recientes, más o menos (las de los últimos días); las anteriores pasan a [HISTORIAL.md](HISTORIAL.md), «Verificado por el autor», tal cual.
 
+- **AUD 3.3: las miniaturas, con más hilos en los equipos con muchos núcleos** (04/12/2026; `core/thumbnails/job.py` 1.3.0; «comprobado»): unas 600 miniaturas regeneradas; la cuadrícula y los módulos, mientras tanto, fluidos como antes.
 - **AUD 3.1: un archivo que cuelga ExifTool se busca de uno en uno** (04/12/2026; `exiftool_extractor` 1.3.0, `exiftool_runner` 1.3.0; «comprobado»): la lectura de metadatos, como siempre.
 - **AUD 3.2: «Cancelar» detiene la lectura de ExifTool al momento** (04/12/2026; `exiftool_runner` 1.2.0; «comprobado»): la lectura de metadatos, como siempre, y «Cancelar» en «Leyendo metadatos» la cierra enseguida.
 - **AUD 2.7: un archivo movido no queda ausente por la comprobación de cada 5 s** (04/12/2026; `availability` 1.2.1; «comprobado»): los ausentes se ven como siempre.
@@ -63,12 +63,12 @@ Se guardan las 20 entradas más recientes, más o menos (las de los últimos dí
 - **Los documentos, recortados** (01/12/2026; `ESTADO.md`, `PENDIENTE.md`, `DECISIONES.md`, `HISTORIAL.md`, `INDEX.md` y dos filas de `CLAUDE.md`; «comprobado»): «Verificado» con lo de los últimos días; `PENDIENTE.md` sin lo terminado; `DECISIONES.md` por apartados.
 - **Las cifras, todas del mismo ancho** (01/12/2026; `theme_fonts` 1.4.0, `resources/map/arca_map.css`; «todo bien»): en las barras, las fechas de las carpetas y los años alineados, y los números cifra bajo cifra; en el resto de la aplicación y en el mapa, nada cortado ni descolocado. A 12 px, cada cifra mide 8 px (10 px: 6; 11: 7; 13: 8; 15 y 16: 10; 22: 14), en Regular, SemiBold y cursiva.
 - **`CAT 7.1` y `7.2b`: el resumen del catálogo, en Opciones > Catálogo** (01/12/2026; `core/catalog/catalog_summary.py` 1.0.0, `catalog_settings_page` 1.2.0, `general_settings_page` 1.1.0, `settings_page` 1.4.0, `settings_dialog` 2.2.3; «funciona», con una captura; después, los grises, «comprobado»): «Catálogo abierto» con «Mostrar en el Explorador»; el resumen con sus cifras (15 305 archivos, 2 ausentes, 8 ubicaciones, 13,6 GB de catálogo), calculado al ver la página; «General» sin «Catálogo abierto»; los nombres de las filas en gris y en blanco la cabecera, «Total» y «Espacio del catálogo». Con él, el resumen de `CAT 7` verificado; el mantenimiento, aparcado por el autor para planificarlo.
-- **`CAT 7.2a`: lo que tarda en Opciones, en la base de las páginas** (01/12/2026; `settings_page` 1.3.0, `map_settings_page` 1.0.2; refactorización; «comprobado»): en Opciones > Mapa, lo que ocupa la caché, vaciarla y cerrar Opciones enseguida, como antes.
 
 ## Últimos cambios
 
 Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HISTORIAL.md](HISTORIAL.md)).
 
+- 04/12/2026: verificado AUD 3.3; su línea en `CHANGELOG.md`. El bloque 3 de la auditoría (la ingesta: recorrer, detectar, metadatos y miniaturas), cerrado, con AUD 3.1 a 3.3 hechos y verificados. Lo siguiente, el bloque 4 (la fluidez del hilo principal), en [AUDITORIA.md](AUDITORIA.md).
 - 04/12/2026: verificado AUD 3.1. Hecho AUD 3.3: las miniaturas se generan con más hilos en los equipos con más de 8 núcleos lógicos (en el del autor, 8 en lugar de 4: 1,75 veces más rápido, con unos 320 MB más de memoria mientras se generan).
 - 04/12/2026: verificado AUD 3.2; su línea en `CHANGELOG.md`. Hecho AUD 3.1: si un archivo cuelga ExifTool, su lote se lee de uno en uno para encontrarlo (unos 4 minutos con la ventana «Leyendo metadatos», en lugar de 14).
 - 04/12/2026: hecho AUD 3.2: «Cancelar» detiene ExifTool a mitad de un lote (antes, con un archivo que lo colgaba, tardaba hasta 2 minutos en responder).
@@ -78,4 +78,3 @@ Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HIST
 - 04/12/2026: verificado AUD 2.5. Hecho AUD 2.6: la nota que se apunta antes de renombrar o mover archivos se escribe en el disco al momento (`synchronous = FULL`), para que un corte de luz justo después no deje el disco cambiado y el catálogo sin saberlo.
 - 04/12/2026: verificado AUD 2.4. Hecho AUD 2.5: «Añadir carpeta» y «Sincronizar carpeta» no empiezan mientras se elimina, se mueven archivos o se cambia una carátula (con la lectura de metadatos y las miniaturas, sí).
 - 04/12/2026: verificado AUD 2.2; su línea en `CHANGELOG.md`. Hecho AUD 2.4: antes de migrar un catálogo de una versión anterior, una copia en su carpeta `backups/` (`catalogo_AAAA-MM-DD_HHMM_vN.db`, las 10 más recientes); si no se puede hacer, no se migra ni se abre.
-- 04/12/2026: hecho AUD 2.2 (elegido por el autor, con los textos aprobados): un catálogo en una unidad de red (un NAS, una carpeta compartida) no se crea ni se abre. Elegido AUD 2.4: la copia del catálogo antes de migrarlo, en `backups/` (hasta 10).
