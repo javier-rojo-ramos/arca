@@ -46,6 +46,9 @@ Uso (en el controlador principal, que solo lo crea, lo conecta y le pasa cada ca
     self.job_coordinator.start_metadata()
     self.job_coordinator.detach()             # al cerrarlo (cancela lo que haya en marcha)
 
+1.4.0 'exclusive_busy_reason': como 'busy_reason', solo con los trabajos exclusivos
+      (eliminar, mover archivos, cambiar la carátula), para «Añadir carpeta» y
+      «Sincronizar carpeta» (AUD 2.5).
 1.3.1 'start_cover_job' recibe la imagen sin preparar (se prepara en el trabajo:
       'change_covers_from_image'; MUS 9.3b).
 1.3.0 Trabajo 'covers' («Cambiando la carátula», MUS 9.3a): la carátula de unas canciones,
@@ -62,7 +65,7 @@ Prueba rápida (desde la raíz del proyecto; sin ventana):
     python -m controllers.job_coordinator
 """
 
-__version__ = "1.3.1"
+__version__ = "1.4.0"
 __all__ = [
     "JOB_COVERS",
     "JOB_FILES",
@@ -297,6 +300,20 @@ class JobCoordinator(QObject):
             for name, title in JOB_TITLES.items():
                 if self._jobs.is_running(name):
                     return f"Hay un trabajo en marcha: «{title}»."
+        return None
+
+    def exclusive_busy_reason(self) -> str | None:
+        """Como 'busy_reason', pero solo con los trabajos exclusivos (eliminar, mover
+        archivos, cambiar la carátula), los que cambian qué archivos hay y dónde.
+
+        Para «Añadir carpeta» y «Sincronizar carpeta» (AUD 2.5): con la lectura de
+        metadatos y las miniaturas sí pueden convivir (si no, tras añadir una carpeta
+        grande no se podría añadir otra en mucho rato).
+        """
+        if self._jobs is not None:
+            for name in _EXCLUSIVE_JOBS:
+                if self._jobs.is_running(name):
+                    return f"Hay un trabajo en marcha: «{JOB_TITLES[name]}»."
         return None
 
     # -------------------------------------------------------------------------
@@ -864,6 +881,7 @@ if __name__ == "__main__":
     coordinator.start_metadata()
     assert jobs.names() == ["metadata"]
     assert coordinator.busy_reason() == "Hay un trabajo en marcha: «Leyendo metadatos»."
+    assert coordinator.exclusive_busy_reason() is None  # la lectura no es exclusiva
     coordinator.schedule_write()
     wait(80)
     assert jobs.names() == ["metadata"]
@@ -914,6 +932,7 @@ if __name__ == "__main__":
     coordinator.start_removal(fake_removal, [1, 2], to_trash=False)
     assert jobs.started[-1] == ("remove", fake_removal, ([1, 2],), {"to_trash": False})
     assert coordinator.busy_reason() == "Hay un trabajo en marcha: «Eliminando»."
+    assert coordinator.exclusive_busy_reason() == coordinator.busy_reason()
     waiting_from = len(jobs.started)
     coordinator.start_metadata()
     coordinator.start_thumbnails()
@@ -946,6 +965,7 @@ if __name__ == "__main__":
     coordinator.start_file_job(fake_removal, "plan")
     assert jobs.started[-1] == ("files", fake_removal, ("plan",), {})
     assert coordinator.busy_reason() == "Hay un trabajo en marcha: «Moviendo archivos»."
+    assert coordinator.exclusive_busy_reason() == coordinator.busy_reason()
     waiting_from = len(jobs.started)
     coordinator.start_thumbnails()
     assert len(jobs.started) == waiting_from
@@ -968,6 +988,7 @@ if __name__ == "__main__":
     assert (name, function, arguments[:2]) == ("covers", change_covers_from_image, ([3, 4], edit))
     assert isinstance(arguments[2], TagSet)  # la etiqueta preferida de las Opciones
     assert coordinator.busy_reason() == "Hay un trabajo en marcha: «Cambiando la carátula»."
+    assert coordinator.exclusive_busy_reason() == coordinator.busy_reason()
     waiting_from = len(jobs.started)
     coordinator.start_thumbnails()
     assert len(jobs.started) == waiting_from  # nada nuevo mientras se cambia

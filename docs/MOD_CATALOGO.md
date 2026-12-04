@@ -74,6 +74,8 @@ Tres secciones plegables; cada fila lleva un `GridSource` (qué mostrar) y su re
 4. Lo que ya no está se marca **ausente** (solo si el recorrido fue completo y fiable).
 5. Después se encadenan, en segundo plano: leer los metadatos, generar las miniaturas y escribir lo pendiente en los archivos.
 
+Una carpeta cada vez. Añadir y sincronizar no empiezan mientras se elimina, se mueven archivos o se cambia una carátula (AUD 2.5: el recorrido daría de alta como nuevos los archivos que se mueven); al revés, tampoco. Con la lectura de metadatos y las miniaturas en marcha, sí.
+
 **Bibliotecas** (`core/catalog/libraries.py`): qué módulo gestiona cada archivo (`media_items.library`), aparte de su tipo técnico (`media_type`). Se decide por carpeta, no archivo a archivo:
 
 | La carpeta contiene | Se cataloga | Biblioteca |

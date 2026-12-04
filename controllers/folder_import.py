@@ -22,13 +22,17 @@ Uso (en el controlador principal, que solo lo crea y lo conecta):
         self, self.message_box, self.config, action=self.action_add_folder,
         get_db=lambda: self.db, get_catalog_dir=lambda: self.catalog_dir,
         start_metadata=self.job_coordinator.start_metadata,
-        reload_grid=self.mosaico_model.reload, parent=self,
+        reload_grid=self.mosaico_model.reload,
+        busy_reason=self.job_coordinator.exclusive_busy_reason, parent=self,
     )
     self.action_add_folder.triggered.connect(self.folder_import.request_add)
     ...
     self.folder_import.cancel()   # al cerrar el catálogo (lo ya guardado se conserva)
     self.folder_import.finish()   # después de cerrar la base de datos
 
+1.2.0 «Añadir carpeta» y «Sincronizar carpeta» no empiezan mientras se elimina, se mueven
+      archivos o se cambia una carátula ('busy_reason': los trabajos exclusivos; AUD 2.5):
+      el recorrido daría de alta como nuevos los archivos que se están moviendo.
 1.1.0 «Quitar archivos ausentes» también quita las carpetas que ya no están en el disco:
       la pregunta y el mensaje final las nombran, y una carpeta sin archivos ausentes que ya
       no está ya no da «no hay archivos ausentes» (CAT 6.2c).
@@ -38,7 +42,7 @@ Prueba rápida (desde la raíz del proyecto; sin ventana):
     python -m controllers.folder_import
 """
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 __all__ = ["FolderImport"]
 
 # Librerías estándar
@@ -96,6 +100,7 @@ class FolderImport(QObject):
         get_catalog_dir: Callable[[], Path | None],
         start_metadata: Callable[[], None],
         reload_grid: Callable[[], None],
+        busy_reason: Callable[[], str | None],
         choose_folder: Callable[..., str | None] = select_folder,
         ask_content: Callable[..., str | None] = FolderContentDialog.ask,
         parent: QObject | None = None,
@@ -111,6 +116,9 @@ class FolderImport(QObject):
             get_catalog_dir: Devuelve la carpeta del catálogo abierto, o None.
             start_metadata: Lanza la lectura de metadatos de lo pendiente.
             reload_grid: Vuelve a leer la cuadrícula.
+            busy_reason: Por qué ahora no se puede añadir ni sincronizar (eliminar, mover
+                archivos o cambiar una carátula en marcha), o None si se puede
+                ('JobCoordinator.exclusive_busy_reason').
             choose_folder: El selector de carpetas ('select_folder'; para las pruebas, otro).
             ask_content: «¿Qué contiene esta carpeta?» ('FolderContentDialog.ask').
             parent: Objeto padre.
@@ -124,6 +132,7 @@ class FolderImport(QObject):
         self._get_catalog_dir = get_catalog_dir
         self._start_metadata = start_metadata
         self._reload_grid = reload_grid
+        self._busy_reason = busy_reason
         self._choose_folder = choose_folder
         self._ask_content = ask_content
         # Distinto de None mientras se está añadiendo una carpeta: es el evento que
@@ -174,6 +183,9 @@ class FolderImport(QObject):
                 "Primero hay que crear o abrir un catálogo.\n\n"
                 "Usa «Nuevo catálogo» del menú Archivo."
             )
+            return
+        # Antes de elegir la carpeta, para no elegirla en balde
+        if self._is_blocked("añadir una carpeta"):
             return
 
         # Se abre donde estaba la última carpeta añadida (si ya no existe, 'select_folder'
@@ -233,7 +245,27 @@ class FolderImport(QObject):
                 "Espera a que termine antes de sincronizar otra."
             )
             return
+        if self._is_blocked("sincronizar la carpeta"):
+            return
         self.start(folder, sync=True)
+
+    def _is_blocked(self, action: str) -> bool:
+        """True (y lo avisa) si se está eliminando, moviendo archivos o cambiando una
+        carátula (AUD 2.5).
+
+        Añadir o sincronizar a la vez podría ver los archivos que se mueven ya en su sitio
+        nuevo antes de que el catálogo lo sepa: los daría de alta como nuevos (sin sus
+        colecciones) y ofrecería quitar como ausentes los de antes. Al revés ya se comprueba
+        ('RemoveActions.busy_reason').
+
+        Args:
+            action: Para qué hay que esperar, en el aviso («Espera a que termine para ...»).
+        """
+        busy = self._busy_reason()
+        if busy:
+            self._message_box.info(f"{busy}\n\nEspera a que termine para {action}.")
+            return True
+        return False
 
     def start(self, folder: str | Path, *, sync: bool, content: str | None = None) -> None:
         """Añade (o sincroniza) una carpeta del catálogo en un hilo secundario.
@@ -549,6 +581,8 @@ if __name__ == "__main__":
     events: list[str] = []
     picked = {"folder": "C:/Fotos/Viajes", "content": "image"}
     seen_while_running: list[tuple[bool, bool]] = []
+    busy: dict[str, str | None] = {"reason": None}  # el trabajo exclusivo en marcha
+    choices: list[int] = []  # cuántas veces se abrió el selector de carpetas
 
     importer = FolderImport(
         window,
@@ -559,7 +593,8 @@ if __name__ == "__main__":
         get_catalog_dir=lambda: Path("C:/Catalogo"),
         start_metadata=lambda: events.append("metadata"),
         reload_grid=lambda: events.append("reload"),
-        choose_folder=lambda **_kwargs: picked["folder"],
+        busy_reason=lambda: busy["reason"],
+        choose_folder=lambda **_kwargs: (choices.append(1) or picked["folder"]),
         ask_content=lambda _window, _folder, current: (
             events.append(f"ask:{current}") or picked["content"]
         ),
@@ -641,6 +676,25 @@ if __name__ == "__main__":
     importer.finish()  # (al cerrar el catálogo)
     assert not importer.is_running and action.isEnabled()
     print("5. Una importación a la vez; cancelar y terminar")
+
+    # 5b. Mientras se mueven archivos (o se elimina, o se cambia una carátula), ni añadir
+    #     (sin abrir siquiera el selector) ni sincronizar (AUD 2.5); al terminar, sí
+    busy["reason"] = "Hay un trabajo en marcha: «Moviendo archivos»."
+    box.log.clear()
+    choices.clear()
+    adds = len(db.called(add_folder))
+    importer.request_add()
+    importer.request_sync("C:/Fotos/Viajes")
+    wait = "Hay un trabajo en marcha: «Moviendo archivos».\n\nEspera a que termine para"
+    assert box.log == [
+        ("info", f"{wait} añadir una carpeta."),
+        ("info", f"{wait} sincronizar la carpeta."),
+    ], box.log
+    assert not choices and len(db.called(add_folder)) == adds and not importer.is_running
+    busy["reason"] = None
+    importer.request_sync("C:/Fotos/Viajes")
+    assert len(db.called(add_folder)) == adds + 1
+    print("5b. Con un trabajo exclusivo en marcha: ni añadir ni sincronizar")
 
     # 6. Errores: carpeta no válida (aviso redactado) u otro (error con el detalle)
     def invalid(folder: str, **_kwargs: object) -> None:

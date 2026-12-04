@@ -11,7 +11,6 @@
 
 | Entrega | Qué comprobar |
 |---|---|
-| **AUD 2.4: una copia del catálogo antes de migrarlo** (04/12/2026; `catalog_backup` 1.0.0, nuevo; `catalog_opener` 1.5.0) | Que abrir y cambiar de catálogo funciona como siempre y que no aparece la carpeta `backups/`: solo se hace una copia al migrar, y tu catálogo ya es v7. La copia de verdad se verá con la próxima migración (la v8): al abrir el catálogo, `backups/catalogo_AAAA-MM-DD_HHMM_v7.db`. |
 | **`docs/AUDITORIA.md`: la auditoría del código, por bloques** (03/12/2026; nuevo; enlazado desde `INDEX.md` y `PENDIENTE.md`; solo documentación) | Que sirve para ir bloque a bloque: el criterio y el orden, cómo se trabaja (formato, gravedad y estado de cada hallazgo), la tabla de los bloques, la línea base y los candidatos de cada bloque. |
 
 ## Comprobaciones sueltas
@@ -44,6 +43,8 @@ Detalles concretos de entregas ya verificadas que todavía no se han mirado. Se 
 
 Se guardan las 20 entradas más recientes, más o menos (las de los últimos días); las anteriores pasan a [HISTORIAL.md](HISTORIAL.md), «Verificado por el autor», tal cual.
 
+- **AUD 2.5: añadir y sincronizar carpetas esperan a eliminar y mover** (04/12/2026; `job_coordinator` 1.4.0, `folder_import` 1.2.0, controlador; «comprobado»): añadir y sincronizar, como siempre, también con la lectura de metadatos o las miniaturas en marcha; mientras se elimina, se mueve o se cambia una carátula, avisan y no empiezan.
+- **AUD 2.4: una copia del catálogo antes de migrarlo** (04/12/2026; `catalog_backup` 1.0.0, `catalog_opener` 1.5.0; «comprobado»): abrir y cambiar de catálogo, como siempre, y sin la carpeta `backups/` (sin migración pendiente). La copia de verdad, con la próxima migración (la v8).
 - **AUD 2.2: el catálogo, en un disco de este equipo** (04/12/2026; `catalog_builder` 1.04, `catalog_opener` 1.4.0, controlador; «comprobado»): abrir y crear catálogos en un disco de este equipo, como siempre; en una unidad de red, no se crean ni se abren, con su aviso.
 - **AUD 2.1: un catálogo, una sola instancia del programa** (03/12/2026; `catalog_lock` 1.0.0, `catalog_opener` 1.3.0, `db_manager` 1.2.0, controlador; «comprobado lo que me decías», con una captura): una segunda instancia, al reabrir el último catálogo, avisa «Este catálogo ya está abierto en otra instancia del programa.» con la ruta debajo y se queda sin catálogo.
 - **AUD 2.3: las migraciones del catálogo, sin borrar en cascada al rehacer una tabla** (03/12/2026; `catalog_schema` 2.7.1; «comprobado que abrir y cambiar a otro catálogo funcionan como antes»).
@@ -62,13 +63,12 @@ Se guardan las 20 entradas más recientes, más o menos (las de los últimos dí
 - **La raya de la carátula, siempre cuadrada** (30/11/2026; `ui_helpers/widgets/cover_image.py` 1.1.0; comprobado el 01/12/2026): con una carátula no cuadrada, la raya rodea el cuadrado entero y la imagen va centrada dentro; con una cuadrada y con el marcador, como antes; el marco, cuadrado con el inspector más ancho y más estrecho.
 - **Opciones se abre en la última página** (30/11/2026; `settings_dialog` 2.2.0; «comprobado»): durante la sesión, en la que se veía al cerrarla; al reiniciar, en «General». El autor, además, movió «Música» detrás de «Metadatos» en `PAGES` y llamó a esta «Imagen - Metadatos».
 - **`GEN 23.3`: las piezas comunes de las páginas de Opciones** (30/11/2026; `settings_page` 1.2.0 y las páginas; refactorización; «funciona»): las páginas, como antes; las casillas se guardan y se cargan. Con él, `GEN 23` verificada entera.
-- **`GEN 23.2`: las páginas de Opciones, con desplazamiento** (30/11/2026; `settings_page` 1.1.0, `settings_dialog` 2.1.0; «comprobado»): Opciones a 720 × 520, sin barra en ninguna página; en «Paneles», las flechas debajo de las listas; en «General», las ayudas sangradas; achicada, el título fijo y el resto se desplaza.
-- **`GEN 23.1`: cada página de Opciones, en su archivo** (30/11/2026; `settings_page`, `general_settings_page`, `catalog_settings_page`, `metadata_settings_page` y `map_settings_page` 1.0.0, nuevos; `settings_dialog` 2.0.0; refactorización; «comprobado»): las 7 páginas, la caché del mapa y guardar las opciones, como antes.
 
 ## Últimos cambios
 
 Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HISTORIAL.md](HISTORIAL.md)).
 
+- 04/12/2026: verificado AUD 2.4. Hecho AUD 2.5: «Añadir carpeta» y «Sincronizar carpeta» no empiezan mientras se elimina, se mueven archivos o se cambia una carátula (con la lectura de metadatos y las miniaturas, sí).
 - 04/12/2026: verificado AUD 2.2; su línea en `CHANGELOG.md`. Hecho AUD 2.4: antes de migrar un catálogo de una versión anterior, una copia en su carpeta `backups/` (`catalogo_AAAA-MM-DD_HHMM_vN.db`, las 10 más recientes); si no se puede hacer, no se migra ni se abre.
 - 04/12/2026: hecho AUD 2.2 (elegido por el autor, con los textos aprobados): un catálogo en una unidad de red (un NAS, una carpeta compartida) no se crea ni se abre. Elegido AUD 2.4: la copia del catálogo antes de migrarlo, en `backups/` (hasta 10).
 - 03/12/2026: verificado AUD 2.1 (con una captura del aviso en una segunda instancia); sus líneas en `CHANGELOG.md`. Del bloque 2 quedan por decidir AUD 2.2, 2.4 a 2.8.
@@ -78,4 +78,3 @@ Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HIST
 - 03/12/2026: hecho AUD 1.5: el temporal de una canción (y el de una carátula extraída) se fuerza al disco antes de sustituir el original; aplazado AUD 1.6 (nombres con saltos de línea) hasta probar en macOS y Linux (`GEN 5`).
 - 03/12/2026: hecho AUD 1.4: renombrar y mover archivos y carpetas reintentan durante un segundo si Windows los tiene en uso un momento (un antivirus, el indexador), en lugar de fallar al primer intento.
 - 03/12/2026: verificado AUD 1.3. Hecho AUD 1.2: un error no previsto con una canción (o en un escritor) ya no para la escritura en los archivos ni avisa en cada pasada; se apunta en ese archivo, que sigue pendiente, y lo demás se escribe.
-- 03/12/2026: hecho AUD 1.3: los temporales de ExifTool (`foto.jpg_exiftool_tmp`) ya no se catalogan como fotos al añadir o sincronizar una carpeta. Antes, en AUD 1.1, el autor decidió dejar como está el temporal que queda de antes (la foto sale ausente y se arregla a mano).

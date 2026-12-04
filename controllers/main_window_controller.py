@@ -162,6 +162,7 @@ class MainWindowController(QMainWindow, Ui_MainWindow, WindowSnapMixin):
             get_catalog_dir=lambda: self.catalog_dir,
             start_metadata=self.job_coordinator.start_metadata,
             reload_grid=self.mosaico_model.reload,
+            busy_reason=self.job_coordinator.exclusive_busy_reason,
             parent=self,
         )
         # «Eliminar...» y lo que se hace al terminar cualquier trabajo de quitar (ver
