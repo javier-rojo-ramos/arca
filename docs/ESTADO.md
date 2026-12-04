@@ -11,6 +11,7 @@
 
 | Entrega | Qué comprobar |
 |---|---|
+| **AUD 3.2: «Cancelar» detiene la lectura de ExifTool al momento** (04/12/2026; `exiftool_runner` 1.2.0) | Que la lectura de metadatos va como siempre: añadir o sincronizar una carpeta con fotos nuevas las lee bien (datos en el inspector, miniaturas después). Y que «Cancelar» en la ventana «Leyendo metadatos» (al añadir una carpeta con muchas fotos nuevas) la cierra enseguida, sin ningún error, y que al sincronizar después esa carpeta se leen las que quedaron. Lo que arregla (un archivo que cuelga ExifTool) no se puede provocar a mano. |
 | **`docs/AUDITORIA.md`: la auditoría del código, por bloques** (03/12/2026; nuevo; enlazado desde `INDEX.md` y `PENDIENTE.md`; solo documentación) | Que sirve para ir bloque a bloque: el criterio y el orden, cómo se trabaja (formato, gravedad y estado de cada hallazgo), la tabla de los bloques, la línea base y los candidatos de cada bloque. |
 
 ## Comprobaciones sueltas
@@ -68,6 +69,7 @@ Se guardan las 20 entradas más recientes, más o menos (las de los últimos dí
 
 Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HISTORIAL.md](HISTORIAL.md)).
 
+- 04/12/2026: hecho AUD 3.2: «Cancelar» detiene ExifTool a mitad de un lote (antes, con un archivo que lo colgaba, tardaba hasta 2 minutos en responder).
 - 04/12/2026: auditoría, bloque 3 (la ingesta: recorrer, detectar, metadatos y miniaturas) revisado y medido: 3 hallazgos por decidir con el autor (un archivo que cuelga ExifTool cuesta unos 14 minutos y «Cancelar» no lo corta; las miniaturas, con más hilos), en [AUDITORIA.md](AUDITORIA.md). `-stay_open` (`GEN 10`) no compensa; lo más lento son las miniaturas.
 - 04/12/2026: verificado AUD 2.7 y descartado AUD 2.8 (el autor): el bloque 2 de la auditoría (el catálogo: base de datos, transacciones y trabajos), cerrado, con AUD 2.1 a 2.7 hechos y verificados. Lo siguiente, el bloque 3 (la ingesta), en [AUDITORIA.md](AUDITORIA.md).
 - 04/12/2026: verificado AUD 2.6. Hecho AUD 2.7: la comprobación de cada 5 s marca un archivo como ausente solo si sigue en la ruta que miró (un archivo que se mueve desde la aplicación justo entonces ya no queda ausente en su sitio nuevo). Del bloque 2 solo queda AUD 2.8 (se recomienda dejarlo como está).
@@ -77,4 +79,3 @@ Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HIST
 - 04/12/2026: hecho AUD 2.2 (elegido por el autor, con los textos aprobados): un catálogo en una unidad de red (un NAS, una carpeta compartida) no se crea ni se abre. Elegido AUD 2.4: la copia del catálogo antes de migrarlo, en `backups/` (hasta 10).
 - 03/12/2026: verificado AUD 2.1 (con una captura del aviso en una segunda instancia); sus líneas en `CHANGELOG.md`. Del bloque 2 quedan por decidir AUD 2.2, 2.4 a 2.8.
 - 03/12/2026: verificado AUD 2.3. Hecho AUD 2.1 (con los textos y el comportamiento elegidos por el autor): un catálogo solo se abre en una instancia del programa (el candado `catalogo.lock`); en otra, «Este catálogo ya está abierto en otra instancia del programa.»; y la carpeta del catálogo abierto, elegida con «Nuevo catálogo…», ya no lo vuelve a abrir: «Este catálogo ya está abierto.».
-- 03/12/2026: verificados AUD 1.1, 1.2 y 1.4. Hecho AUD 2.3: las migraciones del catálogo se aplican con las claves foráneas desactivadas y comprobadas antes de confirmar, para que una que rehaga una tabla no borre en cascada lo que cuelga de ella. El fallo «a veces» de la prueba de humo, explicado: era la salida en `cp1252` (ya en `TRAMPAS.md`).

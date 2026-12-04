@@ -30,11 +30,19 @@ Dónde busca el programa ExifTool ('find_exiftool'), por orden:
     2. La carpeta 'tools/exiftool' del proyecto (o de la aplicación empaquetada).
     3. El PATH del sistema.
 
+Plazo y cancelación: cada llamada tiene un plazo (120 s por defecto). Mientras ExifTool
+lee, se mira cada 0,2 s si se ha cancelado; si es así, o si vence el plazo, se detiene
+ExifTool al momento, sin esperar a que termine el lote.
+
+1.2.0 Cancelar detiene ExifTool a mitad de un lote (AUD 3.2): antes se miraba solo entre
+      lote y lote, y con un archivo que lo colgaba, «Cancelar» tardaba hasta el plazo
+      (2 minutos) en responder. Se ejecuta con 'Popen' y se espera en pasos cortos.
+
 Prueba rápida (usa un ExifTool simulado, no necesita tener ExifTool instalado):
     python -m core.metadata.exiftool_runner
 """
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 __all__ = [
     "DEFAULT_BATCH_SIZE",
     "DEFAULT_SEARCH_DIRS",
@@ -56,6 +64,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -76,6 +85,12 @@ DEFAULT_SEARCH_DIRS: tuple[Path, ...] = (
 
 # Segundos máximos que se espera a ExifTool en cada llamada
 DEFAULT_TIMEOUT_SECONDS = 120.0
+
+# Cada cuántos segundos se mira, mientras ExifTool lee, si se ha cancelado o vencido el plazo
+_POLL_SECONDS = 0.2
+
+# Segundos que se espera a que ExifTool termine tras detenerlo (ver '_stop_process')
+_STOP_SECONDS = 5.0
 
 # Opciones fijas de cada llamada (ver la explicación en la cabecera del módulo)
 _BASE_ARGS: tuple[str, ...] = (
@@ -315,8 +330,8 @@ class ExifToolRunner:
             paths: Archivos a leer (también valen los .xmp sidecar).
             tags: Si se indican (p. ej. ['-Make', '-GPS:all']), solo se piden esas
                 etiquetas; vacío = todas.
-            cancel_event: Si se activa, se detiene tras el lote en curso y se
-                devuelve lo ya leído.
+            cancel_event: Si se activa, se detiene al momento (a mitad de un lote, ExifTool
+                se para) y se devuelve lo leído en los lotes anteriores.
 
         Returns:
             Un 'FileMetadata' por archivo leído, indexado por su ruta. Un archivo
@@ -334,7 +349,7 @@ class ExifToolRunner:
             if cancel_event is not None and cancel_event.is_set():
                 break
             batch = file_list[start : start + self._batch_size]
-            for metadata in self._run_batch(batch, tags):
+            for metadata in self._run_batch(batch, tags, cancel_event):
                 results[metadata.path] = metadata
         return results
 
@@ -342,8 +357,17 @@ class ExifToolRunner:
     # Pasos internos
     # -------------------------------------------------------------------------
 
-    def _run_batch(self, batch: list[Path], tags: Sequence[str]) -> list[FileMetadata]:
-        """Ejecuta ExifTool sobre un lote y convierte su salida JSON."""
+    def _run_batch(
+        self,
+        batch: list[Path],
+        tags: Sequence[str],
+        cancel_event: threading.Event | None = None,
+    ) -> list[FileMetadata]:
+        """Ejecuta ExifTool sobre un lote y convierte su salida JSON.
+
+        Si se cancela mientras ExifTool lee, se le detiene y se devuelve una lista vacía
+        (de este lote no se ha leído nada).
+        """
         # La lista de archivos va en un archivo temporal UTF-8, uno por línea
         with tempfile.NamedTemporaryFile(
             "w", encoding="utf-8", newline="\n", suffix=".txt", delete=False
@@ -353,12 +377,8 @@ class ExifToolRunner:
 
         try:
             self.calls += 1
-            completed = subprocess.run(  # comando fijo, sin shell
-                [*self._command, *_BASE_ARGS, *tags, "-@", list_name],
-                capture_output=True,
-                timeout=self._timeout,
-                creationflags=_CREATE_NO_WINDOW,
-                check=False,
+            completed = self._execute(
+                [*self._command, *_BASE_ARGS, *tags, "-@", list_name], cancel_event
             )
         except subprocess.TimeoutExpired as exc:
             raise ExifToolFileError(
@@ -368,6 +388,8 @@ class ExifToolRunner:
             raise ExifToolLaunchError(f"No se pudo ejecutar ExifTool: {exc}") from exc
         finally:
             Path(list_name).unlink(missing_ok=True)
+        if completed is None:  # cancelado a mitad del lote
+            return []
 
         stdout = completed.stdout.decode("utf-8", errors="replace").strip()
         stderr = completed.stderr.decode("utf-8", errors="replace").strip()
@@ -387,6 +409,46 @@ class ExifToolRunner:
             logger.debug(f"ExifTool avisa: {stderr[:300]}")
 
         return self._match_entries(batch, entries)
+
+    def _execute(
+        self, command: list[str], cancel_event: threading.Event | None
+    ) -> subprocess.CompletedProcess[bytes] | None:
+        """Ejecuta ExifTool y recoge su salida, atento al plazo y a la cancelación.
+
+        Como 'subprocess.run(..., timeout=...)', pero sin esperar a que termine o venza el
+        plazo para atender una cancelación: espera en pasos cortos ('communicate' se puede
+        repetir sin perder salida) y entre paso y paso mira el 'cancel_event'.
+
+        Returns:
+            El proceso ya terminado, o None si se canceló (ExifTool queda detenido).
+
+        Raises:
+            subprocess.TimeoutExpired: Si vence el plazo (ExifTool queda detenido).
+            OSError: Si no se puede lanzar.
+        """
+        deadline = time.monotonic() + self._timeout
+        process = subprocess.Popen(  # comando fijo, sin shell
+            command,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            creationflags=_CREATE_NO_WINDOW,
+        )
+        try:
+            while True:
+                try:
+                    stdout, stderr = process.communicate(timeout=_POLL_SECONDS)
+                except subprocess.TimeoutExpired:
+                    if cancel_event is not None and cancel_event.is_set():
+                        logger.debug("Lectura cancelada: se detiene ExifTool")
+                        return None
+                    if time.monotonic() >= deadline:
+                        raise subprocess.TimeoutExpired(command, self._timeout) from None
+                else:
+                    return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
+        finally:
+            # Cancelado, plazo vencido o cualquier otro error: no se deja ExifTool en marcha
+            if process.returncode is None:
+                _stop_process(process)
 
     @staticmethod
     def _match_entries(batch: list[Path], entries: list[dict[str, Any]]) -> list[FileMetadata]:
@@ -416,6 +478,22 @@ def _normalize(path: str) -> str:
     return os.path.normcase(os.path.abspath(path))
 
 
+def _stop_process(process: subprocess.Popen[bytes]) -> None:
+    """Detiene un ExifTool en marcha y recoge lo que quede en sus tuberías.
+
+    El 'exiftool.exe' de Windows lleva Perl dentro del mismo proceso: al matarlo se cierran
+    sus tuberías y 'communicate' vuelve al momento (comprobado el 04/12/2026). El plazo es
+    por si otro ExifTool dejara un proceso hijo con ellas abiertas: 'subprocess.run' se
+    quedaría esperando para siempre; aquí se abandona (en Windows, los hilos que leen las
+    tuberías son 'daemon' y no impiden cerrar la aplicación).
+    """
+    process.kill()
+    try:
+        process.communicate(timeout=_STOP_SECONDS)
+    except subprocess.TimeoutExpired:
+        logger.warning(f"ExifTool no terminó {_STOP_SECONDS:.0f} s después de detenerlo")
+
+
 if __name__ == "__main__":
     # Autoprueba con un ExifTool SIMULADO (un script de Python que imita su salida JSON).
     # No comprueba que las etiquetas reales coincidan: eso se verifica con
@@ -436,6 +514,7 @@ while i < len(args):
         i += 1
 if any("lento" in f for f in files):
     time.sleep(3)
+    open(next(f for f in files if "lento" in f) + ".fin", "w").close()  # no se le detuvo
 if any("roto_total" in f for f in files):
     sys.stderr.write("Error catastrófico"); sys.exit(1)
 entries = []
@@ -514,6 +593,24 @@ sys.exit(2 if any(not os.path.exists(f) for f in files) else 0)
             print("Tiempo agotado:", error)
         else:
             raise AssertionError("Debería agotar el tiempo")
+
+        # 6b. Cancelar a mitad de un lote (AUD 3.2): ExifTool se detiene al momento, sin
+        # esperar a que termine (el simulado tarda 3 s) ni al plazo (30 s); lo leído en los
+        # lotes anteriores se conserva
+        patient = ExifToolRunner(command=[sys.executable, str(fake)], batch_size=1, timeout=30.0)
+        event = threading.Event()
+        started = time.monotonic()
+        threading.Timer(1.5, event.set).start()
+        read = patient.read([base / "b.dng", base / "lento.jpg"], cancel_event=event)
+        took = time.monotonic() - started
+        assert list(read) == [base / "b.dng"] and patient.calls == 2, (list(read), patient.calls)
+        assert took < 2.8, took  # sin detenerlo, más de 3 s
+        print(f"Cancelar a mitad de un lote: vuelve a los {took:.1f} s, con el lote anterior")
+        # Ni este ExifTool ni el del plazo vencido siguen en marcha: no dejan su marca
+        time.sleep(max(0.0, started + 3.6 - time.monotonic()))
+        assert not (base / "lento.jpg.fin").exists(), "ExifTool siguió en marcha"
+        print("ExifTool detenido: no llega a terminar su lectura")
+
         (base / "roto_total.jpg").write_bytes(b"x")
         try:
             runner.read([base / "roto_total.jpg"])
