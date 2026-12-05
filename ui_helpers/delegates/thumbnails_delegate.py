@@ -73,6 +73,9 @@ las seleccionadas (el valor nuevo se decide con la tarjeta pulsada). Si no está
 seleccionada, solo cambia ella. La chincheta no cambia nada: solo avisa. Con Ctrl, Alt o
 Meta, el clic solo selecciona (como en cualquier otro punto de la tarjeta).
 
+2.24.1 Las filas a las que se aplica un clic en una tarjeta (estrellas, marca, selección
+       rápida), con 'grid_selection.selected_rows' (por tramos: más rápido con miles
+       elegidas). Nada cambia (AUD 4.1).
 2.24.0 Lo que lleva marcador se decide solo por el estado de la miniatura: fuera la lista
        propia de los tipos con miniatura ('_WITH_THUMBNAILS', fotos y canciones), que
        repetía lo que decide 'core' con sus orígenes. Un tipo que empiece a tener
@@ -127,7 +130,7 @@ Meta, el clic solo selecciona (como en cualquier otro punto de la tarjeta).
       disponible pasa a la esquina superior izquierda.
 """
 
-__version__ = "2.24.0"
+__version__ = "2.24.1"
 __all__ = ["ThumbnailsDelegate"]
 
 # Librerías estándar
@@ -141,6 +144,7 @@ from qtpy.QtWidgets import QStyle, QStyledItemDelegate, QToolTip
 
 # Módulos del proyecto
 from ui_helpers.helpers import card_glyphs, card_marks
+from ui_helpers.helpers.grid_selection import selected_rows
 from ui_helpers.helpers.theme_fonts import FONT_SIZES, ui_font
 from ui_helpers.helpers.track_outline import draw_track_outline
 from ui_helpers.helpers.ui_color_labels import blend, label_color
@@ -750,7 +754,7 @@ class ThumbnailsDelegate(QStyledItemDelegate):
         """
         selection = view.selectionModel() if hasattr(view, "selectionModel") else None
         if selection is not None and selection.isSelected(index):
-            rows = sorted({i.row() for i in selection.selectedIndexes()})
+            rows = selected_rows(selection)
             if len(rows) > 1:
                 return rows
         return [index.row()]

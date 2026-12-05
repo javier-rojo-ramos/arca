@@ -22,13 +22,15 @@ Todas las operaciones con la base de datos van en segundo plano ('execute_async'
 errores previstos (nombre repetido, colección que ya no existe...) llegan como
 'CollectionError' y se muestran tal cual: su mensaje ya está pensado para el usuario.
 
+1.2.1 Las filas elegidas, con 'grid_selection.selected_rows' (por tramos: más rápido
+      con miles elegidas). Nada cambia (AUD 4.1).
 1.2.0 El editor de reglas sugiere los nombres de las palabras clave: se leen en segundo
       plano antes de abrirlo ('_with_keyword_names'; paso K4c).
 1.1.0 Colecciones inteligentes: crear y editar con 'SmartCollectionDialog' (con el número
       de elementos que coinciden, contado en segundo plano).
 """
 
-__version__ = "1.2.0"
+__version__ = "1.2.1"
 __all__ = ["CollectionActions"]
 
 # Librerías estándar
@@ -69,6 +71,7 @@ from core.catalog.user_collections import (
 from ui_helpers.dialogs.collection_dialog import CollectionDialog
 from ui_helpers.dialogs.smart_collection_dialog import SmartCollectionDialog
 from ui_helpers.helpers.grid_actions import GridActions
+from ui_helpers.helpers.grid_selection import selected_rows
 from ui_helpers.helpers.ui_message import MessageBoxHelper
 from ui_helpers.helpers.ui_status import message_bar
 from ui_helpers.models.media_grid_model import MediaGridModel
@@ -433,11 +436,7 @@ class CollectionActions(QObject):
 
     def _selected_media_ids(self) -> list[int]:
         """'id' de las tarjetas seleccionadas en la cuadrícula, en su orden."""
-        selection = self._grid_view.selectionModel()
-        if selection is None:
-            return []
-        rows = sorted({index.row() for index in selection.selectedIndexes()})
-        return self._grid_model.media_ids(rows)
+        return self._grid_model.media_ids(selected_rows(self._grid_view.selectionModel()))
 
     def _name_of(self, collection_id: int) -> str:
         """Nombre de una colección (según el último árbol leído)."""

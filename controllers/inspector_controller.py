@@ -52,6 +52,8 @@ inspector se recalcula. «Borrar» una palabra clave llega primero como un recue
 1.5.0 Reenvía 'navigate_requested' de las secciones.
 1.4.0 Tarjetas soltadas en una sección ('drop_edit_requested'), con la comprobación de
       que son del catálogo abierto.
+1.14.1 Las filas elegidas, con 'grid_selection.selected_rows' (por tramos: más rápido
+       con miles elegidas). Nada cambia (AUD 4.1).
 1.14.0 Reenvía 'cover_export_requested' de la sección «Carátula» (copiarla o extraerla,
        MUS 9.4): lo atiende 'controllers/cover_actions.py'.
 1.13.0 Reenvía 'cover_requested' de la sección «Carátula» (cambiarla o borrarla, MUS 9.3b):
@@ -77,7 +79,7 @@ le pasa los avisos del modelo cuando se regeneran ('thumbnails_changed'). Al cer
 aplicación, 'shutdown' para sus lecturas.
 """
 
-__version__ = "1.14.0"
+__version__ = "1.14.1"
 __all__ = ["STATE_KEY", "InspectorController"]
 
 # Librerías estándar
@@ -98,6 +100,7 @@ from core.catalog.selection_summary import (
     fetch_selection_summary,
     fetch_source_summary,
 )
+from ui_helpers.helpers.grid_selection import selected_rows
 from ui_helpers.helpers.keyword_expansion import INSPECTOR, keyword_expansion
 from ui_helpers.helpers.keyword_menu import ask_keyword_purge, confirm_keyword_deletion
 from ui_helpers.helpers.ui_file_manager import FILE_MANAGER_NAME, reveal_in_file_manager
@@ -266,11 +269,7 @@ class InspectorController(QObject):
 
     def _selected_ids(self) -> list[int]:
         """'id' de las tarjetas seleccionadas, en el orden de la cuadrícula."""
-        selection = self._view.selectionModel()
-        if selection is None:
-            return []
-        rows = sorted({index.row() for index in selection.selectedIndexes()})
-        return self._model.media_ids(rows)
+        return self._model.media_ids(selected_rows(self._view.selectionModel()))
 
     def _request_summary(self) -> None:
         """Lanza la consulta del resumen (selección u origen) en segundo plano."""

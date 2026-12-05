@@ -29,6 +29,8 @@ Comportamiento (el mismo que los atajos de teclado):
 Uso (en el .ui es un widget promocionado, 'widget_organize_bar'):
     self.widget_organize_bar.attach(self.list_view_grid, self.mosaico_model)
 
+1.3.1 Las filas elegidas, con 'grid_selection.selected_rows' (por tramos: más rápido
+      con miles elegidas). Nada cambia (AUD 4.1).
 1.3.0 Las estrellas, separadas 4 px más ('_STAR_GAP'): el recuadro del ratón ya no pisa
       las de al lado (pedido por el autor el 26/11/2026).
 1.2.0 Las estrellas, dibujadas por 'card_marks' (GEN 21.3): sin la fuente Arial 12 pt.
@@ -39,7 +41,7 @@ Uso (en el .ui es un widget promocionado, 'widget_organize_bar'):
 1.0.0 Primera versión (barra inferior, paso 2).
 """
 
-__version__ = "1.3.0"
+__version__ = "1.3.1"
 __all__ = ["MIXED", "OrganizeBar", "common_value", "toggled_value"]
 
 # Librerías estándar
@@ -54,6 +56,7 @@ from qtpy.QtWidgets import QListView, QSizePolicy, QToolTip, QWidget
 # Módulos del proyecto
 from core.catalog.color_labels import COLOR_LABELS
 from ui_helpers.helpers import card_marks
+from ui_helpers.helpers.grid_selection import selected_rows
 from ui_helpers.helpers.ui_color_labels import LABEL_TEXTS, label_color
 from ui_helpers.helpers.ui_theme import COLORS, GRID_BG
 from ui_helpers.models.media_grid_model import QUICK_SELECTION_FIELD, MediaGridModel
@@ -163,9 +166,9 @@ class OrganizeBar(QWidget):
     # -------------------------------------------------------------------------
 
     def _selected_rows(self) -> list[int]:
-        if self._view is None or self._view.selectionModel() is None:
+        if self._view is None:
             return []
-        return sorted({index.row() for index in self._view.selectionModel().selectedIndexes()})
+        return selected_rows(self._view.selectionModel())
 
     def _schedule_refresh(self, *_args: object) -> None:
         self._refresh_timer.start()

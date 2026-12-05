@@ -78,6 +78,9 @@ Uso (en el controlador principal, que solo lo crea):
         map_page=pagina_del_mapa, parent=window,
     )
 
+1.10.2 Las filas elegidas y la que se muestra, con 'grid_selection' ('selected_rows' y
+       'current_or_first_row', la misma regla que la vista individual). Nada cambia
+       (AUD 4.1).
 1.10.1 Fuera 'current_view', sin uso (docs/AUDITORIA.md, AUD 6.1).
 1.10.0 La vista de álbumes de Música (MUS 5.3): usa la página de la cuadrícula, con su
        deslizador; doble clic, Intro y «adelante» entran en el álbum ('_enter_group'); Esc,
@@ -107,7 +110,7 @@ Uso (en el controlador principal, que solo lo crea):
 1.0.0 Primera versión (paso A.1, subpaso 3): botones, páginas y deslizador.
 """
 
-__version__ = "1.10.1"
+__version__ = "1.10.2"
 __all__ = ["CenterViewController"]
 
 # Librerías estándar
@@ -133,6 +136,7 @@ from qtpy.QtWidgets import QAbstractItemView, QListView, QStackedWidget, QWidget
 from config.app_constants import AppIcons
 from controllers.app_modules.center_views import CenterView
 from controllers.app_modules.module_host import ModuleHost
+from ui_helpers.helpers import grid_selection  # la autoprueba tiene su propia 'selected_rows'
 from ui_helpers.widgets.view_buttons import ViewButtons
 
 _KEY = Qt.Key
@@ -453,13 +457,7 @@ class CenterViewController(QObject):
     def _current_row(self) -> int:
         """Fila actual: la de la cuadrícula; si no hay, la primera seleccionada o la primera
         de todas (la misma regla que la vista individual). -1 si no hay filas."""
-        if self._model.rowCount() == 0:
-            return -1
-        current = self._grid.currentIndex()
-        if current.isValid():
-            return current.row()
-        selected = self._grid.selectionModel().selectedIndexes()
-        return min(index.row() for index in selected) if selected else 0
+        return grid_selection.current_or_first_row(self._grid)
 
     def _on_step_requested(self, step: int) -> None:
         """La rueda en la vista individual: tantos archivos atrás o adelante."""
@@ -515,10 +513,7 @@ class CenterViewController(QObject):
     def _remember_shown(self) -> None:
         """Antes de recargar la lista: el archivo actual y lo seleccionado."""
         current = self._grid.currentIndex()
-        # Por tramos: 'selectedIndexes' pregunta al modelo por cada fila (con un Ctrl+A de
-        # 20 000, unas 20 veces más lento)
-        spans = self._grid.selectionModel().selection()
-        selected = sorted({row for span in spans for row in range(span.top(), span.bottom() + 1)})
+        selected = grid_selection.selected_rows(self._grid.selectionModel())
         self._id_before_reset = self._media_id(current.row()) if current.isValid() else None
         self._ids_selected_before_reset = self._media_ids(selected)
         if selected:

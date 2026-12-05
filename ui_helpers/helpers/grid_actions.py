@@ -34,6 +34,8 @@ disco) y la tecla F2. Solo emite 'rename_requested' con los 'id'; con más de un
 la ofrece desactivada (el renombrado múltiple llegará después) y quien la atiende
 ('controllers/file_actions.py') avisa.
 
+1.7.1 Las filas elegidas, con 'grid_selection.selected_rows' (por tramos: más rápido
+      con miles elegidas). Nada cambia (AUD 4.1).
 1.7.0 'selected_ids': los 'id' de lo elegido (para «Nueva carpeta…» con lo elegido, CAT 4.4a).
 1.6.0 "Cambiar nombre..." en el menú y la tecla F2 ('rename_requested', CAT 4.2).
 1.5.0 'watch': los atajos también con otra vista enfocada (la vista individual, paso A.1).
@@ -45,7 +47,7 @@ la ofrece desactivada (el renombrado múltiple llegará después) y quien la ati
 1.1.0 Colecciones: añadir a una colección, quitar de la colección (menú y tecla Supr).
 """
 
-__version__ = "1.7.0"
+__version__ = "1.7.1"
 __all__ = ["GridActions"]
 
 # Librerías de terceros (Qt)
@@ -62,6 +64,7 @@ from core.catalog.libraries import (
 )
 from core.catalog.media_queries import FLAG_NONE, FLAG_PICKED, FLAG_REJECTED
 from ui_helpers.dialogs.folder_content_dialog import FOLDER_CONTENT_TEXTS, qt_text
+from ui_helpers.helpers.grid_selection import selected_rows
 from ui_helpers.helpers.ui_color_labels import LABEL_TEXTS, label_icon
 from ui_helpers.models.media_grid_model import QUICK_SELECTION_FIELD, MediaGridModel
 
@@ -139,10 +142,7 @@ class GridActions(QObject):
     # -------------------------------------------------------------------------
 
     def _selected_rows(self) -> list[int]:
-        selection = self._view.selectionModel()
-        if selection is None:
-            return []
-        return sorted({index.row() for index in selection.selectedIndexes()})
+        return selected_rows(self._view.selectionModel())
 
     def selected_ids(self) -> list[int]:
         """'id' de las tarjetas elegidas, en el orden de la cuadrícula."""

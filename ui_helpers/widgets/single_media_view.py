@@ -36,6 +36,8 @@ Solo carga imágenes cuando se dibuja: oculta (en la cuadrícula) no lee nada.
 Uso (en el .ui es un widget promocionado, 'widget_single_view', dentro de 'page_single'):
     self.widget_single_view.attach(self.list_view_grid, self.mosaico_model)
 
+1.3.2 La fila que se muestra, con 'grid_selection.current_or_first_row' (la misma regla
+      que el controlador de las vistas). Nada cambia (AUD 4.1).
 1.3.1 El aviso de archivo no disponible, con el tamaño de 'theme_fonts' (13 px), en
       lugar de un punto más que la fuente normal: con la fuente en px, 'pointSizeF()'
       es -1 (GEN 21.1).
@@ -55,7 +57,7 @@ Prueba rápida (desde la raíz del proyecto; dibuja en una imagen, no abre venta
     python -m ui_helpers.widgets.single_media_view
 """
 
-__version__ = "1.3.1"
+__version__ = "1.3.2"
 __all__ = ["SingleMediaView"]
 
 # Librerías estándar
@@ -77,6 +79,7 @@ from qtpy.QtWidgets import QListView, QWidget
 # Módulos del proyecto
 from ui_helpers.delegates.thumbnails_delegate import ThumbnailsDelegate
 from ui_helpers.helpers import card_glyphs
+from ui_helpers.helpers.grid_selection import current_or_first_row
 from ui_helpers.helpers.theme_fonts import FONT_SIZES, ui_font
 from ui_helpers.helpers.ui_theme import CARD_COLORS, COLORS
 from ui_helpers.helpers.zoom_geometry import wheel_steps
@@ -164,13 +167,9 @@ class SingleMediaView(QWidget):
     def current_row(self) -> int:
         """Fila que se muestra: la actual de la cuadrícula; si no hay, la primera
         seleccionada o la primera de todas. -1 si no hay filas."""
-        if self._model is None or self._grid is None or self._model.rowCount() == 0:
+        if self._model is None or self._grid is None:
             return -1
-        current = self._grid.currentIndex()
-        if current.isValid():
-            return current.row()
-        selected = self._grid.selectionModel().selectedIndexes()
-        return min(index.row() for index in selected) if selected else 0
+        return current_or_first_row(self._grid)
 
     def shutdown(self) -> None:
         """Para las lecturas en curso (al cerrar la aplicación)."""
