@@ -44,6 +44,7 @@ La tasa de bits es la MEDIA, como la de Mp3tag (comparado con las 75 canciones d
 la que da mutagen, salvo en Ogg Vorbis, donde mutagen da la nominal de la cabecera y se
 calcula con el tamaño del archivo sin las etiquetas.
 
+1.7.1 Fuera '_ITUNES_COMMENT_PREFIX', sin uso (el comentario es el que no tiene descripción: 'tag_map') (docs/AUDITORIA.md, AUD 6.1).
 1.7.0 Los saltos de línea de los textos, «\n», también los «\r\n» de Windows (los que
       escriben Mp3tag y, desde MUS 7.1c, la aplicación: 'tag_map.LINE_BREAK').
 1.6.0 'open_audio' y 'tag_set_of', públicas (antes '_open' y '_tag_set'): el escritor
@@ -64,7 +65,7 @@ temporal):
     python -m core.audio.tag_reader
 """
 
-__version__ = "1.7.0"
+__version__ = "1.7.1"
 __all__ = [
     "ID3_FAMILY",
     "MP4_FAMILY",
@@ -179,8 +180,6 @@ _PILLOW_MIMES: dict[str, str] = {
     "WEBP": "image/webp",
     "TIFF": "image/tiff",
 }
-# Descripciones de los comentarios de iTunes en ID3 (datos internos, no un comentario)
-_ITUNES_COMMENT_PREFIX = "itun"
 # Clave de Vorbis con las imágenes (bloques PICTURE de FLAC, en base64): Ogg y Opus
 _VORBIS_PICTURE_KEY = "METADATA_BLOCK_PICTURE"
 # Las etiquetas que van al final de un MP3: ID3v1 (128 bytes, empiezan por «TAG») y APEv2

@@ -27,6 +27,9 @@ Dónde va cada palabra leída (ver 'core/metadata/keyword_tags.py'):
 Los nombres se comparan sin mayúsculas ni acentos ('fold_text'): «árbol» encuentra
 «Árbol». Se conserva cómo se escribió la primera vez.
 
+1.9.0 Fuera 'keyword_tree' y 'KeywordNode': el árbol de antes de K3, sustituido por
+      'fetch_keyword_tree'; solo lo usaba la autoprueba, que ahora recorre
+      'fetch_keyword_tree' (docs/AUDITORIA.md, AUD 6.1).
 1.8.0 «Purgar» enseña antes lo que va a borrar: 'fetch_unused_keywords' (las palabras sin
       usar, con su ruta) y 'delete_unused_keywords' (borra esas, salvo las que se hayan
       usado entretanto). 'purge_unused_keywords' sigue igual.
@@ -37,14 +40,13 @@ Prueba rápida:
     python -m core.catalog.keywords
 """
 
-__version__ = "1.8.0"
+__version__ = "1.9.0"
 __all__ = [
     "KEYWORD_MEDIA_SQL",
     "RECENT_LIMIT",
     "KeywordChanges",
     "KeywordEditorData",
     "KeywordError",
-    "KeywordNode",
     "KeywordTreeNode",
     "KeywordUsage",
     "SelectionKeywords",
@@ -68,7 +70,6 @@ __all__ = [
     "flat_keyword_names",
     "keyword_path",
     "keyword_tokens",
-    "keyword_tree",
     "mark_keyword_reviewed",
     "media_keyword_paths",
     "move_keyword",
@@ -90,28 +91,6 @@ from dataclasses import dataclass
 from core.catalog.catalog_schema import fold_text
 from core.catalog.media_types import MediaType
 from core.metadata.keyword_tags import HIERARCHY_SEPARATOR
-
-
-@dataclass(frozen=True, slots=True)
-class KeywordNode:
-    """Una palabra del árbol, para mostrarlo o recorrerlo.
-
-    Attributes:
-        id: Id de la palabra.
-        name: Nombre tal como se escribió.
-        depth: Nivel (0 = primer nivel).
-        path: Ruta de la raíz a la palabra (('Familia', 'Papá')).
-        direct_count: Archivos que la tienen asignada directamente.
-        needs_review: Palabra suelta con el nombre de otras del árbol.
-    """
-
-    id: int
-    name: str
-    depth: int
-    path: tuple[str, ...]
-    direct_count: int
-    needs_review: bool
-
 
 # Elementos que tienen asignada una palabra ('?' = su id) O ALGUNA DE SUS HIJAS, a cualquier
 # profundidad (CTE recursiva; 'UNION' evita bucles si hubiera un ciclo). Subconsulta no
@@ -1054,39 +1033,24 @@ def delete_unused_keywords(conn: sqlite3.Connection, keyword_ids: Sequence[int])
     return len(chosen)
 
 
-def keyword_tree(conn: sqlite3.Connection) -> list[KeywordNode]:
-    """El árbol entero en orden de recorrido (cada palabra seguida de sus hijas),
-    alfabético en cada nivel, con el recuento de asignaciones directas.
-
-    (El árbol de la interfaz, con recuentos que incluyen a las hijas, llega en K3.)
-    """
-    rows = conn.execute(
-        "SELECT k.id, k.parent_id, k.name, k.name_folded, k.needs_review, "
-        "(SELECT COUNT(*) FROM media_keywords mk WHERE mk.keyword_id = k.id) "
-        "FROM keywords k"
-    ).fetchall()
-    children: dict[int | None, list[tuple]] = {}
-    for row in rows:
-        children.setdefault(row[1], []).append(row)
-    for siblings in children.values():
-        siblings.sort(key=lambda row: row[3])
-
-    nodes: list[KeywordNode] = []
-
-    def visit(parent_id: int | None, prefix: tuple[str, ...]) -> None:
-        for row in children.get(parent_id, []):
-            path = (*prefix, row[2])
-            nodes.append(KeywordNode(row[0], row[2], len(prefix), path, row[5], bool(row[4])))
-            visit(row[0], path)
-
-    visit(None, ())
-    return nodes
-
-
 if __name__ == "__main__":
     # Autoprueba con un catálogo en memoria. Ejecutar desde la raíz del proyecto:
     #     python -m core.catalog.keywords
     from core.catalog.catalog_schema import apply_migrations, configure_connection
+
+    def flat_tree(conn: sqlite3.Connection) -> list[tuple[tuple[str, ...], int, bool]]:
+        """El árbol de 'fetch_keyword_tree' en orden de recorrido (cada palabra seguida
+        de sus hijas): la ruta, las asignaciones directas y si está por revisar."""
+        rows: list[tuple[tuple[str, ...], int, bool]] = []
+
+        def walk(nodes: tuple[KeywordTreeNode, ...], prefix: tuple[str, ...]) -> None:
+            for node in nodes:
+                path = (*prefix, node.name)
+                rows.append((path, node.direct_count, node.needs_review))
+                walk(node.children, path)
+
+        walk(fetch_keyword_tree(conn), ())
+        return rows
 
     db = sqlite3.connect(":memory:")
     configure_connection(db)
@@ -1107,8 +1071,8 @@ if __name__ == "__main__":
     # Otra foto solo con el modelo: «Coche» queda como padre, sin asignar a ella
     set_media_keywords(db, media[1], [("Coche", "Opel Astra"), ("coche", "toyota corolla")])
     assert media_keyword_paths(db, media[1]) == [("Coche", "Opel Astra"), ("Coche", "Toyota Corolla")]
-    tree = keyword_tree(db)
-    assert [(n.path, n.direct_count) for n in tree] == [
+    tree = flat_tree(db)
+    assert [(path, direct) for path, direct, _review in tree] == [
         (("Coche",), 1),
         (("Coche", "Opel Astra"), 1),
         (("Coche", "Toyota Corolla"), 2),  # «toyota corolla» es la misma palabra
@@ -1122,7 +1086,7 @@ if __name__ == "__main__":
     assert set_media_keywords(db, media[1], [])
     assert media_keyword_paths(db, media[1]) == []
     # La palabra sin fotos se conserva en el árbol (como en Lightroom)
-    assert any(n.path == ("Coche", "Opel Astra") for n in keyword_tree(db))
+    assert any(path == ("Coche", "Opel Astra") for path, _direct, _review in flat_tree(db))
     print("Manda el archivo: asignar, quitar y vaciar; el árbol se conserva")
 
     # 3. Palabras sueltas: una sola con ese nombre -> esa; ninguna -> primer nivel
@@ -1133,7 +1097,7 @@ if __name__ == "__main__":
     set_media_keywords(db, media[4], [("Amigos", "Ana"), ("Familia", "Ana")])
     set_media_keywords(db, media[2], [("Familia", "Papá")], flat=["Ana"])
     assert ("Ana",) in media_keyword_paths(db, media[2])
-    review = [n.path for n in keyword_tree(db) if n.needs_review]
+    review = [path for path, _direct, needs_review in flat_tree(db) if needs_review]
     assert review == [("Ana",)], review
     # Y una tercera «Ana» suelta reutiliza esa del primer nivel
     set_media_keywords(db, media[3], [], flat=["ANA"])
@@ -1227,7 +1191,7 @@ if __name__ == "__main__":
         set_media_keywords(db, media_id, [])
     db.execute("UPDATE media_items SET keywords_pending = 0")
     purge_unused_keywords(db)  # árbol limpio: sin asignaciones, no queda ninguna
-    assert keyword_tree(db) == []
+    assert flat_tree(db) == []
     set_media_keywords(db, media[0], [("Familia", "Ana")])
     set_media_keywords(db, media[1], [("Amigos", "Luis")])
     familia = _find_child(db, None, "Familia")
@@ -1273,7 +1237,7 @@ if __name__ == "__main__":
     assert media_keyword_paths(db, media[0]) == [] and _find_child(db, amigos, "Ana") is None
     # Purgar: quedan solo las usadas y sus padres
     set_media_keywords(db, media[2], [("Coche", "Opel Astra")])
-    before = {n.path for n in keyword_tree(db)}
+    before = {path for path, _direct, _review in flat_tree(db)}
     # Lo que se purgaría, con su ruta y en orden; si entretanto se usa una, esa se queda
     unused = fetch_unused_keywords(db)
     assert len(unused.ids) == len(before) - 2 and len(unused.ids) == len(unused.paths)
@@ -1285,12 +1249,12 @@ if __name__ == "__main__":
         "INSERT INTO media_keywords(media_id, keyword_id) VALUES (?, ?)", (media[2], rescued)
     )
     removed = delete_unused_keywords(db, unused.ids)
-    after = {n.path for n in keyword_tree(db)}
+    after = {path for path, _direct, _review in flat_tree(db)}
     assert rescued_path in after and removed == len(before) - len(after), (removed, after)
     db.execute("DELETE FROM media_keywords WHERE keyword_id = ?", (rescued,))
     # Y la purga de siempre, sin preguntar: quedan solo las usadas y sus padres
     removed = purge_unused_keywords(db)
-    after = {n.path for n in keyword_tree(db)}
+    after = {path for path, _direct, _review in flat_tree(db)}
     assert after == {("Coche",), ("Coche", "Opel Astra")}, after
     assert fetch_unused_keywords(db) == UnusedKeywords()
     # Revisada: sin la marca
@@ -1302,7 +1266,7 @@ if __name__ == "__main__":
     # 9. Borrar un archivo borra sus asignaciones (no las palabras)
     db.execute("DELETE FROM media_items WHERE id = ?", (media[2],))
     assert db.execute("SELECT COUNT(*) FROM media_keywords WHERE media_id = ?", (media[2],)).fetchone()[0] == 0
-    assert any(n.path == ("Coche", "Opel Astra") for n in keyword_tree(db))
+    assert any(path == ("Coche", "Opel Astra") for path, _direct, _review in flat_tree(db))
     try:
         ensure_keyword_path(db, ())
         raise AssertionError("ruta vacía aceptada")

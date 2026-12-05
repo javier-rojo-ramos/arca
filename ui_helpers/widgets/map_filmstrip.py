@@ -21,6 +21,7 @@ Uso:
     tira = MapFilmstrip(parent)
     tira.attach(modelo_de_la_cuadricula, cuadricula.selectionModel())
 
+1.2.1 Fuera 'card_size', sin uso (docs/AUDITORIA.md, AUD 6.1).
 1.2.0 Al recargarse la lista, la tira ya no deja vacía la selección que comparte con la
       cuadrícula ('reset'): desde que existe la tira (13/11/2026), al abrir el catálogo,
       cambiar de módulo, elegir en una barra o cambiar el filtro no quedaba nada
@@ -32,7 +33,7 @@ Uso:
 1.0.0 Primera versión (docs/MOD_TRACKS.md, paso 3.1).
 """
 
-__version__ = "1.2.0"
+__version__ = "1.2.1"
 __all__ = ["MIN_HEIGHT", "MapFilmstrip"]
 
 # Librerías de terceros (Qt)
@@ -121,10 +122,6 @@ class MapFilmstrip(MediaGridView):
             selection_model.setCurrentIndex(current, QItemSelectionModel.SelectionFlag.NoUpdate)
         finally:
             selection_model.blockSignals(blocked)
-
-    def card_size(self) -> QSize:
-        """Tamaño de cada tarjeta (el alto, el de la tira)."""
-        return self._delegate.item_size
 
     # -------------------------------------------------------------------------
     # Tarjetas del alto de la tira

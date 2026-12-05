@@ -210,7 +210,6 @@ python -m ui_helpers.inspector.cover_section                   (la sección «Ca
 python -m ui_helpers.inspector.choice_value                    (la caja con lista: las sugerencias sin mayúsculas ni acentos, con «;» las del valor que se escribe, Intro, Tab, Esc, lo escrito tal cual, la lista entera con su raya y el actual, el clic en una fila, F4, la flecha que cierra, «Varios»; sin ventana)
 python -m ui_helpers.inspector.formatting
 python -m ui_helpers.inspector.keyword_editor_section         (las sugerencias; salir con un cambio sin aplicar: preguntar, «Cancelar», Tab, otro programa, solo la forma; sin ventana)
-python -m ui_helpers.inspector.keywords_section
 python -m ui_helpers.inspector.metadata_fields                 (todas las vistas sobre una foto y un vídeo de ejemplo)
 python -m ui_helpers.inspector.metadata_section                (su aviso «Edición múltiple»; sin ventana)
 python -m ui_helpers.inspector.value_parsing                   (lo escrito en las cajas del GPS, la altitud y la dirección; sin Qt)

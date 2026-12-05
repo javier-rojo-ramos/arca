@@ -64,6 +64,7 @@ constructor solo recibe el widget padre.
 El aspecto se define en la hoja de estilos global (ui_helpers/helpers/ui_theme.py) con los
 nombres de objeto 'scroll_catalog_sidebar' y 'widget_catalog_sidebar_content'.
 
+1.19.3 Fuera '_placeholder', sin uso (docs/AUDITORIA.md, AUD 6.1).
 1.19.2 El aspecto del «+» de las cabeceras, el común ('header_buttons.style_add_button',
        también en el inspector; MUS 9.3b). Se ve igual.
 1.19.1 Las carpetas que no se pueden mover (la raíz de una ubicación, una desconectada, una
@@ -131,7 +132,7 @@ nombres de objeto 'scroll_catalog_sidebar' y 'widget_catalog_sidebar_content'.
 1.1.0 Sección Carpetas: árbol de ubicaciones y carpetas con contadores, y botón "+".
 """
 
-__version__ = "1.19.2"
+__version__ = "1.19.3"
 __all__ = ["CatalogSidebar"]
 
 # Librerías estándar
@@ -154,7 +155,6 @@ from qtpy.QtCore import (
 from qtpy.QtGui import QBrush, QColor, QIcon, QPalette, QStandardItem, QStandardItemModel
 from qtpy.QtWidgets import (
     QFrame,
-    QLabel,
     QMenu,
     QScrollArea,
     QToolButton,
@@ -611,14 +611,6 @@ class CatalogSidebar(QWidget):
             # Una fila que solo agrupa no se puede seleccionar (no cambia la cuadrícula)
             item.setSelectable(False)
         return item
-
-    @staticmethod
-    def _placeholder(text: str) -> QLabel:
-        """Texto gris para las secciones aún sin contenido."""
-        label = QLabel(text)
-        label.setEnabled(False)  # se pinta con el color atenuado de la paleta
-        label.setContentsMargins(12, 2, 0, 2)
-        return label
 
     # -------------------------------------------------------------------------
     # API pública

@@ -10,12 +10,13 @@ empaquetados a través de PyInstaller.
 
 El nombre y la versión del programa están en 'config/app_version.py'.
 
+1.1.1 Fuera 'DATA_DIR', sin uso (docs/AUDITORIA.md, AUD 6.1).
 1.1.0 El nombre y la versión del programa ('APP_NAME', 'APP_NAME_COMERCIAL',
       'APP_VERSION' y 'ORG_NAME'), a 'config/app_version.py' (30/11/2026).
 1.0.0 Primera versión.
 """
 
-__version__ = "1.1.0"
+__version__ = "1.1.1"
 # ruff: noqa: RUF022
 __all__ = [
     "CONFIG_DIR",
@@ -23,7 +24,6 @@ __all__ = [
     "CACHE_DIR",
     "TILE_CACHE_DIR",
     "RESOURCES_DIR",
-    "DATA_DIR",
 ]
 
 # Librerías estándar
@@ -80,9 +80,6 @@ else:
 
 # Carpeta para recursos estáticos (como iconos)
 RESOURCES_DIR = APP_DIR / "resources"
-
-# Carpeta para archivos estáticos (como bases de datos)
-DATA_DIR = APP_DIR / "data"
 
 # Rutas de archivos: aquí se definen por ejemplo rutas de bases de datos,
 # otros recursos estáticos del programa, etc.

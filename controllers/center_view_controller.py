@@ -78,6 +78,7 @@ Uso (en el controlador principal, que solo lo crea):
         map_page=pagina_del_mapa, parent=window,
     )
 
+1.10.1 Fuera 'current_view', sin uso (docs/AUDITORIA.md, AUD 6.1).
 1.10.0 La vista de álbumes de Música (MUS 5.3): usa la página de la cuadrícula, con su
        deslizador; doble clic, Intro y «adelante» entran en el álbum ('_enter_group'); Esc,
        «atrás» y el botón «Álbumes» vuelven a él ('_leave_group'); G, a la cuadrícula.
@@ -106,7 +107,7 @@ Uso (en el controlador principal, que solo lo crea):
 1.0.0 Primera versión (paso A.1, subpaso 3): botones, páginas y deslizador.
 """
 
-__version__ = "1.10.0"
+__version__ = "1.10.1"
 __all__ = ["CenterViewController"]
 
 # Librerías estándar
@@ -251,11 +252,6 @@ class CenterViewController(QObject):
     # -------------------------------------------------------------------------
     # Interfaz pública
     # -------------------------------------------------------------------------
-
-    @property
-    def current_view(self) -> CenterView:
-        """Vista que se está viendo (la del módulo activo)."""
-        return self._host.active_view
 
     def watch_map_widget(self, widget: QWidget) -> None:
         """Atiende también las teclas de otra pieza de la vista de mapa que coge el

@@ -29,6 +29,7 @@ solo la mitad del trabajo: 'update_user_field' deja además el elemento PENDIENT
 archivo, en su sidecar XMP o en el archivo de carpeta, para que sobreviva a recrear el
 catálogo.
 
+2.8.1 Fuera 'USER_FIELDS', sin uso (docs/AUDITORIA.md, AUD 6.1).
 2.8.0 'update_metadata_fields': un campo de 'media_items' que es solo de algunos tipos (el
       año de las canciones, MUS 7.1a) se guarda solo en ellos, con las columnas que van
       con él (su precisión: 'editable_fields.linked_values').
@@ -69,7 +70,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.media_queries
 """
 
-__version__ = "2.8.0"
+__version__ = "2.8.1"
 # ruff: noqa: RUF022
 __all__ = [
     "AVAILABLE",
@@ -78,7 +79,6 @@ __all__ = [
     "FLAG_REJECTED",
     "MISSING",
     "OFFLINE",
-    "USER_FIELDS",
     "MediaFile",
     "USER_FIELD_BITS",
     "clear_quick_selection",
@@ -131,9 +131,6 @@ FLAG_PICKED = 1
 AVAILABLE = 0
 MISSING = 1
 OFFLINE = 2
-
-# Campos del usuario que se pueden escribir desde la cuadrícula
-USER_FIELDS: tuple[str, ...] = ("rating", "flag", "color_label")
 
 # Bit de cada campo en 'media_items.user_data_pending' (pendiente de escribir fuera del
 # catálogo; ver la columna en catalog_schema.py)

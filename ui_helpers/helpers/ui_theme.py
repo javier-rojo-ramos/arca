@@ -21,6 +21,7 @@ arrancar. Al ser una hoja de estilos de aplicación, también afecta a las
 ventanas que se creen después (ajustes, diálogos...) sin que sus controladores
 tengan que hacer nada.
 
+1.28.1 Fuera 'GRID_LINE', sin uso (docs/AUDITORIA.md, AUD 6.1).
 1.28.0 El «+» de la sección «Carátula» del inspector ('#btn_inspector_cover_add', MUS 9.3b),
        como el de «Colecciones».
 1.27.0 Las cabeceras de las secciones, con su propio color ('COLORS.bg_header': oscuras,
@@ -86,14 +87,13 @@ tengan que hacer nada.
       (QSS) se repasa en T2 y las tarjetas en T3.
 """
 
-__version__ = "1.28.0"
+__version__ = "1.28.1"
 __all__ = [
     "ACCENT_COLOR",
     "BAR_ICON_SIZE",
     "CARD_COLORS",
     "COLORS",
     "GRID_BG",
-    "GRID_LINE",
     "MARK_COLORS",
     "MENU_ARROW_PADDING",
     "MENU_ARROW_RIGHT",
@@ -181,9 +181,6 @@ MENU_ARROW_RIGHT = 2
 # es el fondo de la barra inferior ('frame_main_bottom'), para que formen un solo bloque.
 # Se mantiene el nombre porque lo importan varios módulos: el valor está en 'theme_colors'
 GRID_BG = CARD_COLORS.grid_bg
-
-# Línea que delimita cada tarjeta en reposo (el delegado la usa como borde)
-GRID_LINE = CARD_COLORS.line
 
 # Colores del tooltip (los del tema; Fusion usaría un amarillo pálido)
 TOOLTIP_BG = COLORS.bg_tooltip  # Fondo

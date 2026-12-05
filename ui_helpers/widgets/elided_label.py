@@ -12,9 +12,11 @@ Si se recorta y no hay un texto emergente propio, el emergente muestra el texto 
 Uso:
     label = ElidedLabel(parent, mode=Qt.TextElideMode.ElideLeft)
     label.set_full_text(r"D:\\Fotos\\2024\\Viaje")
+
+1.0.1 Fuera 'full_text', sin uso (docs/AUDITORIA.md, AUD 6.1).
 """
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 __all__ = ["ElidedLabel"]
 
 # Librerías de terceros (Qt)
@@ -49,10 +51,6 @@ class ElidedLabel(QLabel):
         self._full_text = text
         self._own_tooltip = tooltip
         self._update_elided()
-
-    def full_text(self) -> str:
-        """Texto completo (sin recortar)."""
-        return self._full_text
 
     # -------------------------------------------------------------------------
     # Qt

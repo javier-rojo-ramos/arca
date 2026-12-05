@@ -38,6 +38,7 @@ Qué aporta cada módulo (sobrescribiendo los métodos de 'AppModule'):
 Quién los coordina: 'module_host.ModuleHost' (toolbar, barras laterales, cuadrícula y
 estado guardado). Dónde se da de alta un módulo nuevo: 'registry.py'.
 
+1.9.1 El docstring de 'AppModule' ya no nombra 'PlaceholderModule', quitado (docs/AUDITORIA.md, AUD 6.1).
 1.9.0 'folder_renamed': una carpeta renombrada (CAT 4.3), para poner al día la barra.
 1.8.0 'ModuleContext.section_layout': el modelo de colocación de las secciones de las
       barras (cada módulo une a él su barra, con su clave como modo).
@@ -54,7 +55,7 @@ Los módulos son la capa que une la interfaz de su barra lateral con 'core/' (co
 sincronizar una carpeta, trabajos en segundo plano...) siguen en el controlador principal.
 """
 
-__version__ = "1.9.0"
+__version__ = "1.9.1"
 __all__ = ["AppModule", "ModuleContext"]
 
 # Librerías estándar
@@ -103,9 +104,8 @@ class ModuleContext:
 class AppModule(QObject):
     """Un módulo de la aplicación (ver el docstring del archivo).
 
-    Las subclases definen 'key', 'title' e 'icon' (o los reciben en el constructor, como
-    'PlaceholderModule') y sobrescriben los métodos que necesiten: todos tienen una
-    versión por defecto que no hace nada.
+    Las subclases definen 'key', 'title' e 'icon' y sobrescriben los métodos que
+    necesiten: todos tienen una versión por defecto que no hace nada.
 
     Signals:
         source_selected(object): el usuario ha elegido en la barra del módulo otro origen

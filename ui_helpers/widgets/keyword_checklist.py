@@ -59,6 +59,7 @@ OJO: al rehacer el árbol NO se bloquean las señales del MODELO (sí se ignoran
 ellas bloqueadas, la vista seguía dibujando filas que ya no existían (huecos, alto de una
 sola fila) y acababa cerrando el programa sin aviso (versión 1.0.0).
 
+1.6.1 Fuera 'clear_filter', sin uso (docs/AUDITORIA.md, AUD 6.1).
 1.6.0 'filter_margin': el filtro, en su fila, con esos px a los lados; el árbol, a todo el
       ancho (como la «Lista de palabras clave» de la barra izquierda; pedido por el autor).
 1.5.1 La flecha, delante del número; el clic se comprueba contra el sitio exacto donde se
@@ -79,7 +80,7 @@ Prueba rápida de la lógica (sin Qt):
     python -m ui_helpers.widgets.keyword_checklist
 """
 
-__version__ = "1.6.0"
+__version__ = "1.6.1"
 __all__ = ["KeywordChecklist", "check_states", "descendant_text", "emphasis_level"]
 
 # Librerías estándar
@@ -303,10 +304,6 @@ class KeywordChecklist(QWidget):
         self._descendants = dict(descendants or {})
         self._total = selection.total
         self._rebuild()
-
-    def clear_filter(self) -> None:
-        """Vacía el filtro (el árbol vuelve a como estaba)."""
-        self._filter.clear()
 
     # -------------------------------------------------------------------------
     # Interno

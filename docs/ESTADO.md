@@ -11,6 +11,7 @@
 
 | Entrega | Qué comprobar |
 |---|---|
+| **AUD 6.1: fuera el código que nadie usaba** (05/12/2026; cuatro módulos y 15 iconos borrados; `keywords` 1.9.0 y diez módulos más en `x.x.1`; `recursos_rc.py` regenerado; refactorización: nada debería cambiar) | Que la aplicación arranca y se ve como siempre: los iconos de la barra de herramientas, de las barras laterales (bibliotecas, carpetas, colecciones, el «+»), de las vistas y del inspector. Palabras clave: el árbol de la barra y el editor del inspector. La tira de fotos del mapa. |
 | **`docs/AUDITORIA.md`: la auditoría del código, por bloques** (03/12/2026; nuevo; enlazado desde `INDEX.md` y `PENDIENTE.md`; solo documentación) | Que sirve para ir bloque a bloque: el criterio y el orden, cómo se trabaja (formato, gravedad y estado de cada hallazgo), la tabla de los bloques, la línea base y los candidatos de cada bloque. |
 
 ## Comprobaciones sueltas
@@ -68,6 +69,8 @@ Se guardan las 20 entradas más recientes, más o menos (las de los últimos dí
 
 Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HISTORIAL.md](HISTORIAL.md)).
 
+- 05/12/2026: hecho AUD 6.1: fuera el código que nadie usaba (cuatro módulos, diez nombres, 13 constantes y 15 iconos, y el árbol de palabras clave de antes de K3). Nada cambia en la aplicación. Elegidos también AUD 6.2, 6.3 y 4.1 (con «1.204 canciones» en los avisos de las carátulas).
+- 05/12/2026: auditoría, bloque 6 (duplicación, código sin uso y abstracciones prematuras) revisado, sin cambiar el código: 7 hallazgos y AUD 4.1 (del bloque 4), por decidir con el autor. Los más útiles: quitar lo que nadie usa (cuatro módulos, diez nombres y quince iconos; AUD 6.1) y una sola regla de qué `.xmp` es de qué RAW, hoy copiada al eliminar y al mover (AUD 6.2). En [AUDITORIA.md](AUDITORIA.md).
 - 05/12/2026: verificado AUD 5.2. El bloque 5 de la auditoría (capas y acoplamiento), cerrado: AUD 5.1 y 5.2, hechos y verificados; AUD 5.3 (el controlador principal) y AUD 5.4 (las vistas del centro), aplazados a los pasos que los tocarán (`GEN 1.2`; `VID 8.1` o `GEN 18.1`); AUD 5.5, descartado salvo las claves de los módulos (con `EBK 1.1`). Lo siguiente de la auditoría, el bloque 6.
 - 05/12/2026: hecho AUD 5.2: las tarjetas de la cuadrícula deciden si llevan el marcador solo por el estado de su miniatura, sin una lista propia de los tipos con miniatura; con `VID 4.1`, los vídeos saldrán con su fotograma sin tocar la cuadrícula. Nada cambia en la aplicación. En `DECISIONES.md`, dónde va el código de los tracks (`core/tracks/` o `core/catalog/`).
 - 05/12/2026: hecho AUD 5.1: leer el recorrido completo de un track y su perfil pasa de `controllers/track_detail_controller.py` a `core/catalog/track_detail.py` (sin Qt), listo para la edición de los tracks y las fotos de un track. Nada cambia en la aplicación.
@@ -76,5 +79,3 @@ Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HIST
 - 05/12/2026: la sesión del autor con el vigilante (10,6 min, su catálogo de 15 306 archivos; «lo he notado todo muy fluido»): 10 bloqueos de 50 ms o más, el mayor de 255 ms (abrir el mapa por primera vez); ninguno se nota. El bloque 4 de la auditoría, revisado y medido: 1 hallazgo opcional (AUD 4.1, leer la selección por tramos), por decidir, en [AUDITORIA.md](AUDITORIA.md).
 - 05/12/2026: auditoría, bloque 4 (la fluidez del hilo principal). Paso 1: revisado sobre el código y medido sin ventana con los datos del autor (con 15 306 archivos, nada de lo revisado pasa de 60 ms; leer la selección tras un Ctrl+A, 35 ms cada vez). Paso 2: el vigilante (`--vigilante`), que apunta en el registro cada bloqueo del hilo principal con su pila; falta la sesión del autor con él.
 - 04/12/2026: verificado AUD 3.3; su línea en `CHANGELOG.md`. El bloque 3 de la auditoría (la ingesta: recorrer, detectar, metadatos y miniaturas), cerrado, con AUD 3.1 a 3.3 hechos y verificados. Lo siguiente, el bloque 4 (la fluidez del hilo principal), en [AUDITORIA.md](AUDITORIA.md).
-- 04/12/2026: verificado AUD 3.1. Hecho AUD 3.3: las miniaturas se generan con más hilos en los equipos con más de 8 núcleos lógicos (en el del autor, 8 en lugar de 4: 1,75 veces más rápido, con unos 320 MB más de memoria mientras se generan).
-- 04/12/2026: verificado AUD 3.2; su línea en `CHANGELOG.md`. Hecho AUD 3.1: si un archivo cuelga ExifTool, su lote se lee de uno en uno para encontrarlo (unos 4 minutos con la ventana «Leyendo metadatos», en lugar de 14).

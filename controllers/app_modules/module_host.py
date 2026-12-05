@@ -46,6 +46,7 @@ Lo crea el controlador principal con la lista de 'registry.create_modules' y se 
     - El módulo activo, guardado en settings.json ('active_module', común a todos los
       catálogos): al arrancar se vuelve a él. Si ya no existe, el primero (el Catálogo).
 
+1.12.1 Fuera 'set_active', sin uso (docs/AUDITORIA.md, AUD 6.1).
 1.12.0 La agrupación de la vista (la de álbumes de Música, MUS 5.3) va al modelo de la
        cuadrícula; 'show_source_in_view': un origen en una vista, sin tocar el filtro
        (entrar en un álbum y volver).
@@ -82,7 +83,7 @@ Lo crea el controlador principal con la lista de 'registry.create_modules' y se 
       muestra lo que tenga elegido el módulo activo (también si no es el Catálogo).
 """
 
-__version__ = "1.12.0"
+__version__ = "1.12.1"
 __all__ = ["ModuleHost"]
 
 # Librerías estándar
@@ -401,10 +402,6 @@ class ModuleHost(QObject):
         if self._grid_model.source == before:
             self.source_chosen.emit()  # se pide verlo: como si se eligiera otra vez
             self._grid_model.reload()
-
-    def set_active(self, key: str) -> None:
-        """Activa un módulo (como si se pulsara su botón)."""
-        self.toolbar.set_mode(key)
 
     # -------------------------------------------------------------------------
     # Ciclo de vida del catálogo
