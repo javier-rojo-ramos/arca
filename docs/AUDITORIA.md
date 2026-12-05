@@ -38,7 +38,7 @@ Cada hallazgo, con este formato (el número no se reutiliza):
 | 1 | Escritura en los archivos del usuario | Robustez y seguridad | Revisado: 6 hallazgos; hechos y verificados AUD 1.1 a 1.5; AUD 1.6 aplazado | 03/12/2026 · 26.12 · `cce2210` |
 | 2 | El catálogo: base de datos, transacciones y trabajos | Robustez | Revisado: 8 hallazgos; hechos y verificados AUD 2.1 a 2.7; AUD 2.8 descartado | 03/12/2026 · 26.12 · `4a54a1e` |
 | 3 | Ingesta: recorrer, detectar, metadatos y miniaturas | Rendimiento y robustez | Revisado: 3 hallazgos; hechos y verificados AUD 3.1 a 3.3 | 04/12/2026 · 26.12 · `f6017d8` |
-| 4 | Fluidez del hilo principal | Rendimiento | En curso: revisado sobre el código (paso 1); falta medir con el vigilante (paso 2) | 05/12/2026 · 26.12 · `7e021cb` |
+| 4 | Fluidez del hilo principal | Rendimiento | Revisado y medido (con el vigilante y la sesión del autor): 1 hallazgo opcional, AUD 4.1, aplazado al bloque 6 | 05/12/2026 · 26.12 · `7e021cb` |
 | 5 | Capas y acoplamiento | Modularidad | Pendiente | |
 | 6 | Duplicación, código sin uso y abstracciones prematuras | Simplicidad | Pendiente | |
 | 7 | Periferia: configuración, programas externos, red y empaquetado | Robustez y seguridad | Pendiente | |
@@ -225,7 +225,42 @@ Cada hallazgo, con este formato (el número no se reutiliza):
 - Las comprobaciones del disco al pulsar algo (`exists` o `is_dir` antes de «Mostrar en el Explorador»): con una unidad de red que no responde, Windows puede tardar segundos.
 - Sin mirar: el inspector al mostrar el resumen, la barra de filtros, abrir un catálogo y cambiar de módulo.
 
-**Hallazgos**: todavía ninguno.
+**El vigilante** (paso 2, 05/12/2026; `ui_helpers/helpers/ui_stall_watchdog.py` 1.0.0): con `main.py --vigilante`, cada bloqueo del hilo principal de 50 ms o más (`--vigilante=<ms>`, otro umbral) va al registro, con su duración, la función más interna del proyecto de sus muestras y la pila más repetida; al cerrar, un resumen. Cómo se lee, en [PRUEBAS.md](PRUEBAS.md). Probado con la ventana real sin mostrarla y una copia del catálogo del autor (sus ubicaciones, desviadas a una carpeta que no existe), un primer adelanto:
+- Abrir el catálogo (15 306 tarjetas) y quitar la selección: ningún bloqueo de 50 ms.
+- Ctrl+A: 67 ms, en `inspector_controller._selected_ids` (`selectedIndexes()`): confirma el primer candidato.
+- La primera vez que se abre el mapa (el módulo Tracks): 863 ms (importar QtWebEngine y crear la vista). Una vez por sesión.
+- La primera tesela que se descarga: 205 ms en `QNetworkAccessManager.get` (`map_scheme._download`; la descarga en sí es asíncrona). Por ver en la sesión si se repite o es solo la primera vez (en Windows, preparar la red).
+
+**La sesión con el vigilante** (paso 3, el autor): arrancar con `.venv\Scripts\python.exe main.py --vigilante` (reabre el último catálogo) y usar la aplicación unos 15 minutos, como siempre. Si algo se nota lento, apuntar la hora (el registro la lleva). En especial:
+1. En cada módulo (Catálogo, Imagen, Vídeo, Música y Tracks): elegir otra carpeta, fecha, colección o artista en la barra; desplazarse deprisa por la cuadrícula (rueda y barra) y cambiar el tamaño de las miniaturas.
+2. Ctrl+A en todo el catálogo; con todo elegido, una valoración con el teclado y un clic en las estrellas de una tarjeta; después, quitar la selección.
+3. Elegir una tarjeta y varias con el inspector a la vista (Metadatos, palabras clave, Audio).
+4. La barra de filtros: «Texto», «Atributos» y «Metadatos» (abrir columnas y elegir valores).
+5. La vista individual: pasar de foto con las flechas y ampliar a 1:1.
+6. El mapa, en Tracks y en Imagen: abrirlo, moverse y elegir un track.
+7. Opciones: ver cada página.
+8. Con un trabajo largo en marcha (p. ej. «Regenerar miniaturas» de unos cientos de fotos): moverse por la cuadrícula y las barras mientras tanto y, si puede ser, cerrar la aplicación antes de que termine (se mide el cierre).
+
+Al cerrar, avisar: el asistente lee el registro más reciente (`%LOCALAPPDATA%\arca\logs`) y apunta aquí los hallazgos.
+
+**La sesión del autor** (05/12/2026, de 13:19 a 13:30, 10,6 min, con su catálogo de 15 306 archivos; registro `arca_19980.log`; todo lo de la lista; «lo he notado todo muy fluido»): 10 bloqueos de 50 ms o más (6 de menos de 100 ms, 3 de 100 a 250 y 1 de 255 ms) y el arranque, 231 ms (crear la ventana). Uno a uno:
+- 255 ms: la primera vez que se abre el mapa (con la chincheta de una tarjeta, en Imagen): se crea el motor web (`map_scheme.shared_handler`). Una vez por sesión.
+- 66 a 128 ms (cuatro): al abrir el selector de archivos de Windows (cambiar y extraer la carátula): lo que tarda el propio Explorador en abrirlo (`QFileDialog`); mientras está abierto, el bucle de eventos sigue.
+- 96 ms: abrir Opciones (crear sus páginas). 70 ms: volver a Música desde Tracks (colocar y pintar las tarjetas). 57 ms: cerrar el catálogo al salir (`media_grid_model.detach`). 54 ms: crear un aviso. 51 ms: el primer pintado tras abrir el catálogo.
+- Ctrl+A, desplazarse, los filtros, el inspector, la vista individual y cambiar de capa del mapa (con teselas nuevas): ninguno de 50 ms (la primera tesela de la prueba sin ventana, 205 ms, fue solo la primera vez).
+- Regenerar 430 miniaturas (14 s, con 8 hilos: AUD 3.3) sin ningún bloqueo mientras tanto.
+- La cola de la base de datos: 1 036 tareas, ninguna esperó 100 ms (la que más, 79 ms).
+
+**Hallazgos**:
+
+- **AUD 4.1** · Opcional · `controllers/inspector_controller.py:272` (y `ui_helpers/widgets/organize_bar.py:168`, `ui_helpers/helpers/grid_actions.py:145`, `ui_helpers/delegates/thumbnails_delegate.py:749`, `controllers/collection_actions.py:439`) · **Aplazado** al bloque 6 (05/12/2026, el autor, con la recomendación del asistente: hoy no se nota, y es también una duplicación)
+  Qué pasa: tras un Ctrl+A, cada uno de estos sitios lee la selección con `selectedIndexes()`, que pregunta al modelo por cada fila: 35 ms con los 15 306 archivos del autor, cada vez (el inspector y la barra inferior, tras cada cambio de selección; los atajos de clasificación y un clic en las estrellas de una tarjeta, con cada pulsación). Hoy no se nota: en la sesión del autor no llegó a 50 ms (en la prueba sin ventana, 67 ms una vez). Crece con el catálogo: con 50 000 archivos, unos 115 ms. `center_view_controller` y el mapa ya la leen por tramos (`selection()`), en 0,3 ms.
+  Propuesta: una sola función que lea las filas elegidas por tramos (p. ej. `selected_rows(selection_model)`) en lugar de las cinco copias de `sorted({index.row() for index in selectedIndexes()})`. Pequeño. Como hoy no se nota, se recomienda aplazarlo al bloque 6 (es también una duplicación) o a cuando el catálogo crezca.
+
+**Riesgos aceptados**:
+- Abrir el mapa por primera vez (unos 250 ms, una vez por sesión) y el selector de archivos de Windows (hasta unos 130 ms al abrirse): son de QtWebEngine y del Explorador.
+- Cerrar la aplicación o cambiar de catálogo con un trabajo en marcha (no medido: en la sesión, el trabajo terminó antes de cerrar): según el código, se espera como mucho a la foto en curso de cada hilo de miniaturas o al lote de escritura en curso (25 archivos), que no se debe cortar a medias.
+- Las comprobaciones del disco al pulsar algo («Mostrar en el Explorador») con una unidad de red que no responde (no medido): solo al pulsarlo, y Windows termina por responder.
 
 ## 5. Capas y acoplamiento
 
@@ -248,6 +283,7 @@ Cada hallazgo, con este formato (el número no se reutiliza):
 - Sin uso, según [ARQUITECTURA.md](ARQUITECTURA.md): `controllers/app_modules/placeholder_module.py`, `ui_helpers/inspector/keywords_section.py`, `config/app_info.py`, `ui_helpers/helpers/ui_info.py`.
 - La escritura atómica (temporal y sustituir), hecha en varios sitios: `core/thumbnails/cache.py`, `core/maps/tile_store.py`, `core/userdata/folder_file.py`, `core/catalog/cover_export.py`, `core/audio/tag_writer.py`.
 - Los reintentos ante un archivo en uso en Windows (errores 5, 32 y 33, con su espera), en cuatro sitios: `core/audio/tag_writer.py` (`_replace`), `core/thumbnails/cache.py` (`_retry_while_locked`) y, desde la auditoría, `core/userdata/xmp_writer.py` (`restore_exiftool_temp`, AUD 1.1) y `core/file_ops/moves.py` (`_rename`, AUD 1.4).
+- Leer las filas elegidas de la cuadrícula: `sorted({index.row() for index in selectedIndexes()})`, copiado en cinco sitios, y lento con muchas elegidas (AUD 4.1, aplazado aquí desde el bloque 4): una sola función, por tramos.
 - Dos árboles de carpetas, el del Catálogo y el de los módulos (anotado en las mejoras menores de CATÁLOGO).
 - `ui_helpers/map/map_backend.py`: un contrato con un solo fondo.
 - Módulos grandes de `core/`: `catalog/keywords.py` (1 312), `maps/geocoding.py` (1 124), `catalog/media_queries.py` (983), `file_ops/moves.py` (1 887).
@@ -263,5 +299,6 @@ Cada hallazgo, con este formato (el número no se reutiliza):
 **Candidatos vistos al planificar** (sin comprobar):
 - `ui_helpers/helpers/ui_file_manager.py:75`: «Mostrar en el Explorador» lanza `explorer` sin su ruta completa, y Windows lo busca antes en la carpeta actual que en la del sistema. (Que vaya como una sola cadena es a propósito, por cómo lee el Explorador las comillas, y una ruta de Windows no puede llevar comillas: eso no es un problema.)
 - Las rutas de más de 260 caracteres en los equipos donde Windows no tenga `LongPathsEnabled` (al empaquetar, `GEN 5`).
+- Al cambiar a la capa OSM del mapa, tres avisos de Qt «QIODevice::read (QSslSocket): device not open» en el registro (sesión del autor del 05/12/2026, bloque 4): ver si alguna descarga de teselas se corta.
 
 **Hallazgos**: todavía ninguno.

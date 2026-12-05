@@ -16,6 +16,7 @@ from config.app_constants import SETTING_MAP_GPU_RENDERING
 from config.app_logging_manager import discard_recovered_crash_dump, setup_logging
 from controllers.main_window_controller import MainWindowController
 from ui_helpers.helpers.gpu_composition import apply_map_gpu_setting, map_gpu_allowed
+from ui_helpers.helpers.ui_stall_watchdog import start_stall_watchdog
 from ui_helpers.helpers.ui_theme import apply_theme
 
 
@@ -123,6 +124,11 @@ def main():
         app.setStyle("Fusion")
         apply_theme()
 
+        # Diagnóstico de la fluidez, solo si se arranca con '--vigilante' (si no, None): apunta
+        # en el registro cada bloqueo del hilo principal, con su pila. Antes de crear la
+        # ventana, para medir también el arranque
+        watchdog = start_stall_watchdog(app)
+
         # Política de cierre: la app termina al cerrar la ventana principal
         app.setQuitOnLastWindowClosed(True)
 
@@ -134,6 +140,8 @@ def main():
         # Entrar al bucle de eventos
         logger.info("Entrando en el bucle de eventos de Qt.")
         exit_code = app.exec()
+        if watchdog is not None:
+            watchdog.stop()  # con el resumen de los bloqueos
 
         # Cierre limpio. El volcado de errores fatales, vacío si solo trae excepciones que
         # Windows recoge él mismo: no son un cierre (docs/TRAMPAS.md)
