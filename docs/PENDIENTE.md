@@ -37,7 +37,7 @@ Una línea por categoría: lo último hecho y lo siguiente. El detalle, en cada 
 Acordado con el autor el 13/11/2026: un solo historial de cambios en el que cada cambio sabe deshacerse, con Ctrl+Z en toda la ventana. **Empezado**: `controllers/undo_history.py` (`UndoHistory`), que hoy llena el mapa (ubicar, mover y quitar la ubicación). Nunca lo que no tiene vuelta atrás («Eliminar del disco», «Purgar»). Deshacer algo ya escrito en los archivos es otro cambio más, que se vuelve a escribir.
 
 - **GEN 1.1** Rehacer (Ctrl+Y).
-- **GEN 1.2** La valoración, la marca y el color.
+- **GEN 1.2** La valoración, la marca y el color. Antes, en su propio paso, `AUD 5.3` de [AUDITORIA.md](AUDITORIA.md) (la parte de la clasificación): sacar del controlador principal el guardado de lo que se cambia en la cuadrícula, a su módulo.
 - **GEN 1.3** Los metadatos del inspector.
 - **GEN 1.4** Las palabras clave.
 
@@ -113,7 +113,7 @@ La «tarjeta configurable por perfiles» del plan de interfaz: la proporción y 
 
 Una vista más del centro, estilo Mp3tag, para todos los módulos.
 
-- **GEN 18.1** La lista, con la selección compartida con la cuadrícula y los atajos de clasificación.
+- **GEN 18.1** La lista, con la selección compartida con la cuadrícula y los atajos de clasificación. Antes, en su propio paso y si no se ha hecho ya con `VID 8.1`, `AUD 5.4` de [AUDITORIA.md](AUDITORIA.md): cada vista del centro dice en `center_views.py` lo que hoy decide el controlador (su página, el deslizador, a dónde vuelve con Esc).
 - **GEN 18.2** Columnas a elegir, moverlas, su ancho y el orden por columna; recordado por módulo.
 
 Las columnas de cada módulo, en su fase (`MUS 5`, `EBK 5.3`).
@@ -304,7 +304,7 @@ Antes de empezar: comprobar las condiciones de TMDb para el uso interno de la em
 
 ### Fase VID 8 — Vista «Ficha»
 
-- **VID 8.1** La vista del centro, al estilo de VisualDivX, con «Reproducir» (reproductor del sistema).
+- **VID 8.1** La vista del centro, al estilo de VisualDivX, con «Reproducir» (reproductor del sistema). Antes, en su propio paso y si no se ha hecho ya con `GEN 18.1`, `AUD 5.4` de [AUDITORIA.md](AUDITORIA.md): cada vista del centro dice en `center_views.py` lo que hoy decide el controlador.
 - **VID 8.2** Edición en la propia ficha.
 - **VID 8.3** Pulsar un director, un actor o un género lleva a sus obras.
 
@@ -330,7 +330,7 @@ Definido con el autor el 16/11/2026, como punto de partida. La arquitectura, lo 
 
 ### Fase EBK 1 — El módulo
 
-- **EBK 1.1** Su línea en `MODULES` (`config/app_modules.py`), botón en la toolbar, icono y `EbookModule` (sobre `LibraryModule`: biblioteca, carpetas y fechas).
+- **EBK 1.1** Su línea en `MODULES` (`config/app_modules.py`), botón en la toolbar, icono y `EbookModule` (sobre `LibraryModule`: biblioteca, carpetas y fechas). Con él, las claves de los módulos en un solo sitio: las `MODE_*` de `mode_toolbar.py` repiten las de `MODULES` (`AUD 5.5` de [AUDITORIA.md](AUDITORIA.md)).
 - **EBK 1.2** Los formatos que se catalogan: `.azw` y, solo en carpetas declaradas de libros, `.pdf`.
 
 ### Fase EBK 2 — Leer los metadatos
