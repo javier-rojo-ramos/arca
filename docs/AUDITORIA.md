@@ -38,7 +38,7 @@ Cada hallazgo, con este formato (el número no se reutiliza):
 | 1 | Escritura en los archivos del usuario | Robustez y seguridad | Revisado: 6 hallazgos; hechos y verificados AUD 1.1 a 1.5; AUD 1.6 aplazado | 03/12/2026 · 26.12 · `cce2210` |
 | 2 | El catálogo: base de datos, transacciones y trabajos | Robustez | Revisado: 8 hallazgos; hechos y verificados AUD 2.1 a 2.7; AUD 2.8 descartado | 03/12/2026 · 26.12 · `4a54a1e` |
 | 3 | Ingesta: recorrer, detectar, metadatos y miniaturas | Rendimiento y robustez | Revisado: 3 hallazgos; hechos y verificados AUD 3.1 a 3.3 | 04/12/2026 · 26.12 · `f6017d8` |
-| 4 | Fluidez del hilo principal | Rendimiento | Pendiente | |
+| 4 | Fluidez del hilo principal | Rendimiento | En curso: revisado sobre el código (paso 1); falta medir con el vigilante (paso 2) | 05/12/2026 · 26.12 · `7e021cb` |
 | 5 | Capas y acoplamiento | Modularidad | Pendiente | |
 | 6 | Duplicación, código sin uso y abstracciones prematuras | Simplicidad | Pendiente | |
 | 7 | Periferia: configuración, programas externos, red y empaquetado | Robustez y seguridad | Pendiente | |
@@ -201,11 +201,29 @@ Cada hallazgo, con este formato (el número no se reutiliza):
 
 **Alcance**: `ui_helpers/models/media_grid_model.py`, `ui_helpers/delegates/thumbnails_delegate.py`, la lectura de las miniaturas, las recargas de la cuadrícula, la comprobación de disponibilidad, las barras al recargar y el inspector al cambiar la selección.
 
-**Qué se busca**: lo que bloquea el hilo principal. **Cómo se mide**: un vigilante temporal del bucle de eventos que apunta en el registro cada bloqueo de más de unos milisegundos, con su pila; el autor usa la aplicación un rato con su catálogo (unos 15 000 archivos). Sin medir, no se optimiza.
+**Qué se busca**: lo que bloquea el hilo principal. **Cómo se mide**: un vigilante del bucle de eventos que apunta en el registro cada bloqueo de más de unos milisegundos, con su pila; el autor usa la aplicación un rato con su catálogo (unos 15 000 archivos). Sin medir, no se optimiza. Decidido por el autor el 05/12/2026: el vigilante se activa al arrancar con `--vigilante` (si no, no hace nada) y se queda como herramienta de diagnóstico.
 
-**Candidatos vistos al planificar** (sin comprobar):
-- La comprobación de disponibilidad cada 5 s y al volver a la ventana: en qué hilo corre y qué pasa con una unidad de red lenta.
-- La cuadrícula se recarga entera al terminar los metadatos (anotado en las mejoras menores de GENERAL).
+**Revisado sobre el código** (paso 1): 05/12/2026 · 26.12 · `7e021cb`. Leídos el modelo y el delegado de la cuadrícula, la lectura de las miniaturas, las recargas y lo que se encadena tras ellas (la selección, las barras, el inspector y la barra inferior), la comprobación de disponibilidad y el cierre del catálogo. Medido sin ventana (con la plataforma de Windows, sin mostrarla), con la cuadrícula y la barra del Catálogo reales y los datos del catálogo del autor en solo lectura: 15 306 filas, 1 425 carpetas, tarjetas de 160 px y una pantalla de 2560 × 1440 al 100 %.
+
+**Medidas** (en el hilo principal):
+- Recargar la cuadrícula (cambiar las filas del modelo y colocar las 15 306 tarjetas): 22 a 25 ms. La consulta (37 ms) va en un hilo de la base de datos.
+- Pintar la vista entera (28 tarjetas): 4,5 ms (0,15 ms por tarjeta), también con la miniatura de 480 px reducida al pintar; cada paso al desplazarse, unos 5 ms.
+- Ctrl+A: seleccionar las 15 306, de 33 a 56 ms (lo hace Qt); leer la selección con `selectedIndexes()`, 35 ms cada vez (pregunta al modelo por cada fila); por tramos (`selection()`), 0,3 ms.
+- Reconstruir el árbol de carpetas de la barra del Catálogo (cuando cambia un contador): 18 ms. Su consulta (138 ms) va en un hilo de la base de datos.
+
+**Revisado sin hallazgos**:
+- Las miniaturas se leen y se decodifican en hilos aparte (3, `_LoadTask`); en el principal solo se convierten en `QPixmap` y se pintan. Lo mismo, las imágenes de la vista individual y del inspector (`full_image_loader`, `original_image_loader`).
+- La comprobación de disponibilidad corre en un hilo de la base de datos (`execute_async`), una sola a la vez: con una unidad de red lenta ocupa ese hilo, pero no congela la ventana.
+- Recargar entera la cuadrícula al terminar los metadatos (en las mejoras menores de GENERAL) cuesta lo de cualquier recarga (25 ms): no afecta a la fluidez.
+- Tras recargar, la selección se recupera por tramos (`_select_rows`), y lo seleccionado antes se lee también por tramos (`_remember_shown`).
+- Las barras no se reconstruyen si el árbol no ha cambiado, y sus consultas van en segundo plano.
+- El inspector y la barra inferior juntan con un temporizador los avisos seguidos antes de leer la selección.
+
+**Candidatos para el vigilante** (paso 2; sin hallazgos todavía):
+- Leer la selección con `selectedIndexes()` tras un Ctrl+A: 35 ms cada vez con 15 000 archivos, y crece con ellos. Lo hacen el inspector, la barra inferior, los atajos de clasificación (`grid_actions`) y un clic en las estrellas o la marca de una tarjeta con muchas seleccionadas (`_target_rows` del delegado). Por tramos cuesta 0,3 ms (así lo hacen ya `center_view_controller` y el mapa).
+- Cerrar la aplicación o cambiar de catálogo con trabajos en marcha: `db.shutdown()` espera en el hilo principal (`waitForDone`) a lo que esté en curso. Las miniaturas paran tras la foto en curso de cada hilo y la lectura de ExifTool, al momento (AUD 3.2); la escritura termina su lote (25 archivos por llamada a ExifTool), que no se debe cortar a medias.
+- Las comprobaciones del disco al pulsar algo (`exists` o `is_dir` antes de «Mostrar en el Explorador»): con una unidad de red que no responde, Windows puede tardar segundos.
+- Sin mirar: el inspector al mostrar el resumen, la barra de filtros, abrir un catálogo y cambiar de módulo.
 
 **Hallazgos**: todavía ninguno.
 
