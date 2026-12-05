@@ -163,7 +163,7 @@ Acordado con el autor el 19/11/2026 (cambia la regla de los originales: [DECISIO
 - Más adelante, si hace falta (de `CAT 4.4`):
   - Mover varias carpetas a la vez (elegir varias en el árbol, con sus archivos juntos en la cuadrícula, como Lightroom) y a otra ubicación del mismo disco: más adelante, si hace falta.
   - «Mover a…» desde el menú de la tarjeta (sin ratón, o con muchas carpetas): más adelante, si hace falta.
-- **CAT 4.5** Mover entre discos (copiar, comprobar y borrar el original).
+- **CAT 4.5** Mover entre discos (copiar, comprobar y borrar el original). Antes, `AUD 6.7` de [AUDITORIA.md](AUDITORIA.md): separar de `core/file_ops/moves.py` las operaciones con carpetas (y la nueva) en su propio módulo, con el registro común (`file_operations`) en otro.
 - **CAT 4.6** Renombrado múltiple con plantilla (también para `MUS 8.3`).
 - Después: deshacer renombrar y mover con Ctrl+Z (`GEN 1`).
 
@@ -187,7 +187,7 @@ Acordado con el autor el 30/11/2026 ([DECISIONES.md](DECISIONES.md)): en Opcione
 - **Carpetas**: «Eliminar carpetas vacías…» (las que siguen vacías en el disco, en lote, del disco y del catálogo, con su aviso; lo propuso el autor el 20/11/2026, sin decidir).
 - **Archivos ausentes**: filtro «ocultar ausentes»; en la vista individual, «Localizar…» junto al aviso de archivo no encontrado.
 - **Bibliotecas**: 2b-2, **aparcado** (el autor no cree probable cambiar una carpeta de «Música» a «Fotos y vídeos»): cambiar el tipo de contenido de una carpeta ya catalogada desde su menú, ofreciendo quitar lo que ya no encaja. Que la biblioteca puesta a mano sobreviva a recrear el catálogo: no por ahora (sería una clave `library` en el `.arca.json`).
-- Posible: un solo componente para el árbol de carpetas del Catálogo y el de Imagen.
+- Un solo componente para el árbol de carpetas del Catálogo y el de los módulos (`AUD 6.5` de [AUDITORIA.md](AUDITORIA.md)): lo común (los iconos, lo desplegado, la carpeta que falta, la ubicación desconectada), en un componente; cada barra, con su menú. Con el próximo cambio que haya que hacer en los dos árboles.
 
 ---
 

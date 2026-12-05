@@ -13,6 +13,7 @@
 
 ### Cambiado
 
+- Los avisos de las carátulas y el texto emergente de la duración (en la sección «Audio» del inspector) escriben el número de canciones con el punto de los miles, como el resto de la aplicación: «¿Asignar esta carátula a 1.204 canciones?», «Suma de las 1.204 canciones» (antes, «1204») (05/12/2026).
 - Las miniaturas se generan más deprisa en los equipos con más de 8 núcleos (en uno de 16, casi el doble de rápido) (04/12/2026).
 - «Cancelar» en «Leyendo metadatos» responde al momento (antes esperaba a que terminara el grupo de archivos que se estaba leyendo y, si un archivo bloqueaba la lectura, hasta 2 minutos) (04/12/2026).
 - «Añadir carpeta» y «Sincronizar carpeta» esperan a que termine lo que se esté eliminando, moviendo o la carátula que se esté cambiando: avisan «Hay un trabajo en marcha…» (04/12/2026).

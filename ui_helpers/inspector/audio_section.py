@@ -53,6 +53,8 @@ sección no cambia de alto al pasar de una canción a otra. «Artista del álbum
 etiqueta más larga del inspector, ensancha la columna de etiquetas de todas las
 secciones (aceptado por el autor el 26/11/2026).
 
+1.2.2 El texto emergente de la duración, con el punto de los miles («Suma de las 1.204
+      canciones»; antes, «1204»), como los avisos de las carátulas (pedido por el autor).
 1.2.1 El aviso «Edición múltiple», con 'metadata_section.ask_multi_edit' (antes, una
       copia aquí). Nada cambia (AUD 6.3).
 1.2.0 La caja «Género», con la lista de géneros: flecha, desplegable y sugerencias
@@ -66,7 +68,7 @@ Prueba rápida (sin ventana; necesita PySide6):
     python -m ui_helpers.inspector.audio_section
 """
 
-__version__ = "1.2.1"
+__version__ = "1.2.2"
 __all__ = ["AudioSection"]
 
 # Librerías estándar
@@ -97,6 +99,7 @@ from ui_helpers.inspector.editable_row import EditableValue
 from ui_helpers.inspector.formatting import (
     format_audio_format,
     format_audio_quality,
+    format_count,
     format_duration,
 )
 from ui_helpers.inspector.metadata_fields import MIXED_TEXT
@@ -272,11 +275,12 @@ class AudioSection(InspectorSection):
         if stats.count > 1 and stats.duration_s is not None:
             if stats.with_duration < stats.count:
                 tooltip = (
-                    f"Suma de {stats.with_duration} de las {stats.count} canciones "
+                    f"Suma de {format_count(stats.with_duration)} de las "
+                    f"{format_count(stats.count)} canciones "
                     "(las demás no tienen duración)"
                 )
             else:
-                tooltip = f"Suma de las {stats.count} canciones"
+                tooltip = f"Suma de las {format_count(stats.count)} canciones"
         self._duration.value.set_full_text(format_duration(stats.duration_s), tooltip)
         set_secondary_text(self._duration.value, False)
 
@@ -391,6 +395,14 @@ if __name__ == "__main__":
     boxes["title"].editor().commit_requested.emit()
     assert edits[-1] == (update_metadata_fields, ([7], {"title": "Vino tinto"}))
     print("5. Otra selección: lo escrito va a las que se muestran")
+
+    # 6. La duración sumada: en el emergente, cuántas, con el punto de los miles
+    section.show_data(AudioStats(count=1204, duration_s=3600.0, with_duration=1204))
+    assert section._duration.value._own_tooltip == "Suma de las 1.204 canciones"
+    section.show_data(AudioStats(count=1204, duration_s=3600.0, with_duration=1100))
+    tooltip = section._duration.value._own_tooltip
+    assert tooltip == "Suma de 1.100 de las 1.204 canciones (las demás no tienen duración)"
+    print("6. La duración sumada, con el punto de los miles")
 
     section.deleteLater()
     app.processEvents()
