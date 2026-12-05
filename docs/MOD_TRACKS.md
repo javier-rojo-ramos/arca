@@ -75,7 +75,7 @@ Dónde está cada pieza ya implementada. Qué hace cada archivo, en el mapa de [
 | Lectura de los GPX | `core/metadata/track/` (`gpx_reader.py`, `extractor.py`); `core/tracks/gpx_document.py` | El resumen para el catálogo (`TRACK_EXTRACTOR_VERSION`) y el lector completo, sin pérdidas |
 | Cálculos sobre recorridos | `core/tracks/` (`geodesy.py`, `simplify.py`, `profile.py`, `activities.py`) | Distancias, el contorno simplificado, el perfil y la lista de actividades |
 | Módulo Tracks | `controllers/app_modules/tracks_module.py` (sobre `library_module.py`); `ui_helpers/sidebars/library_sidebar.py` | El módulo, con su barra (biblioteca, carpetas y fechas) |
-| Track activo y perfil | `controllers/track_detail_controller.py`, `track_profile_controller.py`; `ui_helpers/widgets/elevation_profile.py`; `ui_helpers/helpers/profile_painter.py`, `profile_style.py`, `profile_format.py` | El recorrido completo del track elegido y la banda del perfil, sincronizada con el mapa |
+| Track activo y perfil | `core/catalog/track_detail.py` (leer el recorrido y calcular el perfil, sin Qt); `controllers/track_detail_controller.py`, `track_profile_controller.py`; `ui_helpers/widgets/elevation_profile.py`; `ui_helpers/helpers/profile_painter.py`, `profile_style.py`, `profile_format.py` | El recorrido completo del track elegido y la banda del perfil, sincronizada con el mapa |
 | Inspector, tarjeta y opciones | `ui_helpers/inspector/track_section.py`; `ui_helpers/helpers/track_outline.py`; `ui_helpers/dialogs/tracks_settings_page.py` | La sección «Track», el recorrido dibujado en la tarjeta y Opciones > Tracks |
 
 **Todavía no existe** (lo crearán las fases 6 a 8): `core/tracks/track_model.py` (edición), `core/tracks/cleanup.py`, `core/tracks/correlation.py`, `core/maps/dem.py` (modelo de elevaciones), `core/maps/routing.py` y `controllers/track_edit_controller.py`.
@@ -192,7 +192,7 @@ controllers/undo_history.py               UndoHistory: Ctrl+Z (hoy, lo hecho en 
 controllers/app_modules/tracks_module.py  TracksModule
 core/maps/               tile_layers.py (► lista de capas), tile_store.py (caché en disco)
 core/tracks/             geodesy.py, gpx_document.py, simplify.py, profile.py, activities.py
-core/catalog/            map_queries.py, geotagging.py, track_stats.py
+core/catalog/            map_queries.py, geotagging.py, track_stats.py, track_detail.py
 
 PENDIENTE (fases 6 a 8; aún no existen):
 controllers/track_edit_controller.py      TrackEditController: sesión de edición, deshacer, guardar
@@ -449,7 +449,7 @@ Sincronización (hecha en el paso 5.3b; la hace `TrackProfileController`, que cr
 - Arrastrar en el perfil elige un tramo → `range_selected(first, last)` → `MapView.set_track_range`, que lo resalta en ámbar; un clic en el perfil (`selection_cleared`) o Esc lo quitan de los dos (`clear_track_range`). En la edición será la forma cómoda de **recortar** (§7).
 - Solo mientras el mapa tiene el recorrido **completo** de ese track: sus índices de punto son entonces los del perfil (con el contorno serían otros).
 
-El recorrido completo, los waypoints y el perfil los calcula `TrackDetailController` en segundo plano, de una vez (`TrackDetail`), con memoria de los 5 últimos (`CACHE_SIZE`).
+El recorrido completo, los waypoints y el perfil los pide `TrackDetailController` en segundo plano, de una vez (`TrackDetail`), con memoria de los 5 últimos (`CACHE_SIZE`); los lee y calcula `load_track_detail` (`core/catalog/track_detail.py`, sin Qt: lo pueden usar también la edición y las fotos de un track).
 
 ---
 

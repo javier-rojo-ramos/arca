@@ -66,6 +66,7 @@ python -m core.catalog.audio_stats                             (datos de las can
 python -m core.catalog.cover_stats                             (la carátula de las canciones seleccionadas: una, un álbum, distintas, con y sin, ninguna, otro tipo, lo que no son canciones, en trozos)
 python -m core.catalog.cover_export                            (la carátula de una canción, tal cual, para copiarla o extraerla: JPEG y PNG, «folder.jpg», el porqué si no se puede, guardarla sin dejar el temporal)
 python -m core.catalog.track_stats                             (datos de los tracks seleccionados: uno, varios, ruta planificada, lo que no es un track)
+python -m core.catalog.track_detail                            (el recorrido completo de un track y su perfil, o por qué no: no está, sin conexión, ausente en el catálogo o en el disco, no es un GPX, sin puntos; sin Qt)
 python -m core.catalog.media_queries
 python -m core.catalog.media_removal                           (papelera simulada: nunca toca la del sistema)
 python -m core.catalog.metadata_values                         (cada fila filtra lo que cuenta)
@@ -166,7 +167,7 @@ python -m controllers.locate_actions                           («Localizar...»
 python -m controllers.sidebar_visibility                       (barras laterales: lo guardado, el menú y F7/F8, Tab también en un campo de texto, el teclado al ocultar, «Ocultar barra»; sin ventana)
 python -m controllers.undo_history                             (el historial de deshacer: orden, tope, vaciar, Ctrl+Z en la ventana; sin ventana)
 python -m controllers.track_profile_controller                 (la banda del perfil: ninguno, varios, uno, el que llega, el mismo otra vez, el que falla y por qué, de la memoria, el botón, no disponible, el alto y lo guardado; la sincronización con un mapa de mentira: punto ámbar en los dos sentidos, no con el contorno, el tramo, Esc; con la página de verdad y un lector de mentira; sin ventana)
-python -m controllers.track_detail_controller                  (recorrido completo del track activo: lectura, memoria, respuestas tardías, catálogo cerrado; con un gestor de mentira; sin ventana)
+python -m controllers.track_detail_controller                  (recorrido completo del track activo: lo que se da al mapa, memoria, respuestas tardías, catálogo cerrado; con un gestor de mentira; sin ventana; la lectura, en core.catalog.track_detail)
 python -m controllers.map_search_controller                    (la caja de búsqueda del mapa con un módulo, un mapa y unos ajustes de mentira, sin red: visible solo con el mapa, encuadrar, recientes sin pedir, no encontrado, errores, lo que llega tarde)
 python -m controllers.map_framing                              (el encuadre del mapa de cada módulo: recordar, otro origen, JSON; sin Qt)
 python -m controllers.folder_import                            (añadir: elegir, «¿Qué contiene?», añadir, leer, recargar y resumen; cancelar al elegir; sincronizar con ausentes y quitarlos o mantenerlos; una importación a la vez; errores; recorrido cancelado; quitar ausentes desde el menú; con base de datos, mensajes y diálogos de mentira; sin ventana)

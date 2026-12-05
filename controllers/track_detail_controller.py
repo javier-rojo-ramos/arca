@@ -8,9 +8,9 @@ segundo plano y, cuando llega, se lo cambia al mapa por el contorno
 
 Qué hace (docs/MOD_TRACKS.md, paso 4.3):
     - 'show(view, id, nombre)': el track activo es ese. Si su recorrido está en la memoria
-      (los últimos 'CACHE_SIZE' leídos), se pone ya; si no, se pide ('load_track_detail':
-      busca la ruta en el catálogo, lee el GPX y calcula el perfil, todo en el hilo de la
-      base de datos).
+      (los últimos 'CACHE_SIZE' leídos), se pone ya; si no, se pide
+      ('core/catalog/track_detail.load_track_detail': busca la ruta en el catálogo, lee el
+      GPX y calcula el perfil, todo en el hilo de la base de datos).
     - Las respuestas tardías se descartan: si entre tanto se eligió otro track, se cerró el
       catálogo o se abrió otro, el recorrido se guarda en la memoria (si es del mismo
       catálogo) pero no se pinta.
@@ -36,6 +36,9 @@ Uso:
     detail.request(track_id)                # el detalle, para otro (-> detail_ready)
     detail.detach()                         # al cerrarlo (olvida la memoria)
 
+1.4.0 Leer el recorrido y calcular el perfil ('load_track_detail', 'DetailFailure' y
+      'TrackDetail'), a 'core/catalog/track_detail.py', sin Qt (docs/AUDITORIA.md, AUD 5.1);
+      fuera 'load_track_path', sin uso desde la 1.2.0. Hace lo mismo que antes.
 1.3.0 Por qué no se pudo leer ('DetailFailure': ausente, sin conexión, GPX ilegible, sin
       puntos), en 'load_track_detail' y en 'detail_failed'; 'detail_shown' al poner el
       recorrido completo en el mapa (paso 5.3b: desde ahí, los índices del mapa son los
@@ -50,24 +53,17 @@ Prueba rápida (desde la raíz del proyecto; sin ventana):
     python -m controllers.track_detail_controller
 """
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 __all__ = [
     "CACHE_SIZE",
-    "DetailFailure",
-    "TrackDetail",
     "TrackDetailController",
-    "load_track_detail",
-    "load_track_path",
     "path_segments",
     "path_waypoints",
 ]
 
 # Librerías estándar
-import sqlite3
 from collections import OrderedDict
 from collections.abc import Sequence
-from dataclasses import dataclass
-from enum import StrEnum
 from functools import partial
 from typing import Any, Protocol
 
@@ -78,10 +74,8 @@ from loguru import logger
 from qtpy.QtCore import QObject, Signal
 
 # Módulos del proyecto
-from core.catalog.media_queries import AVAILABLE, OFFLINE, fetch_media_file
-from core.metadata.track.gpx_reader import GpxError
-from core.tracks.gpx_document import TrackPath, read_gpx_path
-from core.tracks.profile import ElevationProfileData, build_profile
+from core.catalog.track_detail import DetailFailure, TrackDetail, load_track_detail
+from core.tracks.gpx_document import TrackPath
 from ui_helpers.map.map_types import MapTrack, MapWaypoint, is_valid_position
 
 # Recorridos completos que se guardan en memoria (los últimos leídos): volver a un track
@@ -95,69 +89,6 @@ class _TrackView(Protocol):
     def set_track_geometry(self, track: MapTrack) -> None: ...
 
     def set_waypoints(self, waypoints: Sequence[MapWaypoint]) -> None: ...
-
-
-class DetailFailure(StrEnum):
-    """Por qué no se ha podido leer el recorrido de un track (para decírselo al usuario)."""
-
-    NOT_IN_CATALOG = "not_in_catalog"  # ese id no está en el catálogo
-    MISSING = "missing"  # ausente: su unidad está, pero el archivo no
-    OFFLINE = "offline"  # sin conexión: su disco no está conectado
-    UNREADABLE = "unreadable"  # no es un GPX, está dañado o no se puede abrir
-    EMPTY = "empty"  # un GPX sin ningún punto de recorrido
-    ERROR = "error"  # un error inesperado al leerlo
-
-
-def _read_path(conn: sqlite3.Connection, track_id: int) -> TrackPath | DetailFailure:
-    """El recorrido completo de un track del catálogo, o por qué no se puede leer."""
-    media = fetch_media_file(conn, track_id)
-    if media is None:
-        return DetailFailure.NOT_IN_CATALOG
-    if media.availability == OFFLINE:
-        return DetailFailure.OFFLINE
-    if media.availability != AVAILABLE:
-        return DetailFailure.MISSING
-    try:
-        return read_gpx_path(media.path)
-    except FileNotFoundError:
-        return DetailFailure.MISSING  # desapareció después de la última comprobación
-    except (GpxError, OSError) as error:
-        logger.warning(f"No se pudo leer el recorrido de {media.path.name}: {error}")
-        return DetailFailure.UNREADABLE
-
-
-def load_track_path(conn: sqlite3.Connection, track_id: int) -> TrackPath | None:
-    """Lee el recorrido completo de un track del catálogo (para 'execute_async').
-
-    Returns:
-        El recorrido, o None si el track no está en el catálogo, su archivo no está
-        disponible (ausente o en un disco desconectado) o no se puede leer.
-    """
-    path = _read_path(conn, track_id)
-    return path if isinstance(path, TrackPath) else None
-
-
-@dataclass(frozen=True, slots=True)
-class TrackDetail:
-    """El detalle de un track: su recorrido completo y su perfil de elevación."""
-
-    path: TrackPath
-    profile: ElevationProfileData
-
-
-def load_track_detail(conn: sqlite3.Connection, track_id: int) -> TrackDetail | DetailFailure:
-    """Lee el recorrido de un track y calcula su perfil (para 'execute_async': las dos
-    cosas, fuera del hilo de la interfaz).
-
-    Returns:
-        El detalle, o por qué no se ha podido leer (también si no tiene ningún punto).
-    """
-    path = _read_path(conn, track_id)
-    if isinstance(path, DetailFailure):
-        return path
-    if path.point_count == 0:
-        return DetailFailure.EMPTY
-    return TrackDetail(path, build_profile(path))
 
 
 def path_segments(path: TrackPath) -> tuple[tuple[tuple[float, float], ...], ...]:
@@ -324,6 +255,8 @@ if __name__ == "__main__":
     # Autoprueba sin ventana: un catálogo en memoria, GPX en una carpeta temporal y un
     # gestor de base de datos de mentira que entrega las respuestas cuando se le dice.
     # Ejecutar desde la raíz del proyecto:  python -m controllers.track_detail_controller
+    # (Cada motivo de fallo y el perfil, en la autoprueba de 'core.catalog.track_detail')
+    import sqlite3
     import tempfile
     from collections.abc import Callable
     from pathlib import Path
@@ -414,17 +347,15 @@ if __name__ == "__main__":
                 (number, name, name, name, 1 if number == 10 else 0),
             )
 
-        # --- La lectura: el recorrido, o None si no se puede
-        loaded = load_track_path(conn, 1)
-        assert loaded is not None and [len(s) for s in loaded.segments] == [3, 1]
-        assert path_segments(loaded) == (((41.0, -3.0), (41.001, -3.0), (41.002, -3.0)), ((50.0, 1.0),))
-        for missing in (8, 9, 10, 999):
-            assert load_track_path(conn, missing) is None, missing
-        assert [(w.name, w.latitude) for w in path_waypoints(loaded)] == [
+        # --- Lo que se le da al mapa: los segmentos y los puntos de interés
+        loaded = load_track_detail(conn, 1)
+        assert isinstance(loaded, TrackDetail) and [len(s) for s in loaded.path.segments] == [3, 1]
+        assert path_segments(loaded.path) == (
+            ((41.0, -3.0), (41.001, -3.0), (41.002, -3.0)), ((50.0, 1.0),))  # fmt: skip
+        assert [(w.name, w.latitude) for w in path_waypoints(loaded.path)] == [
             ("W0", 41.0), ("W1", 41.001), ("W2", 41.002)]  # fmt: skip
-        # Con el perfil (los mismos puntos), o por qué no se puede: 8, ausente en el disco
-        # (el catálogo aún no lo sabe); 9, no es un GPX; 10, ausente según el catálogo; 11,
-        # en un disco desconectado; 12, un GPX sin puntos; 999, no está en el catálogo
+        # Más que no se pueden leer (para 'request', abajo): 11, en un disco desconectado;
+        # 12, un GPX sin puntos
         conn.execute(
             "INSERT INTO storage_locations(name, absolute_path, is_online) VALUES ('Q', ?, 0)",
             (str(base / "desconectado"),),
@@ -437,15 +368,6 @@ if __name__ == "__main__":
                 "VALUES (?, ?, ?, ?, ?, 'gpx', 'track', 'application/gpx+xml', 1, 1)",
                 (number, location, name, name, name),
             )
-        full = load_track_detail(conn, 1)
-        assert isinstance(full, TrackDetail)
-        assert full.profile.point_count == full.path.point_count == 4
-        assert full.profile.totals.elevation_max_m == 102
-        failures = {number: load_track_detail(conn, number) for number in (8, 9, 10, 11, 12, 999)}
-        assert failures == {
-            8: DetailFailure.MISSING, 9: DetailFailure.UNREADABLE, 10: DetailFailure.MISSING,
-            11: DetailFailure.OFFLINE, 12: DetailFailure.EMPTY, 999: DetailFailure.NOT_IN_CATALOG,
-        }, failures  # fmt: skip
 
         db = _FakeDb(conn)
         view = _FakeView()

@@ -41,6 +41,8 @@ Uso (lo crea 'MapController', que le dice cuándo se puede ver y qué hay selecc
     profile.reset()                  # al abrir o cerrar un catálogo
     profile.apply_settings(claves)   # tras la ventana de opciones
 
+1.3.1 'DetailFailure' y 'TrackDetail', de 'core/catalog/track_detail.py' (antes, del
+      controlador del track activo; docs/AUDITORIA.md, AUD 5.1). Hace lo mismo.
 1.3.0 Al recorrer el perfil, el texto de los puntos de interés en el mapa
       ('profile_waypoint_tips', Opciones > Tracks; pedido por el autor el 22/11/2026).
 1.2.3 Con F10 (antes F7: F7 y F8 son ahora las barras laterales).
@@ -57,7 +59,7 @@ Prueba rápida (desde la raíz del proyecto; sin ventana):
     python -m controllers.track_profile_controller
 """
 
-__version__ = "1.3.0"
+__version__ = "1.3.1"
 __all__ = ["TrackProfileController"]
 
 # Librerías estándar
@@ -78,7 +80,8 @@ from config.app_constants import (
     SETTING_PROFILE_WAYPOINT_TIPS,
     AppIcons,
 )
-from controllers.track_detail_controller import DetailFailure, TrackDetail, TrackDetailController
+from controllers.track_detail_controller import TrackDetailController
+from core.catalog.track_detail import DetailFailure, TrackDetail
 from ui_helpers.helpers import card_glyphs
 from ui_helpers.helpers.profile_style import SLOPE_MODE_LABELS, SLOPE_MODE_TITLE, SlopeMode
 from ui_helpers.helpers.track_appearance import profile_waypoint_tips, slope_mode
