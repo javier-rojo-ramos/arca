@@ -50,6 +50,8 @@ No hace falta que se pueda escribir la canción (un WAV, p. ej.), ni espera a ot
 No sabe nada de la sección: recibe el 'CoverRequest' o el 'CoverExport' y usa el
 coordinador, la base de datos y los mensajes.
 
+1.2.1 «1 canción» / «1.204 canciones», con 'formatting.format_songs': los avisos llevan
+      el punto de los miles, como el resto de la aplicación (antes, «1204»; AUD 6.3).
 1.2.0 Copiar y extraer la carátula ('export', MUS 9.4): 'get_db' y 'window', nuevos.
 1.1.0 El aviso de una imagen que no es cuadrada (acordado con el autor el 29/11/2026).
 1.0.0 Primera versión (29/11/2026; docs/MOD_MUSICA.md, paso MUS 9.3b).
@@ -58,7 +60,7 @@ Prueba rápida (sin ventana; necesita PySide6):
     python -m controllers.cover_actions
 """
 
-__version__ = "1.2.0"
+__version__ = "1.2.1"
 __all__ = [
     "CHANGE_TITLE",
     "EXTRACT_TITLE",
@@ -98,6 +100,7 @@ from ui_helpers.helpers.ui_file_dialogs import save_file
 from ui_helpers.helpers.ui_message import MessageBoxHelper
 from ui_helpers.helpers.ui_status import message_bar
 from ui_helpers.inspector.cover_section import CoverExport, CoverRequest
+from ui_helpers.inspector.formatting import format_songs
 
 # Los avisos (textos del autor y del asistente, 29/11/2026)
 CHANGE_TITLE = "Cambiar la carátula"
@@ -114,14 +117,9 @@ _COPIED_TEXT = "Carátula copiada"
 _UNREADABLE_REASON = "no se puede leer su archivo"
 
 
-def _songs(count: int) -> str:
-    """«1 canción», «12 canciones»."""
-    return "1 canción" if count == 1 else f"{count} canciones"
-
-
 def change_question(count: int, with_cover: int) -> str:
     """El aviso de poner una carátula a varias canciones (ver el docstring del archivo)."""
-    text = f"¿Asignar esta carátula a {_songs(count)}?"
+    text = f"¿Asignar esta carátula a {format_songs(count)}?"
     if with_cover >= count:
         return f"{text} Se sustituirá la que tienen."
     if with_cover == 1:
@@ -156,7 +154,7 @@ def remove_question(count: int, title: str) -> str:
     """El aviso de borrar la carátula (ver el docstring del archivo)."""
     if count == 1:
         return f"¿Borrar la carátula de «{title}»? Se borrará del archivo."
-    return f"¿Borrar la carátula de {_songs(count)}? Se borrará de los archivos."
+    return f"¿Borrar la carátula de {format_songs(count)}? Se borrará de los archivos."
 
 
 def export_failed_text(to_file: bool, reason: str) -> str:
@@ -168,7 +166,7 @@ def export_failed_text(to_file: bool, reason: str) -> str:
 def failed_text(count: int, removes: bool) -> str:
     """El aviso de las canciones que no se han podido."""
     verb = "borrar" if removes else "cambiar"
-    return f"No se ha podido {verb} la carátula de {_songs(count)}."
+    return f"No se ha podido {verb} la carátula de {format_songs(count)}."
 
 
 class CoverActions(QObject):
@@ -363,6 +361,7 @@ if __name__ == "__main__":
     assert change_question(12, 3) == f"{ask} 3 tienen otra, que se sustituirá."
     assert change_question(12, 1) == f"{ask} 1 tiene otra, que se sustituirá."
     assert change_question(2, 0) == "¿Asignar esta carátula a 2 canciones?"
+    assert change_question(1204, 0) == "¿Asignar esta carátula a 1.204 canciones?"
     one = remove_question(1, "Vino Tinto")
     assert one == "¿Borrar la carátula de «Vino Tinto»? Se borrará del archivo.", one
     many = remove_question(12, "")

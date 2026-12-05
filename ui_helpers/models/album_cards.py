@@ -12,13 +12,15 @@ Decidido por el autor el 26/11/2026 (docs/MOD_MUSICA.md §7.5). Lo que falta, co
 de la barra de Música («Sin álbum», «Sin artista»: 'music_sections.py'); los años, como en
 «Artistas» («1974 – 2011»).
 
+1.0.1 La insignia, con 'formatting.format_songs' (la misma de las carátulas). Nada cambia
+      (AUD 6.3).
 1.0.0 Primera versión (26/11/2026; docs/MOD_MUSICA.md, paso MUS 5.3).
 
 Prueba rápida (desde la raíz del proyecto):
     python -m ui_helpers.models.album_cards
 """
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 __all__ = ["card_label", "card_name", "card_tooltip"]
 
 # Librerías estándar
@@ -26,7 +28,7 @@ from collections.abc import Mapping
 from typing import Any
 
 # Módulos del proyecto
-from ui_helpers.inspector.formatting import format_count, format_duration
+from ui_helpers.inspector.formatting import format_duration, format_songs
 from ui_helpers.sidebars.sections.music_sections import NO_ALBUM_TEXT, NO_ARTIST_TEXT
 
 _SEPARATOR = " · "
@@ -39,8 +41,7 @@ def card_name(row: Mapping[str, Any]) -> str:
 
 def card_label(row: Mapping[str, Any]) -> str:
     """Cuántas canciones: «1 canción», «13 canciones», «1.204 canciones»."""
-    count = int(row.get("group_count") or 0)
-    return f"{format_count(count)} {'canción' if count == 1 else 'canciones'}"
+    return format_songs(int(row.get("group_count") or 0))
 
 
 def card_tooltip(row: Mapping[str, Any]) -> str:

@@ -24,6 +24,9 @@ Música (sección «Audio»):
     calidad       'VBR · 277 kbps · 44,1 kHz · Estéreo', '883 kbps · 44,1 kHz · 16 bits · Estéreo'
     carátula      'JPEG · 600 × 600 · 24,4 KB' (sección «Carátula»)
 
+1.10.0 'format_songs': «1 canción», «1.204 canciones» (los avisos de las carátulas, su
+       sección del inspector y las tarjetas de los álbumes; antes, cada uno el suyo, y
+       los avisos sin el punto de los miles; AUD 6.3).
 1.9.0 La imagen de una carátula: 'format_cover_image' y 'format_image_format' (MUS 9.1).
 1.8.1 Los nombres de los formatos de audio, de 'core/audio/codecs.py' (los usan también las
       colecciones inteligentes, MUS 2.3). Se ven igual.
@@ -51,7 +54,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m ui_helpers.inspector.formatting
 """
 
-__version__ = "1.9.0"
+__version__ = "1.10.0"
 __all__ = [
     "DATE_SOURCE_TEXTS",
     "EXPOSURE_PROGRAMS",
@@ -91,6 +94,7 @@ __all__ = [
     "format_sample_rate",
     "format_shutter",
     "format_size",
+    "format_songs",
     "format_speed",
     "media_type_count",
 ]
@@ -472,6 +476,11 @@ def format_count(number: int) -> str:
     return _decimal(number, 0)
 
 
+def format_songs(count: int) -> str:
+    """Cuántas canciones: '1 canción', '12 canciones', '1.204 canciones'."""
+    return "1 canción" if count == 1 else f"{format_count(count)} canciones"
+
+
 def format_distance(meters: float | None) -> str:
     """'850 m' por debajo de un kilómetro; '14,5 km' a partir de ahí."""
     if meters is None or meters < 0:
@@ -698,6 +707,8 @@ if __name__ == "__main__":
     assert format_frame_rate(29.9772) == "29,98 fps" and format_frame_rate(30.0) == "30 fps"
     # Tracks
     assert format_count(2566) == "2.566" and format_count(7) == "7"
+    assert format_songs(1) == "1 canción" and format_songs(0) == "0 canciones"
+    assert format_songs(12) == "12 canciones" and format_songs(1204) == "1.204 canciones"
     assert format_distance(849.6) == "850 m" and format_distance(999.4) == "999 m"
     assert format_distance(1000) == "1,0 km" and format_distance(14460) == "14,5 km"
     assert format_distance(123456) == "123,5 km" and format_distance(None) == ""

@@ -30,6 +30,8 @@ Sustituye al 'QStandardItemModel' del prototipo. Qué hace:
 Reglas de hilos: todo lo de este módulo se usa desde el hilo principal, salvo
 '_LoadTask.run', que solo lee un archivo y devuelve una QImage por señal.
 
+1.18.2 La tarea que lee una miniatura, con 'full_image_loader.read_cache_image' (la misma
+       lectura que la vista individual; antes, copiada aquí). Nada cambia (AUD 6.3).
 1.18.1 Una miniatura que se vuelve a leer y ya no existe (p. ej. se le ha borrado la
        carátula a una canción, MUS 9.3) quita la de antes: la tarjeta pasa al marcador
        (antes seguía con la vieja; visto por el autor el 29/11/2026).
@@ -72,7 +74,7 @@ Reglas de hilos: todo lo de este módulo se usa desde el hilo principal, salvo
       lateral del catálogo decide qué filas se cargan.
 """
 
-__version__ = "1.18.1"
+__version__ = "1.18.2"
 __all__ = ["QUICK_SELECTION_FIELD", "MediaGridModel"]
 
 # Librerías estándar
@@ -114,6 +116,7 @@ from core.thumbnails.cache import ThumbnailCache
 from core.thumbnails.sizes import ThumbnailSize, smallest_covering
 from ui_helpers.helpers.track_outline import outline_from_overview
 from ui_helpers.models import album_cards
+from ui_helpers.models.full_image_loader import read_cache_image
 from ui_helpers.models.media_mime import MEDIA_IDS_MIME, encode_media_ids
 from ui_helpers.models.media_roles import (
     ROLE_AVAILABILITY,
@@ -190,15 +193,7 @@ class _LoadTask(QRunnable):
 
     def run(self) -> None:
         """Busca el archivo (puede tocar el disco varias veces) y lo decodifica."""
-        image = QImage()
-        try:
-            path = self._cache.resolve(self._media_type, self._media_id, self._wanted)
-            data = self._cache.read(path) if path is not None else None
-            if data is not None:
-                # Las miniaturas de la caché ya están derechas: no hay que rotarlas
-                image = QImage.fromData(data)
-        except (OSError, ValueError):
-            image = QImage()  # tratado como "sin miniatura"; un hilo nunca debe lanzar
+        image = read_cache_image(self._cache, self._media_type, self._media_id, self._wanted)
         self._signals.loaded.emit(
             self._generation, self._media_id, self._wanted.max_side, image
         )

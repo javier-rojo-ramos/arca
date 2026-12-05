@@ -52,6 +52,8 @@ Extraer carátula… │ Copiar carátula · Pegar carátula │ Borrar carátul
 Los valores NO están en el resumen de la selección: la sección los pide con
 'data_request' ('fetch_cover_stats', en segundo plano) y los escribe en 'show_data'.
 
+1.2.1 «1 canción» / «3 canciones», con 'formatting.format_songs' (la misma de los avisos
+      de las carátulas). Nada cambia (AUD 6.3).
 1.2.0 Copiarla y extraerla (MUS 9.4): «Extraer carátula…» y «Copiar carátula» en el
       menú; 'cover_export_requested'.
 1.1.0 Cambiarla (MUS 9.3b): el «+» de la cabecera y el mismo menú con el botón
@@ -62,7 +64,7 @@ Prueba rápida (sin ventana; necesita PySide6):
     python -m ui_helpers.inspector.cover_section
 """
 
-__version__ = "1.2.0"
+__version__ = "1.2.1"
 __all__ = ["NO_COVER_TEXT", "CoverExport", "CoverRequest", "CoverSection"]
 
 # Librerías estándar
@@ -97,7 +99,7 @@ from ui_helpers.inspector.base_section import (
     ThumbnailCacheProvider,
     set_secondary_text,
 )
-from ui_helpers.inspector.formatting import format_count, format_cover_image
+from ui_helpers.inspector.formatting import format_count, format_cover_image, format_songs
 from ui_helpers.inspector.metadata_fields import MIXED_TEXT
 from ui_helpers.models.full_image_loader import FullImageLoader
 from ui_helpers.widgets.cover_image import CoverImage
@@ -120,11 +122,6 @@ _NOT_SAME_TIP = "Las canciones no tienen la misma carátula"
 # también con la pantalla escalada (la de 480 se quedaría corta a partir del 150 %)
 _WANTED = ThumbnailSize.PREVIEW
 _AUDIO = MediaType.AUDIO.value
-
-
-def _songs(count: int) -> str:
-    """'1 canción', '3 canciones'."""
-    return "1 canción" if count == 1 else f"{format_count(count)} canciones"
 
 
 @dataclass(frozen=True, slots=True)
@@ -418,7 +415,7 @@ class CoverSection(InspectorSection):
                 reasons.append(f"{format_count(stats.covers)} carátulas distintas")
             missing = stats.count - stats.with_cover
             if missing:
-                reasons.append(f"{_songs(missing)} sin carátula")
+                reasons.append(f"{format_songs(missing)} sin carátula")
             tooltip = " y ".join(reasons)  # «2 carátulas distintas y 1 canción sin carátula»
         elif value.state == EMPTY and stats.count:
             text = NO_COVER_TEXT

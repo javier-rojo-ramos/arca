@@ -40,6 +40,9 @@ fila y lo escrito se interpreta antes de guardarlo ('value_parsing.py'; la caja 
 cambia la latitud y la longitud). Si no vale, la caja vuelve a su valor y avisa junto a
 ella ('EditableValue.reject'), sin preguntar ni guardar nada.
 
+1.4.0 'ask_multi_edit': el aviso «Edición múltiple» (preguntar y recordar «No volver a
+      mostrar»), una sola vez para las tres secciones que lo usan («Metadatos», «Audio»
+      y «Track»; antes, copiado en cada una). Nada cambia (AUD 6.3).
 1.3.2 El desplegable de vistas, plano sobre la cabecera más oscura ('COLORS.bg_header'
       en su paleta: Fusion pinta un desplegable sin marco con el gris de los botones).
 1.3.1 El desplegable de vistas, 4 px más a la izquierda: a 8 px del borde, como el resto
@@ -60,8 +63,8 @@ Prueba rápida (sin ventana; necesita PySide6):
     python -m ui_helpers.inspector.metadata_section
 """
 
-__version__ = "1.3.2"
-__all__ = ["MetadataSection", "multi_edit_question"]
+__version__ = "1.4.0"
+__all__ = ["MetadataSection", "ask_multi_edit", "multi_edit_question"]
 
 # Librerías estándar
 from collections.abc import Callable, Sequence
@@ -143,6 +146,28 @@ def multi_edit_question(label: str, count: int, value: str | None) -> str:
     )
 
 
+def ask_multi_edit(parent: QWidget, label: str, count: int, value: str | None) -> bool:
+    """Aviso «Edición múltiple», salvo que se pidiera no volver a mostrarlo. True: cambiar.
+
+    Es el 'confirm_multi_edit' de las secciones que editan varios archivos a la vez
+    («Metadatos», «Audio», «Track»): 'partial(ask_multi_edit, self)'. Las autopruebas lo
+    sustituyen por una función que no abre nada.
+    """
+    if config.get(SETTING_CONFIRM_MULTI_EDIT, True) is False:
+        return True
+    clicked, dont_ask = MessageBoxHelper(parent).question_with_checkbox(
+        multi_edit_question(label, count, value),
+        MULTI_EDIT_DONT_ASK,
+        title=MULTI_EDIT_TITLE,
+        buttons=[MULTI_EDIT_ACCEPT, MULTI_EDIT_CANCEL],
+    )
+    accepted = clicked == MULTI_EDIT_ACCEPT
+    # «No volver a mostrar» solo cuenta si se aceptó (con «Cancelar» no se guarda)
+    if accepted and dont_ask:
+        config.set(SETTING_CONFIRM_MULTI_EDIT, False)
+    return accepted
+
+
 class MetadataSection(InspectorSection):
     """Metadatos de lo seleccionado, con varias vistas (ver el docstring del módulo)."""
 
@@ -163,7 +188,9 @@ class MetadataSection(InspectorSection):
         self._pending_ids: tuple[int, ...] = ()  # los de la última petición de datos
         # Pregunta antes de cambiar un campo con «Varios»: (campo, archivos, valor) -> sí/no.
         # Se puede sustituir (p. ej. en las pruebas)
-        self.confirm_multi_edit: Callable[[str, int, str | None], bool] = self._ask_multi_edit
+        self.confirm_multi_edit: Callable[[str, int, str | None], bool] = partial(
+            ask_multi_edit, self
+        )
 
         # Vista guardada (si ya no existe, la de por defecto)
         saved = config.get(SETTING_INSPECTOR_METADATA_PRESET, DEFAULT_PRESET)
@@ -269,22 +296,6 @@ class MetadataSection(InspectorSection):
             return
         editor.mark_applied()
         self.edit_requested.emit(update_metadata_fields, (list(ids), values))
-
-    def _ask_multi_edit(self, label: str, count: int, value: str | None) -> bool:
-        """Aviso «Edición múltiple» (salvo que se pidiera no volver a mostrarlo)."""
-        if config.get(SETTING_CONFIRM_MULTI_EDIT, True) is False:
-            return True
-        clicked, dont_ask = MessageBoxHelper(self).question_with_checkbox(
-            multi_edit_question(label, count, value),
-            MULTI_EDIT_DONT_ASK,
-            title=MULTI_EDIT_TITLE,
-            buttons=[MULTI_EDIT_ACCEPT, MULTI_EDIT_CANCEL],
-        )
-        accepted = clicked == MULTI_EDIT_ACCEPT
-        # «No volver a mostrar» solo cuenta si se aceptó (con «Cancelar» no se guarda)
-        if accepted and dont_ask:
-            config.set(SETTING_CONFIRM_MULTI_EDIT, False)
-        return accepted
 
     # -------------------------------------------------------------------------
     # Vistas

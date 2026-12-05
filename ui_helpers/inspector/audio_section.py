@@ -53,6 +53,8 @@ sección no cambia de alto al pasar de una canción a otra. «Artista del álbum
 etiqueta más larga del inspector, ensancha la columna de etiquetas de todas las
 secciones (aceptado por el autor el 26/11/2026).
 
+1.2.1 El aviso «Edición múltiple», con 'metadata_section.ask_multi_edit' (antes, una
+      copia aquí). Nada cambia (AUD 6.3).
 1.2.0 La caja «Género», con la lista de géneros: flecha, desplegable y sugerencias
       (MUS 7.4b).
 1.1.1 La pista y el disco, «03/12» (sin espacios, pedido por el autor).
@@ -64,7 +66,7 @@ Prueba rápida (sin ventana; necesita PySide6):
     python -m ui_helpers.inspector.audio_section
 """
 
-__version__ = "1.2.0"
+__version__ = "1.2.1"
 __all__ = ["AudioSection"]
 
 # Librerías estándar
@@ -76,8 +78,6 @@ from typing import Any
 from qtpy.QtWidgets import QVBoxLayout, QWidget
 
 # Módulos del proyecto
-from config.app_config import config
-from config.app_constants import SETTING_CONFIRM_MULTI_EDIT
 from core.audio.genres import genre_choices
 from core.audio.tag_map import MULTI_VALUE_SEPARATOR
 from core.catalog.audio_stats import AudioStats, fetch_audio_stats
@@ -85,7 +85,6 @@ from core.catalog.libraries import Library
 from core.catalog.media_queries import update_metadata_fields
 from core.catalog.selection_metadata import MIXED, VALUE, FieldValue
 from core.catalog.selection_summary import SelectionSummary
-from ui_helpers.helpers.ui_message import MessageBoxHelper
 from ui_helpers.inspector.audio_values import editor_text, parse_audio_value
 from ui_helpers.inspector.base_section import (
     InfoGrid,
@@ -101,13 +100,7 @@ from ui_helpers.inspector.formatting import (
     format_duration,
 )
 from ui_helpers.inspector.metadata_fields import MIXED_TEXT
-from ui_helpers.inspector.metadata_section import (
-    MULTI_EDIT_ACCEPT,
-    MULTI_EDIT_CANCEL,
-    MULTI_EDIT_DONT_ASK,
-    MULTI_EDIT_TITLE,
-    multi_edit_question,
-)
+from ui_helpers.inspector.metadata_section import ask_multi_edit
 
 # Las cajas de los campos de la canción, en su orden: (clave de 'audio_stats', etiqueta)
 _FIELD_ROWS: tuple[tuple[str, str], ...] = (
@@ -174,7 +167,9 @@ class AudioSection(InspectorSection):
         self._pending_ids: tuple[int, ...] = ()  # los de la última petición de datos
         # Pregunta antes de cambiar un campo con «Varios»: (campo, canciones, valor) ->
         # sí/no. Se puede sustituir (p. ej. en las pruebas)
-        self.confirm_multi_edit: Callable[[str, int, str | None], bool] = self._ask_multi_edit
+        self.confirm_multi_edit: Callable[[str, int, str | None], bool] = partial(
+            ask_multi_edit, self
+        )
 
     # -------------------------------------------------------------------------
     # InspectorSection
@@ -245,23 +240,6 @@ class AudioSection(InspectorSection):
             return
         editor.mark_applied()
         self.edit_requested.emit(update_metadata_fields, (list(ids), values))
-
-    def _ask_multi_edit(self, label: str, count: int, value: str | None) -> bool:
-        """Aviso «Edición múltiple», el mismo de «Metadatos» (salvo que se pidiera no
-        volver a mostrarlo)."""
-        if config.get(SETTING_CONFIRM_MULTI_EDIT, True) is False:
-            return True
-        clicked, dont_ask = MessageBoxHelper(self).question_with_checkbox(
-            multi_edit_question(label, count, value),
-            MULTI_EDIT_DONT_ASK,
-            title=MULTI_EDIT_TITLE,
-            buttons=[MULTI_EDIT_ACCEPT, MULTI_EDIT_CANCEL],
-        )
-        accepted = clicked == MULTI_EDIT_ACCEPT
-        # «No volver a mostrar» solo cuenta si se aceptó (con «Cancelar» no se guarda)
-        if accepted and dont_ask:
-            config.set(SETTING_CONFIRM_MULTI_EDIT, False)
-        return accepted
 
     # -------------------------------------------------------------------------
     # Interno

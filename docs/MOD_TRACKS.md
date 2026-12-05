@@ -756,7 +756,7 @@ Acordado con el autor el 14/11/2026, con su lista de funciones de edición y de 
 **Para todo el plan**:
 
 - **Guardar** (D2, decidida el 16/11/2026): un track editado se guarda **sobre su propio GPX, sin generar copias**; uno nuevo, o «Exportar a GPX…», en un archivo nuevo; si la carpeta está catalogada, se ofrece sincronizarla para que aparezca.
-- **Track activo**: el único track seleccionado (en el mapa, la tira o la cuadrícula). De él son el recorrido con detalle, el perfil y los datos del inspector.
+- **Track activo**: el track seleccionado (en el mapa, la tira o la cuadrícula); con varios, el primero de la selección (en general, el primero que se eligió: [DECISIONES.md](DECISIONES.md), 05/12/2026). De él son el recorrido con detalle, el perfil y los datos del inspector.
 - **Deshacer y rehacer**: la edición tiene su historial en `core/` (`EditHistory`, sin Qt), con Ctrl+Z y Ctrl+Y mientras se edita; fuera de ella sigue el deshacer general (`UndoHistory`).
 - **Todo cambio es una orden** que sabe deshacerse (§7.2), también las limpiezas y la simplificación: enseñan lo que van a cambiar, se aplican de una vez y se deshacen de una vez.
 - **Servicios ajenos** (teselas de elevación, enrutado): necesitan red y ven la zona que se consulta. La aplicación funciona sin ellos (línea recta, perfil sin altitud) y sus direcciones se cambian en Opciones > Mapa.

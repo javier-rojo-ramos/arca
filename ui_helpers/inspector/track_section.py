@@ -38,16 +38,19 @@ con la rueda del ratón (pasaría sin querer al desplazar el inspector).
 Las filas son siempre las mismas (las que no tienen dato quedan en blanco): así la
 sección no cambia de alto al pasar de un track a otro.
 
+1.2.1 El aviso «Edición múltiple», con 'metadata_section.ask_multi_edit' (antes, una
+      copia aquí). Nada cambia (AUD 6.3).
 1.2.0 La actividad se edita: un desplegable con la lista (paso 4.6b).
 1.1.0 La actividad, en español ('activity_label'; paso 4.6a).
 1.0.0 Primera versión (14/11/2026; docs/MOD_TRACKS.md, paso 4.4).
 """
 
-__version__ = "1.2.0"
+__version__ = "1.2.1"
 __all__ = ["TrackSection"]
 
 # Librerías estándar
 from collections.abc import Callable, Sequence
+from functools import partial
 from typing import Any
 
 # Librerías de terceros (Qt)
@@ -56,14 +59,11 @@ from qtpy.QtGui import QWheelEvent
 from qtpy.QtWidgets import QComboBox, QSizePolicy, QVBoxLayout, QWidget
 
 # Módulos del proyecto
-from config.app_config import config
-from config.app_constants import SETTING_CONFIRM_MULTI_EDIT
 from core.catalog.libraries import Library
 from core.catalog.media_queries import update_metadata_fields
 from core.catalog.selection_summary import SelectionSummary
 from core.catalog.track_stats import MIXED, TrackStats, fetch_track_stats
 from core.tracks.activities import ACTIVITIES, activity_label
-from ui_helpers.helpers.ui_message import MessageBoxHelper
 from ui_helpers.inspector.base_section import (
     InfoGrid,
     InfoRow,
@@ -78,13 +78,7 @@ from ui_helpers.inspector.formatting import (
     format_elevation_change,
     format_speed,
 )
-from ui_helpers.inspector.metadata_section import (
-    MULTI_EDIT_ACCEPT,
-    MULTI_EDIT_CANCEL,
-    MULTI_EDIT_DONT_ASK,
-    MULTI_EDIT_TITLE,
-    multi_edit_question,
-)
+from ui_helpers.inspector.metadata_section import ask_multi_edit
 
 # Texto de un dato que no es el mismo en todos los seleccionados
 _MIXED_TEXT = "Varios"
@@ -177,7 +171,9 @@ class TrackSection(InspectorSection):
         # desplegable una elección que el usuario cancela
         self._shown_activity: str | None = None
         # Pregunta antes de cambiar varios con valores distintos (se sustituye en las pruebas)
-        self.confirm_multi_edit = self._ask_multi_edit
+        self.confirm_multi_edit: Callable[[str, int, str | None], bool] = partial(
+            ask_multi_edit, self
+        )
 
     # -------------------------------------------------------------------------
     # InspectorSection
@@ -306,23 +302,6 @@ class TrackSection(InspectorSection):
             return
         self._shown_activity = key
         self.edit_requested.emit(update_metadata_fields, (list(ids), {_ACTIVITY_COLUMN: key}))
-
-    def _ask_multi_edit(self, label: str, count: int, value: str | None) -> bool:
-        """Aviso «Edición múltiple», el mismo de «Metadatos» (salvo que se pidiera no
-        volver a mostrarlo)."""
-        if config.get(SETTING_CONFIRM_MULTI_EDIT, True) is False:
-            return True
-        clicked, dont_ask = MessageBoxHelper(self).question_with_checkbox(
-            multi_edit_question(label, count, value),
-            MULTI_EDIT_DONT_ASK,
-            title=MULTI_EDIT_TITLE,
-            buttons=[MULTI_EDIT_ACCEPT, MULTI_EDIT_CANCEL],
-        )
-        accepted = clicked == MULTI_EDIT_ACCEPT
-        # «No volver a mostrar» solo cuenta si se aceptó (con «Cancelar» no se guarda)
-        if accepted and dont_ask:
-            config.set(SETTING_CONFIRM_MULTI_EDIT, False)
-        return accepted
 
     @staticmethod
     def _show_text(row: InfoRow, value: str | None) -> None:

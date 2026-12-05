@@ -21,6 +21,9 @@ Detalles:
       dos catálogos pueden coincidir.
     - Los archivos sin miniatura se recuerdan para no buscarlos en cada repintado.
 
+1.2.0 'read_cache_image': leer y decodificar una miniatura de la caché en un hilo (la
+      usan esta tarea y la de la cuadrícula; antes, copiada en las dos). Nada cambia
+      (AUD 6.3).
 1.1.0 'wanted': el tamaño que se lee, un parámetro (por defecto, el de siempre: 2560 px);
       la carátula del inspector, la de 1200 (MUS 9.1).
 1.0.1 Las imágenes se leen con 'ThumbnailCache.read', que reintenta si el archivo está
@@ -31,8 +34,8 @@ Prueba rápida (desde la raíz del proyecto; crea una caché temporal y no abre 
     python -m ui_helpers.models.full_image_loader
 """
 
-__version__ = "1.1.0"
-__all__ = ["FullImageLoader"]
+__version__ = "1.2.0"
+__all__ = ["FullImageLoader", "read_cache_image"]
 
 # Librerías estándar
 from collections import OrderedDict
@@ -48,6 +51,27 @@ from core.thumbnails.sizes import ThumbnailSize
 
 # Qué se pide a la caché por defecto: la mayor (si no existe, 'resolve' da la mayor que haya)
 _WANTED = ThumbnailSize.FULLSCREEN
+
+
+def read_cache_image(
+    cache: ThumbnailCache, media_type: str, media_id: int, wanted: ThumbnailSize
+) -> QImage:
+    """La miniatura de la caché más adecuada a 'wanted' ('ThumbnailCache.resolve'), leída
+    y decodificada; nula si no tiene o no se puede leer.
+
+    Para un hilo del pool (busca el archivo, lo lee y decodifica un JPEG que puede ser
+    grande): nunca lanza. La usan esta tarea y la de la cuadrícula ('media_grid_model').
+    """
+    image = QImage()
+    try:
+        path = cache.resolve(media_type, media_id, wanted)
+        data = cache.read(path) if path is not None else None
+        if data is not None:
+            # Las miniaturas de la caché ya están derechas: no hay que rotarlas
+            image = QImage.fromData(data)
+    except (OSError, ValueError):
+        image = QImage()  # «sin miniatura»: un hilo nunca debe lanzar
+    return image
 
 
 class _Signals(QObject):
@@ -77,15 +101,7 @@ class _Task(QRunnable):
         self._signals = signals
 
     def run(self) -> None:
-        image = QImage()
-        try:
-            path = self._cache.resolve(self._media_type, self._media_id, self._wanted)
-            data = self._cache.read(path) if path is not None else None
-            if data is not None:
-                # Las miniaturas de la caché ya están derechas: no hay que rotarlas
-                image = QImage.fromData(data)
-        except (OSError, ValueError):
-            image = QImage()  # «sin miniatura»: un hilo nunca debe lanzar
+        image = read_cache_image(self._cache, self._media_type, self._media_id, self._wanted)
         self._signals.done.emit(self._generation, self._media_id, image)
 
 
@@ -249,6 +265,13 @@ if __name__ == "__main__":
                 path = cache.path_for("photo", media_id, size)
                 path.parent.mkdir(parents=True, exist_ok=True)
                 Image.new("RGB", (size.max_side, size.max_side * 2 // 3), "gray").save(path, "JPEG")
+
+        # La lectura, sola: la mayor sin pasar de la pedida; si no hay, la menor de las
+        # mayores; sin ninguna, nula
+        assert read_cache_image(cache, "photo", 1, ThumbnailSize.FULLSCREEN).width() == 2560
+        assert read_cache_image(cache, "photo", 1, ThumbnailSize.MEDIUM).width() == 480
+        assert read_cache_image(cache, "photo", 2, ThumbnailSize.FULLSCREEN).width() == 480
+        assert read_cache_image(cache, "photo", 3, ThumbnailSize.FULLSCREEN).isNull()
 
         state = {"key": "A", "cache": cache}
         loader = FullImageLoader(lambda: (state["key"], state["cache"]))
