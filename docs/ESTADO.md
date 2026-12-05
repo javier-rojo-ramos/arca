@@ -11,6 +11,7 @@
 
 | Entrega | Qué comprobar |
 |---|---|
+| **AUD 5.2: las tarjetas deciden el marcador solo por el estado de su miniatura** (05/12/2026; `thumbnails_delegate` 2.24.0; refactorización: nada debería cambiar) | En la cuadrícula, como siempre: las fotos y las canciones con su miniatura, sin parpadeos al desplazarse deprisa; una canción sin carátula, con su nota; los vídeos, con su marcador y la duración (en Vídeo, el de cartel); los tracks, con la forma de su recorrido. La tira de fotos del mapa, igual. |
 | **`docs/AUDITORIA.md`: la auditoría del código, por bloques** (03/12/2026; nuevo; enlazado desde `INDEX.md` y `PENDIENTE.md`; solo documentación) | Que sirve para ir bloque a bloque: el criterio y el orden, cómo se trabaja (formato, gravedad y estado de cada hallazgo), la tabla de los bloques, la línea base y los candidatos de cada bloque. |
 
 ## Comprobaciones sueltas
@@ -68,6 +69,7 @@ Se guardan las 20 entradas más recientes, más o menos (las de los últimos dí
 
 Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HISTORIAL.md](HISTORIAL.md)).
 
+- 05/12/2026: hecho AUD 5.2: las tarjetas de la cuadrícula deciden si llevan el marcador solo por el estado de su miniatura, sin una lista propia de los tipos con miniatura; con `VID 4.1`, los vídeos saldrán con su fotograma sin tocar la cuadrícula. Nada cambia en la aplicación. En `DECISIONES.md`, dónde va el código de los tracks (`core/tracks/` o `core/catalog/`).
 - 05/12/2026: hecho AUD 5.1: leer el recorrido completo de un track y su perfil pasa de `controllers/track_detail_controller.py` a `core/catalog/track_detail.py` (sin Qt), listo para la edición de los tracks y las fotos de un track. Nada cambia en la aplicación.
 - 05/12/2026: auditoría, bloque 5 (capas y acoplamiento) revisado, sin cambiar el código: las capas se respetan y no hay ciclos al importar; un módulo nuevo cuesta su ficha, una clase corta y su botón. 5 hallazgos por decidir con el autor (el más útil, AUD 5.1: leer el recorrido de un track, de un controlador a `core/`), en [AUDITORIA.md](AUDITORIA.md).
 - 05/12/2026: verificado el vigilante (`--vigilante`; sin el argumento, como siempre). AUD 4.1, aplazado al bloque 6 (el autor): el bloque 4 de la auditoría (la fluidez del hilo principal), cerrado. Lo siguiente, el bloque 5 (capas y acoplamiento), en [AUDITORIA.md](AUDITORIA.md).
@@ -77,4 +79,3 @@ Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HIST
 - 04/12/2026: verificado AUD 3.1. Hecho AUD 3.3: las miniaturas se generan con más hilos en los equipos con más de 8 núcleos lógicos (en el del autor, 8 en lugar de 4: 1,75 veces más rápido, con unos 320 MB más de memoria mientras se generan).
 - 04/12/2026: verificado AUD 3.2; su línea en `CHANGELOG.md`. Hecho AUD 3.1: si un archivo cuelga ExifTool, su lote se lee de uno en uno para encontrarlo (unos 4 minutos con la ventana «Leyendo metadatos», en lugar de 14).
 - 04/12/2026: hecho AUD 3.2: «Cancelar» detiene ExifTool a mitad de un lote (antes, con un archivo que lo colgaba, tardaba hasta 2 minutos en responder).
-- 04/12/2026: auditoría, bloque 3 (la ingesta: recorrer, detectar, metadatos y miniaturas) revisado y medido: 3 hallazgos por decidir con el autor (un archivo que cuelga ExifTool cuesta unos 14 minutos y «Cancelar» no lo corta; las miniaturas, con más hilos), en [AUDITORIA.md](AUDITORIA.md). `-stay_open` (`GEN 10`) no compensa; lo más lento son las miniaturas.

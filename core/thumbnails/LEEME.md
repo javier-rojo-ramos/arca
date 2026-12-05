@@ -125,8 +125,9 @@ carpeta `cache/<tipo>/` sale del tipo de medio (`ThumbnailCache.path_for`). Ejem
 `sources/audio_cover_source.py` (la carátula de las canciones, con mutagen; MUS 3.1). El de vídeo
 buscará el póster en `media_assets/posters/`. Si el archivo no trae imagen, el origen lanza
 `NoImageError` (no es un error: estado 2 sin fila en `scan_errors`, y la tarjeta lleva el
-marcador). Para que la tarjeta no enseñe el marcador un instante mientras se lee la miniatura,
-el tipo va en `_WITH_THUMBNAILS` de `ui_helpers/delegates/thumbnails_delegate.py`.
+marcador). La cuadrícula no necesita nada más: el delegado decide el marcador solo por el estado
+de la miniatura (desde el 05/12/2026, AUD 5.2), así que la tarjeta del tipo nuevo enseña su
+miniatura sin el marcador un instante mientras se lee de la caché.
 
 ## Receta 3: cambiar tamaños o calidad
 

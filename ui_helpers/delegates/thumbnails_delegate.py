@@ -26,10 +26,12 @@ Contenido de una tarjeta, de arriba abajo:
       (como el de la "Colección rápida" de Lightroom):
           en la selección rápida  -> círculo blanco (siempre visible, como la marca)
           fuera de ella           -> nada; con el ratón encima, un círculo gris claro
-    - Si NO tiene miniatura (vídeo, audio, libro y track, que aún no generan miniaturas,
-      o una foto cuya miniatura está pendiente de generar o falló), un MARCADOR dibujado
-      aquí mismo, con la proporción
-      típica de su tipo y un dibujo sencillo (sin archivos ni iconos del .qrc):
+    - Si NO tiene la miniatura hecha (su estado no es 1: los tipos que aún no generan
+      miniaturas, como el vídeo, el libro y el track, y las fotos y las canciones cuya
+      miniatura está pendiente de generar o falló), un MARCADOR dibujado aquí mismo, con
+      la proporción típica de su tipo y un dibujo sencillo (sin archivos ni iconos del
+      .qrc). Qué tipos tienen miniatura lo decide 'core' (sus orígenes registrados), no
+      el delegado:
           vídeo        -> 16:9 con un triángulo de "reproducir" (2:3 de póster si es de
                           la biblioteca de películas y series)
           audio        -> cuadrado con una corchea (♪)
@@ -38,9 +40,9 @@ Contenido de una tarjeta, de arriba abajo:
                           no lo tiene, un recorrido de adorno
           foto         -> 3:2 con un paisaje (pendiente o con error: el mismo, como en la
                           vista individual)
-      Una foto cuya miniatura YA EXISTE y aún se está leyendo de la caché NO lleva marcador
-      (solo el hueco gris): son milisegundos, y un dibujo que apareciera y desapareciera
-      al desplazarse parpadearía.
+      Una tarjeta cuya miniatura YA EXISTE y aún se está leyendo de la caché NO lleva
+      marcador (solo el hueco gris), sea del tipo que sea: son milisegundos, y un dibujo
+      que apareciera y desapareciera al desplazarse parpadearía.
     - En los vídeos y el audio, la DURACIÓN ("0:42", "1:32:05") en la esquina inferior
       derecha de la imagen o del marcador.
     - Si el archivo tiene ubicación y el módulo tiene mapa ('location_pin', lo pone
@@ -71,6 +73,11 @@ las seleccionadas (el valor nuevo se decide con la tarjeta pulsada). Si no está
 seleccionada, solo cambia ella. La chincheta no cambia nada: solo avisa. Con Ctrl, Alt o
 Meta, el clic solo selecciona (como en cualquier otro punto de la tarjeta).
 
+2.24.0 Lo que lleva marcador se decide solo por el estado de la miniatura: fuera la lista
+       propia de los tipos con miniatura ('_WITH_THUMBNAILS', fotos y canciones), que
+       repetía lo que decide 'core' con sus orígenes. Un tipo que empiece a tener
+       miniatura (los vídeos, con VID 4.1) ya no enseña el marcador un momento mientras
+       se lee de la caché (docs/AUDITORIA.md, AUD 5.2). Hoy se ve igual.
 2.23.0 La tarjeta de un grupo (un álbum de la vista de álbumes; 'ROLE_GROUP_LABEL'): su
        nombre sin extensión, su insignia («13 canciones») en lugar de la duración y su
        texto emergente (MUS 5.3).
@@ -120,7 +127,7 @@ Meta, el clic solo selecciona (como en cualquier otro punto de la tarjeta).
       disponible pasa a la esquina superior izquierda.
 """
 
-__version__ = "2.23.0"
+__version__ = "2.24.0"
 __all__ = ["ThumbnailsDelegate"]
 
 # Librerías estándar
@@ -169,8 +176,6 @@ _THUMBNAIL_READY = 1
 # películas y series ('core.catalog.libraries.Library.VIDEO'): el delegado no importa
 # 'core' para seguir sin saber nada de la base de datos
 _PHOTO, _VIDEO, _AUDIO, _EBOOK, _TRACK = "photo", "video", "audio", "ebook", "track"
-# Los tipos con miniatura en la caché: las fotos y, desde MUS 3.1, las canciones (su carátula)
-_WITH_THUMBNAILS = frozenset({_PHOTO, _AUDIO})
 _MOVIES_LIBRARY = "video"
 
 # Teclas con las que un clic solo selecciona (no cambia estrellas, marca, círculo ni
@@ -351,19 +356,18 @@ class ThumbnailsDelegate(QStyledItemDelegate):
     def _needs_placeholder(self, index, pixmap: object) -> bool:
         """True si la tarjeta lleva marcador en lugar de miniatura.
 
-        Sin miniatura y: de un tipo que todavía no genera miniaturas (vídeos, libros y
-        tracks), o una foto o una canción cuya miniatura está pendiente de generar o falló
-        (una canción sin carátula, también: su estado es el de un fallo). Una foto o una
-        canción cuya miniatura YA EXISTE y aún se está leyendo de la caché NO lleva marcador:
-        aparecerá enseguida, y el dibujo parpadearía al desplazarse.
+        Sin la imagen cargada y con la miniatura sin hacer (estado distinto de 1): pendiente
+        de generar, con un fallo (una canción sin carátula, también) o de un tipo que no
+        genera miniaturas (hoy, vídeos, libros y tracks: 'core' nunca les pone el 1). Una
+        tarjeta cuya miniatura YA EXISTE y aún se está leyendo de la caché NO lleva
+        marcador: aparecerá enseguida, y el dibujo parpadearía al desplazarse. Por eso no
+        hace falta saber aquí qué tipos tienen miniatura: un tipo nuevo sale solo.
         """
         if isinstance(pixmap, QPixmap) and not pixmap.isNull():
             return False
         media_type = index.data(ROLE_MEDIA_TYPE)
         if media_type is None:
             return False  # modelo sin tipo (p. ej. el prototipo antiguo)
-        if media_type not in _WITH_THUMBNAILS:
-            return True
         return index.data(ROLE_THUMBNAIL_STATUS) != _THUMBNAIL_READY
 
     def _placeholder_aspect(self, index) -> float:
