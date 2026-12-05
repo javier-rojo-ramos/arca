@@ -47,6 +47,7 @@ partido, el MP3): no se pregunta «¿es `FOLDER_FILE`?», sino lo que se quiere 
 | `has_folder_entry` | Tiene entrada en el `.arca.json`: va con el archivo al renombrarlo o moverlo y se borra al eliminarlo | `FOLDER_FILE` y `AUDIO_TAGS` |
 | `folder_file_fields` | Qué datos guarda esa entrada (lo demás sale del archivo): la lectura al añadir una carpeta (`apply_folder_files`) y al releer (`folder_file_edits`) | `FOLDER_FILE`, todos; `AUDIO_TAGS`, todos menos los de sus etiquetas |
 | `waits_for_first_read` | Su destino lo lee el extractor: no se escribe hasta la primera lectura | XMP incrustado, sidecar y `AUDIO_TAGS` |
+| `is_shared_sidecar` | El `.xmp` de un RAW lo comparte otro RAW de la carpeta (`IMG_1.xmp` de `IMG_1.CR2` e `IMG_1.NEF`; `IMG_1.CR2.xmp` es solo suyo): no va a la Papelera con él y, al moverlo o renombrarlo, se copia. Una sola regla para las dos operaciones (AUD 6.2) | Sidecar |
 
 ## Cómo fluye
 

@@ -88,6 +88,8 @@ Uso:
     result = execute_file_moves(conn, plan, progress=..., cancel_event=...)   # el trabajo
     reconcile_file_operations(conn)                               # al abrir el catálogo
 
+1.6.5 Qué '.xmp' se copia (el que comparte con otro RAW), con 'policy.is_shared_sidecar'
+      (la misma regla que al eliminar; antes, copiada aquí). Nada cambia (AUD 6.2).
 1.6.4 La nota del registro de operaciones se confirma con 'synchronous = FULL', y después
       se vuelve al de antes ('_durable_transaction'; docs/AUDITORIA.md, AUD 2.6).
 1.6.3 Cambiar de nombre o de sitio, con reintentos si Windows tiene el archivo en uso un
@@ -125,7 +127,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m core.file_ops.moves
 """
 
-__version__ = "1.6.4"
+__version__ = "1.6.5"
 __all__ = [
     "FileMoveRequest",
     "FileMoveResult",
@@ -185,7 +187,12 @@ from core.userdata.folder_file import (
     read_folder_file,
     write_folder_file,
 )
-from core.userdata.policy import UserDataDestination, destination_for, has_folder_entry
+from core.userdata.policy import (
+    UserDataDestination,
+    destination_for,
+    has_folder_entry,
+    is_shared_sidecar,
+)
 
 # Motivos por los que un archivo se omite (para el aviso y el registro)
 SKIP_GONE = "ya no está en el catálogo"
@@ -471,32 +478,12 @@ def _location(conn: sqlite3.Connection, location_id: int) -> Path | None:
     return root if root.is_dir() else None
 
 
-def _shares_sidecar(raw: Path) -> bool:
-    """True si en la carpeta hay otro RAW con el mismo nombre base (comparten 'IMG_1.xmp').
-
-    Es la misma regla que 'media_removal._other_raw_with_same_stem'.
-    """
-    stem = raw.stem.casefold()
-    try:
-        with os.scandir(raw.parent) as entries:
-            for entry in entries:
-                if entry.name == raw.name or not entry.is_file():
-                    continue
-                other = Path(entry.name)
-                if (
-                    other.stem.casefold() == stem
-                    and destination_for(other.suffix) == UserDataDestination.XMP_SIDECAR
-                ):
-                    return True
-    except OSError:
-        return True  # sin poder comprobarlo, se copia (lo prudente: el original se queda)
-    return False
-
-
 def _sidecar_moves(raw: Path, source_path: str, target_path: str) -> list[SidecarMove]:
     """Los '.xmp' de un RAW y adónde van.
 
     'IMG_1.xmp' (Adobe) → 'Boda.xmp'; 'IMG_1.CR3.xmp' (con el nombre completo) → 'Boda.CR3.xmp'.
+    El que comparte con otro RAW de la carpeta se copia ('policy.is_shared_sidecar': la misma
+    regla que al eliminar).
     """
     source_folder = PurePosixPath(source_path).parent
     target = PurePosixPath(target_path)
@@ -509,7 +496,7 @@ def _sidecar_moves(raw: Path, source_path: str, target_path: str) -> list[Sideca
             SidecarMove(
                 str(source_folder / sidecar.name).removeprefix("./"),
                 str(target.parent / new_name).removeprefix("./"),
-                copy=not named_after_raw and _shares_sidecar(raw),
+                copy=is_shared_sidecar(raw, sidecar),
             )
         )
     return moves

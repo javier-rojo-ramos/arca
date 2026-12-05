@@ -49,9 +49,17 @@ Cómo añadir un formato:
 Cambiar el destino de una extensión que ya tiene datos escritos NO los mueve: se
 leerían del destino nuevo (vacío). Si algún día hiciera falta, habría que migrarlos.
 
+QUÉ '.xmp' ES DE QUÉ RAW ('is_shared_sidecar'): 'IMG_1.CR3.xmp' (con el nombre completo)
+es solo suyo; 'IMG_1.xmp' (Adobe) lo comparte con otro RAW de la carpeta que se llame
+igual ('IMG_1.CR2'). Una sola regla para eliminar (qué va a la Papelera con el RAW) y
+para mover o renombrar (qué se mueve y qué se copia), para que no dejen de estar de
+acuerdo sobre un archivo del usuario.
+
 Prueba rápida (desde la raíz del proyecto):
     python -m core.userdata.policy
 
+1.7.0 'is_shared_sidecar': la regla de los '.xmp' compartidos entre dos RAW, antes
+      copiada en 'media_removal.py' y en 'moves.py' (AUD 6.2). Nada cambia.
 1.6.0 M4A, también AUDIO_TAGS (MUS 6.4: ya se escriben sus etiquetas MP4). Un M4A
       fragmentado o con un 'meta' sin etiquetas (muy raros) no se escribe: lo editado se
       queda pendiente, con su error.
@@ -69,13 +77,14 @@ Prueba rápida (desde la raíz del proyecto):
       usa la escritura para no escribir en un archivo que aún no se ha leído).
 """
 
-__version__ = "1.6.0"
+__version__ = "1.7.0"
 __all__ = [
     "UserDataDestination",
     "destination_for",
     "first_read_extensions",
     "folder_file_fields",
     "has_folder_entry",
+    "is_shared_sidecar",
     "sidecar_path_for_writing",
     "uses_xmp",
     "waits_for_first_read",
@@ -83,6 +92,7 @@ __all__ = [
 ]
 
 # Librerías estándar
+import os
 from enum import StrEnum
 from pathlib import Path
 
@@ -265,6 +275,36 @@ def sidecar_path_for_writing(path: Path) -> Path:
     return path.with_suffix(".xmp")
 
 
+def is_shared_sidecar(raw_path: Path, sidecar: Path) -> bool:
+    """True si el sidecar '.xmp' de un RAW lo comparte otro RAW de la misma carpeta.
+
+    'IMG_1.CR3.xmp' lleva el nombre completo del RAW: solo puede ser suyo. 'IMG_1.xmp'
+    (Adobe) es suyo salvo que en la carpeta haya otro RAW (destino XMP_SIDECAR) con el
+    mismo nombre y otra extensión ('IMG_1.CR2' e 'IMG_1.NEF'); un JPEG con el mismo
+    nombre no cuenta (lleva el XMP dentro). Un sidecar compartido no se envía a la
+    Papelera con el RAW y, al moverlo o renombrarlo, se copia (el original se queda).
+    """
+    if sidecar.name.casefold() == f"{raw_path.name}.xmp".casefold():
+        return False
+    stem = raw_path.stem.casefold()
+    try:
+        with os.scandir(raw_path.parent) as entries:
+            for entry in entries:
+                if entry.name == raw_path.name or not entry.is_file():
+                    continue
+                other = Path(entry.name)
+                if (
+                    other.stem.casefold() == stem
+                    and destination_for(other.suffix) == UserDataDestination.XMP_SIDECAR
+                ):
+                    return True
+    except OSError:
+        # Sin poder comprobarlo, se da por compartido (lo prudente: al eliminar, el
+        # sidecar se queda; al mover, se copia y el original también se queda)
+        return True
+    return False
+
+
 if __name__ == "__main__":
     # Autoprueba. Ejecutar desde la raíz del proyecto:  python -m core.userdata.policy
     import tempfile
@@ -329,4 +369,27 @@ if __name__ == "__main__":
         adobe = Path(tmp) / "IMG_0001.xmp"
         adobe.write_text("x")
         assert sidecar_path_for_writing(raw) == adobe
+
+    # Qué '.xmp' es de qué RAW
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        cr2 = folder / "IMG_1.CR2"
+        own, adobe = folder / "IMG_1.CR2.xmp", folder / "IMG_1.xmp"
+        for path in (cr2, own, adobe):
+            path.write_bytes(b"")
+        # Solo: los dos son suyos
+        assert not is_shared_sidecar(cr2, own) and not is_shared_sidecar(cr2, adobe)
+        # Un JPEG o una carpeta con el mismo nombre no lo comparten
+        (folder / "IMG_1.jpg").write_bytes(b"")
+        (folder / "IMG_1.ARW").mkdir()
+        assert not is_shared_sidecar(cr2, adobe)
+        # Otro RAW con el mismo nombre (sin distinguir mayúsculas): 'IMG_1.xmp' es de
+        # los dos; 'IMG_1.CR2.xmp', solo del CR2
+        nef = folder / "img_1.NEF"
+        nef.write_bytes(b"")
+        assert is_shared_sidecar(cr2, adobe) and is_shared_sidecar(nef, adobe)
+        assert not is_shared_sidecar(cr2, own)
+        # Sin poder leer la carpeta: compartido (lo prudente)
+        lost = folder / "no_existe" / "IMG_1.CR2"
+        assert is_shared_sidecar(lost, lost.with_suffix(".xmp"))
     print("Autoprueba finalizada correctamente.")

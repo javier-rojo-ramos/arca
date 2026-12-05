@@ -52,6 +52,8 @@ Uso desde la interfaz:
 Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.media_removal
 
+1.3.2 Qué '.xmp' es solo del RAW, con 'policy.is_shared_sidecar' (la misma regla que al
+      mover o renombrar; antes, copiada aquí). Nada cambia (AUD 6.2).
 1.3.1 Se borra la entrada del '.arca.json' de los archivos que la tienen
       ('policy.has_folder_entry'; antes, «su destino es FOLDER_FILE»: hoy, los mismos).
       Preparado para el MP3 partido (MUS 6.2a).
@@ -70,7 +72,7 @@ Prueba rápida (desde la raíz del proyecto):
       la barra de estado.
 """
 
-__version__ = "1.3.1"
+__version__ = "1.3.2"
 __all__ = [
     "CATALOG_ONLY_REASONS",
     "REASON_MISSING",
@@ -108,7 +110,12 @@ from core.userdata.folder_file import (
     read_folder_file,
     write_folder_file,
 )
-from core.userdata.policy import UserDataDestination, destination_for, has_folder_entry
+from core.userdata.policy import (
+    UserDataDestination,
+    destination_for,
+    has_folder_entry,
+    is_shared_sidecar,
+)
 
 # Función que envía UN archivo a la papelera del sistema. Debe lanzar OSError si no puede
 # (el archivo se queda donde estaba). La pone la interfaz ('ui_file_manager.move_to_trash').
@@ -596,34 +603,10 @@ def _own_sidecars(raw_path: Path) -> list[Path]:
     """Sidecars '.xmp' que pertenecen SOLO a este RAW (los que se envían con él a la papelera).
 
     'IMG_0001.CR3.xmp' es solo suyo. 'IMG_0001.xmp' (Adobe) es suyo salvo que en la carpeta
-    haya otro RAW con el mismo nombre y otra extensión ('IMG_0001.CR2'), que lo comparte.
+    haya otro RAW con el mismo nombre y otra extensión ('IMG_0001.CR2'), que lo comparte
+    (la regla, en 'policy.is_shared_sidecar': la misma que al mover o renombrar).
     """
-    own: list[Path] = []
-    for sidecar in find_sidecars(raw_path):
-        # 'IMG_0001.CR3.xmp' lleva el nombre completo del RAW: solo puede ser suyo
-        named_after_raw = sidecar.name.casefold() == f"{raw_path.name}.xmp".casefold()
-        if named_after_raw or not _other_raw_with_same_stem(raw_path):
-            own.append(sidecar)
-    return own
-
-
-def _other_raw_with_same_stem(raw_path: Path) -> bool:
-    """True si en la carpeta hay otro RAW (destino sidecar) con el mismo nombre base."""
-    stem = raw_path.stem.casefold()
-    try:
-        with os.scandir(raw_path.parent) as entries:
-            for entry in entries:
-                if entry.name == raw_path.name or not entry.is_file():
-                    continue
-                other = Path(entry.name)
-                if (
-                    other.stem.casefold() == stem
-                    and destination_for(other.suffix) == UserDataDestination.XMP_SIDECAR
-                ):
-                    return True
-    except OSError:
-        return True  # sin poder comprobarlo, se conserva el sidecar (lo prudente)
-    return False
+    return [s for s in find_sidecars(raw_path) if not is_shared_sidecar(raw_path, s)]
 
 
 def _clean_folder_files(folder_entries: Mapping[Path, list[str]], result: RemovalResult) -> None:
