@@ -41,7 +41,7 @@ Cada hallazgo, con este formato (el número no se reutiliza):
 | 4 | Fluidez del hilo principal | Rendimiento | Revisado y medido (con el vigilante y la sesión del autor): 1 hallazgo opcional, AUD 4.1, aplazado al bloque 6 (hecho allí) | 05/12/2026 · 26.12 · `7e021cb` |
 | 5 | Capas y acoplamiento | Modularidad | Revisado: 5 hallazgos; hechos y verificados AUD 5.1 y 5.2; AUD 5.3 y 5.4, aplazados; AUD 5.5, descartado (salvo las claves de los módulos, con `EBK 1.1`) | 05/12/2026 · 26.12 · `de54925` |
 | 6 | Duplicación, código sin uso y abstracciones prematuras | Simplicidad | Revisado: 7 hallazgos y AUD 4.1 (del bloque 4); hechos y verificados AUD 6.1 a 6.3 y 4.1; AUD 6.5 y 6.7, aplazados; AUD 6.4 y 6.6, descartados como paso propio (se pueden hacer al tocar esos módulos). Cerrado el 05/12/2026 | 05/12/2026 · 26.12 · `c721f7e` |
-| 7 | Periferia: configuración, programas externos, red y empaquetado | Robustez y seguridad | Pendiente | |
+| 7 | Periferia: configuración, programas externos, red y empaquetado | Robustez y seguridad | Revisado: 6 hallazgos, por decidir | 06/12/2026 · 26.12 · `546a776` |
 
 ## 0. Línea base
 
@@ -381,10 +381,57 @@ Al cerrar, avisar: el asistente lee el registro más reciente (`%LOCALAPPDATA%\a
 
 **Qué se busca**: un `settings.json` corrupto o de otra versión; dónde se busca ExifTool (en Windows, el riesgo de ejecutar otro `exiftool.exe`); que `arca-map://` solo sirva lo suyo (sin `..`); los tiempos de espera y los tamaños de lo que llega de la red; lo que se rompería al empaquetar (`GEN 5`); rutas o coordenadas en los registros.
 
-**Candidatos vistos al planificar** (sin comprobar):
-- `ui_helpers/helpers/ui_file_manager.py:75`: «Mostrar en el Explorador» lanza `explorer` sin su ruta completa, y Windows lo busca antes en la carpeta actual que en la del sistema. (Que vaya como una sola cadena es a propósito, por cómo lee el Explorador las comillas, y una ruta de Windows no puede llevar comillas: eso no es un problema.)
-- Las rutas de más de 260 caracteres en los equipos donde Windows no tenga `LongPathsEnabled` (al empaquetar, `GEN 5`).
-- `config/app_config_manager.py:227` (`_save`): `settings.json` se guarda con un temporal que lo sustituye, pero sin forzarlo antes al disco (como sí se hace con los archivos del usuario desde AUD 1.5): tras un corte de luz, podría quedar vacío y, al arrancar, se trataría como corrupto (se aparta y vuelven los valores de partida). Visto en el bloque 6.
-- Al cambiar a la capa OSM del mapa, tres avisos de Qt «QIODevice::read (QSslSocket): device not open» en el registro (sesión del autor del 05/12/2026, bloque 4): ver si alguna descarga de teselas se corta.
+**Candidatos vistos al planificar**: comprobados todos; lo que salió, abajo.
 
-**Hallazgos**: todavía ninguno.
+**Revisado**: 06/12/2026 · 26.12 · `546a776`, sin cambiar el código (`ruff`, sin avisos; autopruebas, 188 bien). Con guiones en el scratchpad, sin ventana y sin tocar los datos del autor (`settings.json` y la caché de teselas, en carpetas aparte): el `ConfigManager` con diez `settings.json` raros; las 12 funciones que leen los ajustes compuestos, con valores basura; dónde se buscan ExifTool y los programas sin ruta (con un programa inofensivo con el nombre de uno de System32); el `MapSchemeHandler` real contra dos servidores locales (uno que no contesta y otro que no para de mandar) y contra 112 teselas reales de OpenStreetMap; los lectores de la búsqueda de lugares, con respuestas con tipos raros; el esquema `arca-map://`, con 36 peticiones falsas; lo que se lee del disco al ejecutarse; las rutas más largas del catálogo del autor (en solo lectura); y los 20 registros de la aplicación (solo recuentos, sin copiar su contenido).
+
+**Medidas**:
+- `settings.json` del autor: 62 KB (`sidebar_state`, 12 KB). Se guarda solo con acciones del usuario y al cerrar (unas 30 llamadas a `set` en el código), y cada vez se relee y se reescribe entero.
+- Registros: 20 (uno por arranque), 360 KB; el 70 % (252 KB), las líneas «Configuración actualizada».
+- Descargas de Qt 6 (`QNetworkAccessManager`): sin tiempo máximo (`transferTimeout` = 0), como mucho 6 conexiones por servidor y solo las redirecciones que no pasan de `https` a `http`.
+- La ruta más larga del catálogo del autor: 230 caracteres (23 de más de 200; ninguna de más de 248). Su equipo tiene `LongPathsEnabled`.
+
+**Hallazgos** (de más a menos importante):
+
+- **AUD 7.1** · Mejora · `config/app_config_manager.py:175` (`_load`) y `:227` (`_save`) · Por decidir
+  Qué pasa: comprobado con un `settings.json` en una carpeta aparte:
+  - **Con BOM** (lo pone PowerShell 5.1 y algún editor; `geocoding_url` solo se cambia editando el archivo a mano) se da por dañado: se aparta como `settings.corrupt.<fecha>` y vuelven los valores de partida. Se pierden el catálogo que se reabre, las capas propias del mapa, los ajustes de la barra de filtros y la colocación de las barras.
+  - **En ANSI o en UTF-16, o sin permiso para leerlo** (o la carpeta de configuración sin poder crearse), la aplicación **no arranca**: la excepción salta al importar `main.py` (`config.app_config` crea el `ConfigManager`), antes de que exista el registro; empaquetada sin consola, no quedaría rastro. El registro sí tiene una salida para esos casos: si no puede escribir en su carpeta, usa la temporal del sistema (`app_logging_manager.setup_logging`).
+  - Un JSON que no es un diccionario se sobrescribe con los valores de partida sin apartarlo.
+  - **Se guarda sin forzarlo al disco**: tras un corte de luz, NTFS puede tener el cambio de nombre y no los datos, y el archivo queda lleno de ceros. Al arrancar, se aparta y vuelven los valores de partida (comprobado con un archivo de ceros).
+  - Los avisos de `_load` («Archivo de configuración corrupto detectado», dónde quedó la copia) van por `logging` antes de `setup_logging`: no llegan al registro.
+
+  Propuesta: leer los bytes y decodificarlos con `utf-8-sig` (acepta el BOM). Cualquier fallo al leerlo o decodificarlo, como un archivo dañado: se aparta si se puede y se sigue con los valores de partida; si no se puede guardar, la aplicación arranca igual. El temporal, forzado al disco (`fsync`) antes de sustituir, como en AUD 1.5. Quizá también una copia `.bak` del anterior, que se lea si el principal está dañado (como el `.arca.json`). Los avisos de la carga se guardan en el `ConfigManager` y `main()` los escribe tras `setup_logging`. Con autoprueba nueva del módulo (hoy no tiene), con los casos del guion. Pequeño.
+
+- **AUD 7.2** · Mejora · `ui_helpers/map/map_scheme.py:265` (`_download`) · Por decidir
+  Qué pasa: las descargas de teselas no tienen tiempo máximo ni tope de tamaño. Con un servidor local que acepta la conexión y no contesta (como uno saturado o un portal cautivo), a los 60 s seguían pendientes las 10 teselas pedidas: Qt abre como mucho 6 conexiones por servidor, así que las de esa capa se quedan colgadas hasta cerrar la aplicación, y cada tesela, apuntada en `_downloads`, no se vuelve a pedir. Con un servidor que manda datos sin parar, una sola tesela llevó el proceso a 1,3 GB en 40 s. Las capas de fábrica son servicios serios; las propias las añade el usuario. La búsqueda de lugares sí tiene las dos cosas (tiempo máximo y 1 MB).
+  Propuesta: `setTransferTimeout(30_000)` en el gestor (corta si no llega nada en 30 s: la tesela falla y se puede volver a pedir) y cortar la descarga que pase de unos 5 MB (una tesela ocupa de 10 a 100 KB; con `downloadProgress` y `abort()`). Se comprueba con el guion de los dos servidores locales. Pequeño.
+
+- **AUD 7.3** · Mejora · `ui_helpers/helpers/ui_file_manager.py:75` · Por decidir
+  Qué pasa: «Mostrar en el Explorador» lanza `explorer` sin su ruta, y Windows busca un programa sin ruta antes en la carpeta del programa (la de `python.exe`, o la del `.exe` empaquetado) y en la carpeta actual que en `C:\Windows`. Comprobado con una copia de Python con el nombre de un programa de System32 (`whoami.exe`): se ejecutó la de la carpeta actual. La aplicación nunca cambia de carpeta actual: es la del arranque (con un acceso directo, la de «Iniciar en»). Haría falta que alguien dejara allí un `explorer.exe`, pero el arreglo es una línea. (Que vaya como una sola cadena es a propósito, por cómo lee el Explorador las comillas, y una ruta de Windows no puede llevar comillas: eso no es un problema.)
+  Propuesta: la ruta completa, `os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "explorer.exe")`. Pequeño.
+
+- **AUD 7.4** · Opcional · `core/metadata/exiftool_runner.py:193` (`find_exiftool`) y `core/metadata/registry.py:86` · Por decidir
+  Qué pasa: si falta el ExifTool incluido (`tools/exiftool`), se usa sin decir nada el primero del PATH, y en Windows `shutil.which` mira antes la carpeta actual (comprobado: devuelve `.\exiftool.EXE`). Los campos están comprobados con ExifTool 13.59: con otra versión, algunos podrían leerse de otra forma. Además, el registro no dice qué ExifTool se usa ni cuál es su versión: la aplicación la pide (`runner.version()`, para ver que arranca) y la descarta.
+  Propuesta: apuntar en el registro, una vez por sesión, la versión y la ruta («ExifTool 13.59 (…\tools\exiftool\exiftool.exe)»). Y en Windows, no buscar en el PATH: el empaquetado siempre lleva el suyo, y `EXIFTOOL_PATH` sigue valiendo para probar otro. En macOS y Linux, el PATH sí (brew, apt). Pequeño.
+
+- **AUD 7.5** · Opcional · `config/app_config_manager.py:277` (`set`) · Por decidir
+  Qué pasa: cada ajuste que cambia se apunta entero en el registro, con el valor de antes y el nuevo: son el 70 % de lo que ocupan los registros. Cada cierre deja una línea de 24 KB con `sidebar_state` (las carpetas desplegadas de cada catálogo). El historial de búsquedas del mapa sale entero, con sus lugares y coordenadas, cada vez que cambia: son las únicas coordenadas de los registros. El registro es local y pequeño (no es un problema de espacio), pero se lee peor y lleva datos que no ayudan a diagnosticar nada.
+  Propuesta: apuntar la clave y, si los valores son cortos (números, sí o no, textos cortos), el antes y el después; los largos, solo que han cambiado y cuánto ocupan. Pequeño.
+
+- **AUD 7.6** · Opcional · documentación: `GEN 5` en [PENDIENTE.md](PENDIENTE.md) · Por decidir
+  Qué pasa: al ejecutarse, la aplicación lee del disco `resources/icons/`, `resources/fonts/`, `resources/map/` (con `vendor/`), `resources/locales/qtbase_es.qm` y `tools/exiftool/`. `GEN 5` nombra los iconos, las fuentes y ExifTool, pero no la página del mapa ni la traducción de Qt: sin ellas, el mapa saldría en blanco y los botones de los cuadros de Qt, en inglés. Además, la carpeta de ExifTool se calcula desde `__file__` (`exiftool_runner.DEFAULT_SEARCH_DIRS`) y no desde `app_paths.APP_DIR`, como las demás: con PyInstaller 6 dan lo mismo, pero es otro sitio que comprobar. Y las rutas largas: en un equipo sin `LongPathsEnabled`, un archivo de más de 260 caracteres no se podría leer, y el `.exe` necesitará `longPathAware` en su manifiesto (el de `python.exe` lo lleva).
+  Propuesta: completar la lista de `GEN 5` con esto. Solo documentación. Pequeño.
+
+**Revisado sin hallazgos**:
+- **Los ajustes compuestos**: las 12 funciones que los leen (los ajustes de la barra de filtros, las capas propias, el historial y el servicio de búsqueda, las barras laterales, la etiqueta de los MP3, la colocación de las secciones, el encuadre del mapa, la GPU, los colores de los tracks y la pendiente) no fallan con ninguno de 29 valores raros (otros tipos, anidados, infinitos, textos con ceros). Los ajustes simples comprueban su tipo donde se leen, salvo `window_geometry` y `catalogo_ruta`: con otro tipo (solo editando el archivo a mano) darían una excepción en un slot, que va al registro, y la aplicación sigue.
+- **El esquema `arca-map://`**: con 36 peticiones falsas, sin pasar por la normalización de Chromium (`..`, `%2e%2e`, `%2F`, `%5C`, rutas absolutas y de red, `CON`, `NUL`, `%00`, flujos de NTFS, números negativos o enormes), no sirve nada de fuera de `resources/map/`, de los archivos de `FONT_FILES` y de la caché, y los números raros no descargan nada. La página no puede navegar fuera de su esquema (`acceptNavigationRequest`).
+- **Los avisos «QIODevice::read (QSslSocket): device not open»** (sesión del autor del 05/12/2026): no se reproducen con 112 teselas reales de OpenStreetMap en dos tandas, con 90 s parado entre medias (ningún aviso ni fallo). En la sesión del autor tampoco falló ninguna tesela (el esquema apunta las tres primeras que fallan): son de Qt, al cerrar el servidor una conexión cifrada.
+- **La búsqueda de lugares**: tiempo máximo, tope de 1 MB, un turno por servicio y su propio User-Agent; todos los errores de red pasan a los suyos y el controlador los muestra. Sus dos lectores, con más de 500 respuestas con tipos raros, no fallan (dicen «no se entiende» o se saltan el lugar).
+- **El User-Agent** de las teselas y de la búsqueda: solo el nombre y la versión (`ArcaMedia/26.12`).
+- **Los demás programas externos**: ExifTool, con su ruta completa y sin shell, también al escribir; en macOS, `/sbin/mount`, con su ruta; los demás `subprocess`, en las autopruebas. En Linux, la carpeta se abre con `QDesktopServices`.
+- **Los registros**: sin valores de variables en las trazas (`diagnose=False`), uno por arranque y 20 como mucho. Fuera de AUD 7.5, las rutas que llevan (abrir el catálogo, añadir una carpeta, los selectores de archivos) son las que sirven para diagnosticar.
+
+**Riesgos aceptados**:
+- Un servicio de búsqueda que mandara la respuesta muy despacio (un byte cada pocos segundos) tendría la búsqueda esperando, porque el tiempo máximo de `urllib` es por cada lectura, y con ella su turno. Con Nominatim y CartoCiudad, no se espera.
+- Las rutas de más de 260 caracteres en equipos sin `LongPathsEnabled`: en el catálogo del autor no hay ninguna (la más larga, 230); al empaquetar, AUD 7.6.

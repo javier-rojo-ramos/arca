@@ -3,7 +3,7 @@
 > Dónde está el proyecto HOY. Se actualiza al terminar cada paso: lo nuevo entra en «Pendiente de verificar» y en «Últimos cambios»; cuando el autor lo comprueba, pasa a «Verificado», que guarda solo lo de los últimos días (lo anterior, en [HISTORIAL.md](HISTORIAL.md)). El detalle de cómo se probó cada entrega está en [HISTORIAL.md](HISTORIAL.md).
 > Índice: [INDEX.md](INDEX.md).
 
-**Actualizado**: 05/12/2026.
+**Actualizado**: 06/12/2026.
 
 **En resumen**: el Catálogo funciona de punta a punta con imágenes: añadir y sincronizar carpetas, metadatos con ExifTool, miniaturas, cuadrícula y vista individual, clasificación (valoración, marca, color y selección rápida) guardada también en los archivos, palabras clave, colecciones (también inteligentes, con grupos de reglas), barra de filtros («Texto», «Atributos», «Metadatos» y ajustes personalizados) e inspector, que edita las palabras clave en todos los módulos y, en las fotos y vídeos de Imagen, el título, el pie, el creador, el copyright, la ubicación y el GPS (también guardados en los archivos). El módulo Imagen navega por carpetas, fechas y palabras clave. Vídeo, audio, GPX y ebooks se catalogan y se clasifican en bibliotecas. Música lee las etiquetas de las canciones (y las edita en el inspector y las escribe en el propio archivo: MP3, FLAC, Ogg, Opus y M4A) y tiene su sección «Audio» en el inspector, «Artistas» y «Años» en la barra, su orden y sus campos en los filtros y las colecciones, la vista de álbumes y las carátulas (como miniatura y en el inspector, donde se cambian, se borran, se copian y se extraen); Vídeo muestra su biblioteca con la barra de Tracks (biblioteca, carpetas y fechas), a falta de su navegación propia. Lo siguiente, en [PENDIENTE.md](PENDIENTE.md).
 
@@ -11,7 +11,7 @@
 
 | Entrega | Qué comprobar |
 |---|---|
-| **`docs/AUDITORIA.md`: la auditoría del código, por bloques** (03/12/2026; nuevo; enlazado desde `INDEX.md` y `PENDIENTE.md`; solo documentación) | Que sirve para ir bloque a bloque: el criterio y el orden, cómo se trabaja (formato, gravedad y estado de cada hallazgo), la tabla de los bloques, la línea base y los candidatos de cada bloque. |
+| — | Nada pendiente. |
 
 ## Comprobaciones sueltas
 
@@ -43,6 +43,7 @@ Detalles concretos de entregas ya verificadas que todavía no se han mirado. Se 
 
 Se guardan las 20 entradas más recientes, más o menos (las de los últimos días); las anteriores pasan a [HISTORIAL.md](HISTORIAL.md), «Verificado por el autor», tal cual.
 
+- **`docs/AUDITORIA.md`: la auditoría del código, por bloques** (03/12/2026; nuevo; enlazado desde `INDEX.md` y `PENDIENTE.md`; solo documentación; verificado el 06/12/2026, tras usarlo en seis bloques): el criterio y el orden, cómo se trabaja (formato, gravedad y estado de cada hallazgo), la tabla de los bloques, la línea base y los hallazgos de cada bloque.
 - **AUD 6.3: tres copias pequeñas de la interfaz, una sola vez; «1.204 canciones»** (05/12/2026; `metadata_section` 1.4.0, `formatting` 1.10.0, `full_image_loader` 1.2.0, `audio_section` 1.2.2 y seis módulos más en `x.x.1`; borrado `hard_drive.svg`; «comprobados los puntos 1 y 2», después «lo que faltaba»): el aviso «Edición múltiple» en «Metadatos», «Audio» y «Track»; «1.204 canciones» en los avisos de las carátulas y en el texto emergente de la duración (en `CHANGELOG.md`); las miniaturas, como siempre.
 - **AUD 4.1: las tarjetas elegidas se leen de una vez, no de una en una** (05/12/2026; `grid_selection` 1.0.0, nuevo, y siete módulos en `x.x.1`; refactorización; «comprobados los 6 puntos»): el inspector, la barra inferior, la valoración, la marca y el color con el teclado y con un clic, «Crear colección...», la vista individual y el orden, como siempre, con unas pocas elegidas y con Ctrl+A. El mapa, igual (y así se queda: con varios tracks elegidos, el activo es el primero de la selección).
 - **AUD 6.2: una sola regla para los `.xmp` que comparten dos RAW** (05/12/2026; `policy` 1.7.0, `media_removal` 1.3.2, `moves` 1.6.5; refactorización; «comprobado»): renombrar y eliminar un RAW con su `.xmp`, solo y con otro RAW del mismo nombre, como siempre.
@@ -62,12 +63,12 @@ Se guardan las 20 entradas más recientes, más o menos (las de los últimos dí
 - **AUD 2.3: las migraciones del catálogo, sin borrar en cascada al rehacer una tabla** (03/12/2026; `catalog_schema` 2.7.1; «comprobado que abrir y cambiar a otro catálogo funcionan como antes»).
 - **AUD 1.4: renombrar y mover reintentan si Windows tiene el archivo en uso un momento** (03/12/2026; `moves` 1.6.3; «sin encontrar funcionamientos anómalos»): cambiar el nombre de archivos y carpetas, arrastrar tarjetas y carpetas a otra carpeta y crear una carpeta con lo elegido, como siempre.
 - **AUD 1.2: un error no previsto con un archivo ya no para la escritura en los archivos** (03/12/2026; `audio_writer` 1.0.3, `sync` 1.14.2; ídem): editar las etiquetas de unas canciones y valorar fotos llega a los archivos, como siempre.
-- **AUD 1.1: el temporal de ExifTool que queda como única copia vuelve a su nombre** (03/12/2026; `xmp_writer` 1.5.0, `writers` 1.2.1; ídem): estrellas, color y palabras clave en un JPEG y en un RAW con sidecar llegan al archivo, como siempre.
 
 ## Últimos cambios
 
 Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HISTORIAL.md](HISTORIAL.md)).
 
+- 06/12/2026: verificado `docs/AUDITORIA.md`. Auditoría, bloque 7 (configuración, programas externos, red y empaquetado) revisado, sin cambiar el código: 6 hallazgos, por decidir con el autor. Los más útiles: `settings.json` con BOM o en otra codificación (los ajustes se pierden o la aplicación no arranca) y guardado sin forzarlo al disco (AUD 7.1), y las descargas de teselas sin tiempo máximo ni tope de tamaño (AUD 7.2). En [AUDITORIA.md](AUDITORIA.md).
 - 05/12/2026: verificado AUD 6.3 (con el texto emergente de la duración, en `CHANGELOG.md`). El bloque 6 de la auditoría (duplicación, código sin uso y abstracciones prematuras), cerrado: AUD 6.1 a 6.3 y 4.1, hechos y verificados; AUD 6.5 (los dos árboles de carpetas) y 6.7 (dividir `moves.py`, con `CAT 4.5`), aplazados; AUD 6.4 y 6.6, descartados como paso propio. Lo siguiente, el bloque 7 (configuración, programas externos, red y empaquetado).
 - 05/12/2026: comprobados el aviso «Edición múltiple» y «1.204 canciones» en los avisos de las carátulas (AUD 6.3); su línea en `CHANGELOG.md`. A petición del autor, el texto emergente de la duración en «Audio», también con el punto de los miles (falta comprobarlo, con las miniaturas).
 - 05/12/2026: verificado AUD 4.1; el autor decide que el mapa se quede como está (con varios tracks elegidos, el activo es el primero de la selección). Borrado `resources/images/hard_drive.svg`, que no usaba nadie. Hecho AUD 6.3: el aviso «Edición múltiple», el texto «N canciones» y la lectura de una miniatura de la caché, una sola vez cada uno; los avisos de las carátulas dicen «1.204 canciones», con el punto de los miles.
@@ -77,4 +78,3 @@ Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HIST
 - 05/12/2026: auditoría, bloque 6 (duplicación, código sin uso y abstracciones prematuras) revisado, sin cambiar el código: 7 hallazgos y AUD 4.1 (del bloque 4), por decidir con el autor. Los más útiles: quitar lo que nadie usa (cuatro módulos, diez nombres y quince iconos; AUD 6.1) y una sola regla de qué `.xmp` es de qué RAW, hoy copiada al eliminar y al mover (AUD 6.2). En [AUDITORIA.md](AUDITORIA.md).
 - 05/12/2026: verificado AUD 5.2. El bloque 5 de la auditoría (capas y acoplamiento), cerrado: AUD 5.1 y 5.2, hechos y verificados; AUD 5.3 (el controlador principal) y AUD 5.4 (las vistas del centro), aplazados a los pasos que los tocarán (`GEN 1.2`; `VID 8.1` o `GEN 18.1`); AUD 5.5, descartado salvo las claves de los módulos (con `EBK 1.1`). Lo siguiente de la auditoría, el bloque 6.
 - 05/12/2026: hecho AUD 5.2: las tarjetas de la cuadrícula deciden si llevan el marcador solo por el estado de su miniatura, sin una lista propia de los tipos con miniatura; con `VID 4.1`, los vídeos saldrán con su fotograma sin tocar la cuadrícula. Nada cambia en la aplicación. En `DECISIONES.md`, dónde va el código de los tracks (`core/tracks/` o `core/catalog/`).
-- 05/12/2026: hecho AUD 5.1: leer el recorrido completo de un track y su perfil pasa de `controllers/track_detail_controller.py` a `core/catalog/track_detail.py` (sin Qt), listo para la edición de los tracks y las fotos de un track. Nada cambia en la aplicación.
