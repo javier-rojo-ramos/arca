@@ -31,6 +31,9 @@ Uso:
     handler = shared_handler()              # el único de la aplicación (lo crea 'WebMapBackend')
     handler.set_thumbnail_provider(funcion) # al abrir un catálogo
 
+1.3.0 Las descargas de teselas, con un tiempo máximo sin recibir nada (30 s) y un tope de
+      5 MB (AUD 7.2): con un servidor que no contesta, se quedaban colgadas hasta cerrar la
+      aplicación, y uno que no paraba llenaba la memoria.
 1.2.1 'APP_VERSION', de 'config/app_version.py' (antes, de 'config/app_paths.py';
       30/11/2026).
 1.2.0 La fuente de la aplicación, en 'app/fonts/<archivo>' (solo los de
@@ -43,7 +46,7 @@ Uso:
 1.0.0 Primera versión (docs/MOD_TRACKS.md, paso 1.3).
 """
 
-__version__ = "1.2.1"
+__version__ = "1.3.0"
 __all__ = ["SCHEME", "START_URL", "MapSchemeHandler", "register_map_scheme", "shared_handler"]
 
 # Librerías estándar
@@ -90,6 +93,17 @@ _FONTS_PATH = "fonts"
 _FONT_MIME_TYPE = "font/ttf"
 # Tipo MIME de una miniatura, por su extensión (la caché las guarda en JPEG)
 _THUMBNAIL_MIME_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}
+# Lo más que se espera sin recibir nada de una descarga (ms). Qt no tiene límite: con un
+# servidor que acepta la conexión y no contesta, la descarga no terminaría nunca, y ocuparía
+# una de las 6 conexiones por servidor que abre Qt (docs/TRAMPAS.md; AUD 7.2)
+_TRANSFER_TIMEOUT_MS = 30_000
+# Lo más que puede ocupar una tesela (ocupan de 10 a 100 KB): lo que llega se guarda en
+# memoria, y un servidor que no para la llenaría
+_MAX_TILE_BYTES = 5 * 1024 * 1024
+# El búfer de lectura de cada descarga, algo mayor que el tope: lleno, Qt deja de leer de la
+# red (sin él, su hilo de red sigue leyendo mientras llega el aviso: 340 MB con un servidor
+# local que no para) y, al pasar del tope, 'readyRead' avisa para cortarla
+_READ_BUFFER_BYTES = _MAX_TILE_BYTES + 1024 * 1024
 
 _Job = QWebEngineUrlRequestJob
 ThumbnailProvider = Callable[[int], Path | None]
@@ -150,6 +164,7 @@ class MapSchemeHandler(QWebEngineUrlSchemeHandler):
         self._fonts_dir = fonts_dir.resolve()
         self._agent = agent.encode("ascii", "replace")
         self._network = QNetworkAccessManager(self)
+        self._network.setTransferTimeout(_TRANSFER_TIMEOUT_MS)
         self._layers: dict[str, TileLayer] = {layer.key: layer for layer in TILE_LAYERS}
         self._thumbnail_provider: ThumbnailProvider | None = None
         # Descargas en curso: tesela -> peticiones de la página que la esperan (vacío si
@@ -275,7 +290,21 @@ class MapSchemeHandler(QWebEngineUrlSchemeHandler):
         # Con 'setRawHeader': 'setHeader' no acepta bytes desde Python (avisa y no la pone)
         request.setRawHeader(b"User-Agent", self._agent)
         reply = self._network.get(request)
+        # Con el búfer limitado, Qt no avisa del avance ('downloadProgress') hasta el final:
+        # el tope se mira con 'readyRead'
+        reply.setReadBufferSize(_READ_BUFFER_BYTES)
+        reply.readyRead.connect(partial(self._limit_size, reply, layer))
         reply.finished.connect(partial(self._on_downloaded, reply, layer, key))
+
+    @staticmethod
+    def _limit_size(reply: QNetworkReply, layer: TileLayer) -> None:
+        """Corta la descarga de una tesela que pasa de '_MAX_TILE_BYTES': falla, como sin
+        conexión, y se puede volver a pedir."""
+        if reply.bytesAvailable() > _MAX_TILE_BYTES and reply.isRunning():
+            logger.warning(
+                f"Una tesela de {layer.key!r} pasa de {_MAX_TILE_BYTES // 2**20} MB: se corta."
+            )
+            reply.abort()  # -> 'finished' -> '_on_downloaded', con error
 
     def _on_downloaded(
         self, reply: QNetworkReply, layer: TileLayer, key: tuple[str, int, int, int]

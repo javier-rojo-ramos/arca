@@ -19,7 +19,7 @@
 
 Una línea por categoría: lo último hecho y lo siguiente. El detalle, en cada fase y en su documento `MOD_`; cómo se hizo, en [HISTORIAL.md](HISTORIAL.md).
 
-- **Antes de seguir** (el autor, 03/12/2026): la auditoría del código, por bloques ([AUDITORIA.md](AUDITORIA.md)); sus hallazgos y los arreglos elegidos se apuntan allí. Revisado el último, el bloque 7 (06/12/2026): sus hallazgos, por decidir; después, el cierre de la auditoría.
+- **Antes de seguir** (el autor, 03/12/2026): la auditoría del código, por bloques ([AUDITORIA.md](AUDITORIA.md)); sus hallazgos y los arreglos elegidos se apuntan allí. Revisado el último, el bloque 7 (06/12/2026): sus seis hallazgos, hechos y verificados (AUD 7.1 a 7.6); lo siguiente, el cierre de la auditoría.
 - **GENERAL**: hechas `GEN 22` (los cambios sin aplicar en el inspector, 29/11/2026) y `GEN 23` (la ventana de Opciones, 30/11/2026), y las cifras de igual ancho en toda la aplicación (01/12/2026). En espera, `GEN 15.4` (en todo caso, antes de `VID 7`) y `GEN 8.5` (la ubicación a partir del GPS).
 - **CATÁLOGO**: hechas `CAT 3` a `CAT 5` y casi toda `CAT 6` (19 y 20/11/2026), y el resumen de `CAT 7` (01/12/2026). Quedan `CAT 4.5` (mover entre discos) y `4.6` (renombrado múltiple); en espera, `CAT 6.4`; aparcado, el mantenimiento de `CAT 7` (el autor lo planificará).
 - **IMAGEN**: nada en marcha (`IMG 2`, terminada el 21/11/2026); quedan `IMG 1` (con `GEN 16`) e `IMG 3`.
@@ -65,7 +65,18 @@ Las de vídeo y las carátulas de audio, en `VID 4` y `MUS 3`.
 
 ### Fase GEN 5 — Empaquetado
 
-Incluir `tools/exiftool` (`--add-data`), `--collect-data puremagic`, `defusedxml` y los datos de `pillow-heif`; QtWebEngine (el mapa: unos 220 MB más, el proceso `QtWebEngineProcess.exe` y la carpeta `resources` de Qt; [MOD_TRACKS.md](MOD_TRACKS.md) §9); comprobar que la ruta a `tools/exiftool` (basada en `__file__`) vale dentro del paquete; probar en macOS y Linux (y entonces resolver el `AUD 1.6` de [AUDITORIA.md](AUDITORIA.md): nombres con saltos de línea); el icono del ejecutable, `--icon resources/icons/windows/arca-media.ico` en Windows y `resources/icons/macos/arca-media.icns` en macOS (en Linux, un `.desktop`; ver `resources/icons/README.md`), y la carpeta `resources/icons/` dentro del paquete, porque el de la ventana se lee del disco (`ui_helpers/helpers/app_icon.py`); también `resources/fonts/` (la fuente de la aplicación, que se lee del disco: `theme_fonts.py`, `GEN 21`). `truststore` dentro del paquete (los certificados del sistema para buscar lugares: sin ella, en macOS no funcionaría ninguna búsqueda; [TRAMPAS.md](TRAMPAS.md)). Pasos, por definir.
+Lo que tiene que llevar el paquete y comprobar en él (pasos, por definir):
+
+- **Lo que se lee del disco al ejecutarse** (`--add-data`):
+  - `tools/exiftool`: en Windows, el único ExifTool que se usa (no se busca en el PATH: `AUD 7.4`);
+  - `resources/icons/`: el icono de la ventana (`ui_helpers/helpers/app_icon.py`);
+  - `resources/fonts/`: la fuente de la aplicación (`theme_fonts.py`, `GEN 21`);
+  - `resources/map/`, con `vendor/`: la página del mapa (sin ella, el mapa sale en blanco; `AUD 7.6`);
+  - `resources/locales/qtbase_es.qm`: los botones de los cuadros de Qt en español (sin ella, en inglés; `AUD 7.6`).
+- **Rutas**: la de `tools/exiftool` se calcula desde `__file__` (`exiftool_runner.DEFAULT_SEARCH_DIRS`) y no desde `app_paths.APP_DIR`, como las demás: con PyInstaller 6 dan lo mismo, pero hay que comprobarla dentro del paquete o calcularla desde `APP_DIR` (`AUD 7.6`).
+- **Librerías**: `--collect-data puremagic`, `defusedxml` y los datos de `pillow-heif`; `truststore` (los certificados del sistema para buscar lugares: sin ella, en macOS no funcionaría ninguna búsqueda; [TRAMPAS.md](TRAMPAS.md)); QtWebEngine (el mapa: unos 220 MB más, el proceso `QtWebEngineProcess.exe` y la carpeta `resources` de Qt; [MOD_TRACKS.md](MOD_TRACKS.md) §9).
+- **El ejecutable**: el icono, `--icon resources/icons/windows/arca-media.ico` en Windows y `resources/icons/macos/arca-media.icns` en macOS (en Linux, un `.desktop`; ver `resources/icons/README.md`); en Windows, `longPathAware` en su manifiesto, como el de `python.exe` (sin él, en un equipo sin `LongPathsEnabled`, un archivo de más de 260 caracteres no se podría leer; `AUD 7.6`).
+- **Otros sistemas**: probar en macOS y Linux (y entonces resolver el `AUD 1.6` de [AUDITORIA.md](AUDITORIA.md): nombres con saltos de línea).
 
 ### Fase GEN 6 — Interfaz sin terminar
 

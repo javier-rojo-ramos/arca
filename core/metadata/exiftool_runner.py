@@ -28,12 +28,19 @@ unos cientos de milisegundos y miles de llamadas serían lentas):
 Dónde busca el programa ExifTool ('find_exiftool'), por orden:
     1. La variable de entorno EXIFTOOL_PATH.
     2. La carpeta 'tools/exiftool' del proyecto (o de la aplicación empaquetada).
-    3. El PATH del sistema.
+    3. El PATH del sistema, solo en macOS y Linux (brew, apt). En Windows, no: la aplicación
+       lleva el suyo, y un 'exiftool.exe' del PATH (de otro programa, o uno dejado en la
+       carpeta actual, que Windows también mira) se usaría sin saberlo. Para probar otro,
+       EXIFTOOL_PATH.
+La primera vez en la sesión que responde ('version'), se apuntan en el registro su versión
+y su ruta, para saber con cuál se leyó.
 
 Plazo y cancelación: cada llamada tiene un plazo (120 s por defecto). Mientras ExifTool
 lee, se mira cada 0,2 s si se ha cancelado; si es así, o si vence el plazo, se detiene
 ExifTool al momento, sin esperar a que termine el lote.
 
+1.4.0 En Windows, ExifTool ya no se busca en el PATH; su versión y su ruta, en el registro
+      la primera vez que responde (AUD 7.4).
 1.3.0 'ExifToolTimeoutError' (una 'ExifToolFileError'): el plazo vencido, aparte de los
       demás fallos, para que el extractor aísle al culpable de uno en uno (AUD 3.1).
 1.2.0 Cancelar detiene ExifTool a mitad de un lote (AUD 3.2): antes se miraba solo entre
@@ -44,7 +51,7 @@ Prueba rápida (usa un ExifTool simulado, no necesita tener ExifTool instalado):
     python -m core.metadata.exiftool_runner
 """
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 __all__ = [
     "DEFAULT_BATCH_SIZE",
     "DEFAULT_SEARCH_DIRS",
@@ -85,6 +92,9 @@ DEFAULT_BATCH_SIZE = 100
 DEFAULT_SEARCH_DIRS: tuple[Path, ...] = (
     Path(__file__).resolve().parents[2] / "tools" / "exiftool",
 )
+
+# Comandos de ExifTool cuya versión ya se apuntó en el registro (una vez por sesión)
+_REPORTED_COMMANDS: set[tuple[str, ...]] = set()
 
 # Segundos máximos que se espera a ExifTool en cada llamada
 DEFAULT_TIMEOUT_SECONDS = 120.0
@@ -195,7 +205,7 @@ def find_exiftool(search_dirs: Sequence[Path | str] = ()) -> list[str] | None:
 
     Args:
         search_dirs: Carpetas donde buscar 'exiftool' (o 'exiftool.exe' en Windows)
-            antes de mirar el PATH.
+            antes de mirar el PATH (que en Windows no se mira: ver la cabecera).
 
     Returns:
         La lista de argumentos que lanza ExifTool (normalmente solo su ruta; en
@@ -209,9 +219,10 @@ def find_exiftool(search_dirs: Sequence[Path | str] = ()) -> list[str] | None:
     if from_environment:
         candidates.append(Path(from_environment))
     candidates += [Path(folder) / executable_name for folder in search_dirs]
-    from_path = shutil.which("exiftool")
-    if from_path:
-        candidates.append(Path(from_path))
+    if sys.platform != "win32":  # en Windows, el PATH no (ver la cabecera; AUD 7.4)
+        from_path = shutil.which("exiftool")
+        if from_path:
+            candidates.append(Path(from_path))
 
     for candidate in candidates:
         if not candidate.is_file():
@@ -282,7 +293,7 @@ class ExifToolRunner:
             command: Comando que lanza ExifTool. Si no se indica, se busca con
                 'find_exiftool'.
             search_dirs: Carpetas donde buscar ExifTool antes del PATH (por defecto,
-                'tools/exiftool' del proyecto; ver 'find_exiftool').
+                'tools/exiftool' del proyecto; ver 'find_exiftool', y en Windows, sin PATH).
             timeout: Segundos máximos de espera por cada llamada.
             batch_size: Archivos por llamada.
 
@@ -312,7 +323,11 @@ class ExifToolRunner:
         return list(self._command)
 
     def version(self) -> str:
-        """Devuelve la versión de ExifTool (p. ej. '12.76')."""
+        """Devuelve la versión de ExifTool (p. ej. '12.76').
+
+        La primera vez en la sesión que responde un comando, apunta en el registro su versión
+        y su ruta (AUD 7.4).
+        """
         try:
             completed = subprocess.run(  # comando fijo, sin shell
                 [*self._command, "-ver"],
@@ -327,6 +342,10 @@ class ExifToolRunner:
         if completed.returncode != 0 or not version:
             stderr = completed.stderr.decode("utf-8", errors="replace").strip()
             raise ExifToolLaunchError(f"ExifTool no responde: {stderr or completed.returncode}")
+        key = tuple(self._command)
+        if key not in _REPORTED_COMMANDS:
+            _REPORTED_COMMANDS.add(key)
+            logger.info(f"ExifTool {version}: {' '.join(self._command)}")
         return version
 
     def read(
@@ -656,6 +675,15 @@ sys.exit(2 if any(not os.path.exists(f) for f in files) else 0)
             program.write_bytes(b"#!/usr/bin/perl\n")
             program.chmod(0o755)
             assert find_exiftool([tools]) == [str(program)]
+            # El PATH: en Windows no se mira (AUD 7.4); en macOS y Linux, sí
+            os.environ["PATH"] = str(tools)
+            from_path = find_exiftool([base / "nada"])
+            if sys.platform == "win32":
+                assert from_path is None, from_path
+                print("Windows: un exiftool.exe del PATH no se usa")
+            else:
+                assert from_path == [str(program)], from_path
+            os.environ["PATH"] = str(base / "vacia")
             os.environ["EXIFTOOL_PATH"] = str(program)
             assert find_exiftool() == [str(program)]
             del os.environ["EXIFTOOL_PATH"]

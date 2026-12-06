@@ -10,11 +10,12 @@ Para cada archivo se obtiene una CADENA de orígenes (los que coinciden en tipo 
 y extensión, en el orden en que se registraron) y se prueban uno tras otro hasta que
 uno entrega la imagen. Así un formato puede tener un origen rápido y otro de respaldo.
 
+1.2.1 Docstring de 'default_registry': en Windows, ExifTool no se busca en el PATH.
 1.2.0 Las carátulas de las canciones ('AudioCoverSource', con mutagen; MUS 3.1).
 1.1.0 Los PSD de Photoshop ('PsdSource').
 """
 
-__version__ = "1.2.0"
+__version__ = "1.2.1"
 __all__ = ["SourceRegistry", "default_registry"]
 
 # Librerías estándar
@@ -81,7 +82,8 @@ def default_registry(runner: ExifToolRunner | None = None) -> SourceRegistry:
 
     Args:
         runner: Lector de ExifTool a usar. Si no se indica, se busca ExifTool igual
-            que hace la lectura de metadatos (variable EXIFTOOL_PATH, 'tools/exiftool', PATH).
+            que hace la lectura de metadatos (variable EXIFTOOL_PATH, 'tools/exiftool' y,
+            fuera de Windows, el PATH).
     """
     registry = SourceRegistry()
 

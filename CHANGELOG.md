@@ -24,6 +24,8 @@
 
 ### Corregido
 
+- Si el archivo de ajustes (`settings.json`) se estropea, por ejemplo con un corte de luz justo al guardarlo, o se edita a mano con otra codificación, la aplicación ya no deja de arrancar ni vuelve a los ajustes de partida: usa la copia que guarda de la vez anterior (`settings.json.bak`) (06/12/2026).
+- El mapa ya no se queda sin cargar las teselas de una capa cuyo servidor deja de contestar: a los 30 segundos se dan por fallidas y se pueden volver a pedir (06/12/2026).
 - Al añadir o sincronizar una carpeta, los archivos temporales que deja ExifTool al escribir en una foto (`foto.jpg_exiftool_tmp`) ya no aparecen como fotos (03/12/2026).
 - Si ExifTool falla justo al guardar en una foto o en su sidecar, el archivo ya no se queda con el nombre del temporal (y la foto, como ausente): recupera su nombre (03/12/2026).
 - Un error inesperado con una canción o una foto ya no impide guardar los cambios en los demás archivos: ese archivo se queda pendiente, con su aviso (03/12/2026).

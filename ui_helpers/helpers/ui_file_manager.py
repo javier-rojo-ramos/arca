@@ -12,6 +12,8 @@ Papelera ('move_to_trash'): envía un archivo a la papelera del sistema con
 de freedesktop.org en Linux). Es la función 'trash' que recibe
 'core/catalog/media_removal.remove_media_items' (core/ no usa Qt).
 
+1.1.1 El Explorador, con su ruta completa ('_windows_explorer'; AUD 7.3): sin ella, Windows
+      lo buscaba antes en la carpeta del programa y en la carpeta actual.
 1.1.0 'move_to_trash': enviar un archivo a la papelera del sistema.
 
 Uso:
@@ -22,7 +24,7 @@ Uso:
         ...  # avisar al usuario
 """
 
-__version__ = "1.1.0"
+__version__ = "1.1.1"
 __all__ = ["FILE_MANAGER_NAME", "move_to_trash", "reveal_in_file_manager"]
 
 # Librerías estándar
@@ -46,6 +48,13 @@ match sys.platform:
         FILE_MANAGER_NAME = "el Finder"
     case _:
         FILE_MANAGER_NAME = "el gestor de archivos"
+
+
+def _windows_explorer() -> str:
+    """La ruta completa del Explorador de Windows. Sin ella, Windows busca un 'explorer.exe'
+    antes en la carpeta del programa y en la carpeta actual que en la suya (docs/TRAMPAS.md;
+    AUD 7.3)."""
+    return os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "explorer.exe")
 
 
 def reveal_in_file_manager(path: str | Path) -> bool:
@@ -72,7 +81,7 @@ def reveal_in_file_manager(path: str | Path) -> bool:
             # si van justo después de la coma ('/select,"ruta con espacios"'); con una lista,
             # Python pondría las comillas alrededor de todo el argumento.
             native = os.path.normpath(str(target))  # barras invertidas
-            subprocess.Popen(f'explorer /select,"{native}"')
+            subprocess.Popen(f'"{_windows_explorer()}" /select,"{native}"')
             return True
         if sys.platform == "darwin":
             subprocess.Popen(["open", "-R", str(target)])

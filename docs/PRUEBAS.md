@@ -28,6 +28,7 @@ python scripts/run_selftests.py --list          # qué ejecutaría, sin ejecutar
 
 ```
 # config
+python -m config.app_config_manager                            (settings.json en una carpeta temporal: BOM, UTF-16, dañados, la copia .bak, el fsync, lo que no se puede leer ni guardar y el registro de 'set'; sin Qt)
 python -m config.app_modules                                   (la ficha de cada módulo: claves, orden, bibliotecas de 'core', iconos e iniciales; sin Qt)
 
 # core.jobs

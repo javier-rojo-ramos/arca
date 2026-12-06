@@ -58,6 +58,9 @@ def main():
         )
 
     logger.info(f"Iniciando {app_version.APP_NAME.lower()}...")
+    # settings.json se cargó al importar 'config.app_config', antes de preparar el registro:
+    # lo que pasó entonces (un archivo dañado, la copia que se usó) se apunta ahora
+    config.report_load_problems()
 
     # Redirigir errores no controlados de PySide6 a nuestro logger, el módulo
     # app_logging_manager.py ya incorpora un hook propio para sys.excepthook
