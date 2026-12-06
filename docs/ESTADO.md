@@ -11,7 +11,7 @@
 
 | Entrega | Qué comprobar |
 |---|---|
-| — | Nada pendiente. |
+| **Cierre de la auditoría** (06/12/2026; solo documentación: `AUDITORIA.md`, `CLAUDE.md`, `INDEX.md`, `PENDIENTE.md` y `TRAMPAS.md`) | 1. En `AUDITORIA.md`, el apartado «8. Cierre»: las cifras, la línea base al empezar y al cerrar, lo que queda abierto y las lecciones. 2. En `CLAUDE.md`, la línea «Robustez» de las «Reglas de arquitectura» y la fila de la auditoría en «Al terminar cada paso». 3. En `PENDIENTE.md`, AUD 6.4 y 6.6 al final de «Mejoras menores» de GENERAL, la regla de las descargas en `GEN 19` y, en «En curso», sin la línea de la auditoría. 4. En `TRAMPAS.md`, los dos riesgos (al final de «ExifTool y escritura en los archivos» y de «Cuadrícula y miniaturas»). |
 
 ## Comprobaciones sueltas
 
@@ -68,6 +68,7 @@ Se guardan las 20 entradas más recientes, más o menos (las de los últimos dí
 
 Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HISTORIAL.md](HISTORIAL.md)).
 
+- 06/12/2026: cerrada la auditoría del código ([AUDITORIA.md](AUDITORIA.md), «8. Cierre»): la línea base final, igual o mejor que al empezar (189 autopruebas, la prueba de humo 20 de 20 y las reglas de arquitectura, cumplidas); lo que queda abierto, apuntado en su paso de `PENDIENTE.md` (AUD 6.4 y 6.6, en «Mejoras menores» de GENERAL); dos riesgos aceptados, en `TRAMPAS.md`; y, en `CLAUDE.md`, tres reglas de robustez y la fila de la auditoría al día. Solo documentación.
 - 06/12/2026: verificados AUD 7.1 a 7.6 («comprobados los 5 puntos»); en `CHANGELOG.md`, los ajustes que ya no se pierden y el mapa que ya no se queda esperando. El bloque 7 de la auditoría, con sus seis hallazgos hechos y verificados; lo siguiente, el cierre de la auditoría.
 - 06/12/2026: hechos AUD 7.1 a 7.6 (elegidos todos por el autor, con la copia `.bak`): `settings.json` se lee también con BOM o en UTF-16, se fuerza al disco al guardarlo, deja una copia (`settings.json.bak`) que se usa si el principal falta o está dañado y nunca impide arrancar (7.1); las teselas del mapa, con 30 s como mucho y 5 MB por tesela (7.2); el Explorador y, en Windows, ExifTool, nunca de otra carpeta, y la versión y la ruta de ExifTool, en el registro (7.3 y 7.4); en el registro, los ajustes largos ya no se copian enteros (7.5); `GEN 5`, completo (7.6). Autoprueba nueva, `config.app_config_manager`.
 - 06/12/2026: verificado `docs/AUDITORIA.md`. Auditoría, bloque 7 (configuración, programas externos, red y empaquetado) revisado, sin cambiar el código: 6 hallazgos, por decidir con el autor. Los más útiles: `settings.json` con BOM o en otra codificación (los ajustes se pierden o la aplicación no arranca) y guardado sin forzarlo al disco (AUD 7.1), y las descargas de teselas sin tiempo máximo ni tope de tamaño (AUD 7.2). En [AUDITORIA.md](AUDITORIA.md).
@@ -77,4 +78,3 @@ Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HIST
 - 05/12/2026: verificado AUD 6.2. Hecho AUD 4.1: las tarjetas elegidas se leen por tramos en un solo sitio (`ui_helpers/helpers/grid_selection.py`), en lugar de cinco copias que preguntaban por cada tarjeta (35 ms tras un Ctrl+A con 15 306 archivos; ahora, menos de 1). Nada más cambia. El mapa sigue leyendo la selección a su manera (de ella sale el track activo).
 - 05/12/2026: verificado AUD 6.1. Hecho AUD 6.2: la regla de qué `.xmp` comparten dos RAW con el mismo nombre (que decide qué va a la Papelera con el RAW y qué se copia al moverlo o renombrarlo), una sola vez, en `core/userdata/policy.py`. Nada cambia en la aplicación.
 - 05/12/2026: hecho AUD 6.1: fuera el código que nadie usaba (cuatro módulos, diez nombres, 13 constantes y 15 iconos, y el árbol de palabras clave de antes de K3). Nada cambia en la aplicación. Elegidos también AUD 6.2, 6.3 y 4.1 (con «1.204 canciones» en los avisos de las carátulas).
-- 05/12/2026: auditoría, bloque 6 (duplicación, código sin uso y abstracciones prematuras) revisado, sin cambiar el código: 7 hallazgos y AUD 4.1 (del bloque 4), por decidir con el autor. Los más útiles: quitar lo que nadie usa (cuatro módulos, diez nombres y quince iconos; AUD 6.1) y una sola regla de qué `.xmp` es de qué RAW, hoy copiada al eliminar y al mover (AUD 6.2). En [AUDITORIA.md](AUDITORIA.md).

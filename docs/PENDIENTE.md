@@ -19,7 +19,6 @@
 
 Una línea por categoría: lo último hecho y lo siguiente. El detalle, en cada fase y en su documento `MOD_`; cómo se hizo, en [HISTORIAL.md](HISTORIAL.md).
 
-- **Antes de seguir** (el autor, 03/12/2026): la auditoría del código, por bloques ([AUDITORIA.md](AUDITORIA.md)); sus hallazgos y los arreglos elegidos se apuntan allí. Revisado el último, el bloque 7 (06/12/2026): sus seis hallazgos, hechos y verificados (AUD 7.1 a 7.6); lo siguiente, el cierre de la auditoría.
 - **GENERAL**: hechas `GEN 22` (los cambios sin aplicar en el inspector, 29/11/2026) y `GEN 23` (la ventana de Opciones, 30/11/2026), y las cifras de igual ancho en toda la aplicación (01/12/2026). En espera, `GEN 15.4` (en todo caso, antes de `VID 7`) y `GEN 8.5` (la ubicación a partir del GPS).
 - **CATÁLOGO**: hechas `CAT 3` a `CAT 5` y casi toda `CAT 6` (19 y 20/11/2026), y el resumen de `CAT 7` (01/12/2026). Quedan `CAT 4.5` (mover entre discos) y `4.6` (renombrado múltiple); en espera, `CAT 6.4`; aparcado, el mantenimiento de `CAT 7` (el autor lo planificará).
 - **IMAGEN**: nada en marcha (`IMG 2`, terminada el 21/11/2026); quedan `IMG 1` (con `GEN 16`) e `IMG 3`.
@@ -131,7 +130,7 @@ Las columnas de cada módulo, en su fase (`MUS 5`, `EBK 5.3`).
 
 ### Fase GEN 19 — Base común de los servicios web
 
-Vídeo, Ebooks y Música descargarán datos, cada uno de su proveedor, y los tres necesitan lo mismo: identificarse, limitar las peticiones, guardar en caché, la clave en Opciones y un trabajo cancelable. Antes del primero (`VID 7`).
+Vídeo, Ebooks y Música descargarán datos, cada uno de su proveedor, y los tres necesitan lo mismo: identificarse, limitar las peticiones, guardar en caché, la clave en Opciones y un trabajo cancelable. Antes del primero (`VID 7`). Toda descarga, con tiempo máximo y tope de tamaño, como las teselas del mapa (`AUD 7.2`; [TRAMPAS.md](TRAMPAS.md)).
 
 ### Mejoras menores (GENERAL)
 
@@ -145,6 +144,8 @@ Vídeo, Ebooks y Música descargarán datos, cada uno de su proveedor, y los tre
 - **Mapa**: si se quiere, la distancia a la que el punto ámbar engancha la línea del track activo (`HOVER_PX`, 24 px), como opción en Opciones > Mapa. La ventana «Capa propia» (Opciones > Mapa > «Añadir…»): sus cajas de texto y la del zoom son tan bajas que el texto se corta por abajo (visto el 24/11/2026 al repasar las ventanas con Inter; ya pasaba con Segoe UI).
 - **Aspecto**: una opción «Tamaño del texto» en Opciones (desde `GEN 21` la fuente es fija, en px: no sigue el tamaño elegido en el sistema); esquinas redondeadas de los menús; si el autor lo pide, una opción para que la etiqueta de color sea una franja inferior en lugar de teñir la tarjeta.
 - **Omitido a propósito de la v1 del esquema**: borrado suave (`deleted_at`), `dominant_color`, milisegundos y zona de las fechas secundarias, normalización de `country_code` (el XMP admite 2 o 3 letras; hoy se guarda tal cual).
+- **Reintentar con un archivo en uso, una sola vez** (`AUD 6.4` de [AUDITORIA.md](AUDITORIA.md), descartado como paso propio el 05/12/2026: hacerlo al tocar uno de esos módulos): una función en `core/` para reintentar cuando Windows tiene un archivo en uso un momento (un antivirus, el indexador), con el criterio de sus errores 5, 32 y 33 y los números de cada uno; hoy está escrito en `core/audio/tag_writer.py`, `core/thumbnails/cache.py`, `core/maps/tile_store.py`, `core/userdata/xmp_writer.py` y `core/file_ops/moves.py` (`config/app_config_manager.py` se queda con el suyo: no importa `core/`).
+- **Tres utilidades copiadas en `core/`, una sola vez** (`AUD 6.6` de [AUDITORIA.md](AUDITORIA.md), descartado como paso propio el 05/12/2026: hacerlo al tocar uno de esos módulos): la carpeta del catálogo a partir de la conexión (cinco copias), la carpeta relativa con `/` y sin barras en los extremos (seis) y quitar mayúsculas y acentos para comparar (siete, con pequeñas diferencias). Hoy no se contradicen: cada copia compara solo con lo suyo.
 
 ---
 

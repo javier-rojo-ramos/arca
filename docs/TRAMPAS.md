@@ -110,6 +110,8 @@
 - **El GPS en EXIF y en XMP**: el compuesto de ExifTool (`Composite:GPSLatitude`...) sale del EXIF si lo hay, aunque el XMP diga otra cosa, y `-GPSLatitude*=` escribe solo el EXIF. La lectura del GPS va con el XMP primero (`image/fields.py`); al comparar lo escrito, el EXIF devuelve 42,6820889999 donde se guardó 42,682089 (hace falta margen).
 - **`subprocess.run` con plazo puede quedarse esperando para siempre en Windows** (04/12/2026, AUD 3.2): al vencer el plazo, mata el programa y lee lo que quede en sus tuberías sin plazo; si el programa había lanzado otro proceso que las hereda, no se cierran hasta que ese termine. Tampoco atiende una cancelación hasta que acaba. El `exiftool.exe` incluido no lanza otro proceso (lleva Perl dentro; comprobado), pero un programa externo nuevo conviene lanzarlo como `exiftool_runner._execute`: `Popen`, `communicate` en pasos cortos y `_stop_process`, con plazo.
 
+- **Si otro programa guarda una foto mientras ExifTool la escribe, lo suyo se pierde** (03/12/2026; auditoría, bloque 1, riesgo aceptado): ExifTool lee el original, escribe un temporal y lo sustituye sin comprobar que el original no ha cambiado entre medias (es un instante). El escritor de audio sí lo comprueba (`core/audio/tag_writer.py`: si ha cambiado, no lo toca). No tiene arreglo barato.
+
 ## Datos del usuario, edición y relectura
 
 - **`last_scanned_at` vacío significa «nunca leído»** (desde el 18/11/2026, `GEN 20`): la escritura no toca un archivo con XMP así, y su primera lectura suma las palabras clave asignadas antes. **No vaciarlo en ningún otro sitio** (para forzar una relectura, `scan_version = 0`): con él vacío, lo pendiente de ese archivo no se escribiría hasta leerlo. Caso límite sin cubrir: si en la primera lectura el archivo cambia entre que ExifTool lo lee y se guarda lo leído (`expected_state`), lo leído se descarta y la relectura ya no es «primera»: las palabras asignadas antes volverían a pisar las del archivo.
@@ -198,6 +200,8 @@
 - **`thumbnail_status = 2` no siempre es un error** (desde `MUS 3.1`): también es un archivo que no trae imagen (una canción sin carátula), sin fila en `scan_errors`. Los errores de miniatura se cuentan por `scan_errors`, no por el estado. No hay un estado propio porque `CHECK(thumbnail_status IN (0, 1, 2))` es de la migración 1, que no se edita (cambiarlo exigiría rehacer `media_items`). «Regenerar miniaturas con error» vuelve a mirar también las canciones sin carátula (no cambia nada).
 
 - **Una fila agrupada son varios archivos** (la vista de álbumes, desde `MUS 5.3`): `MediaGridModel.media_ids(filas)` da TODAS sus canciones, y todo lo que actúa sobre la selección (eliminar, mover, arrastrar a una colección) va a todas. El `id` de la fila es solo el de la carátula: para saber qué archivos son, `media_ids`, nunca `row['id']` ni `ROLE_MEDIA_ID`. Y al cambiar de vista la agrupación cambia ANTES de que llegue la recarga (`set_grouping(..., reload=False)`): hasta entonces siguen las filas de antes (lo vi en la prueba de punta a punta: un álbum de tres canciones parecía cargado porque había tres álbumes).
+
+- **Una foto de más de unos 179 megapíxeles se queda sin miniatura** (04/12/2026; auditoría, bloque 3, riesgo aceptado): es el límite de Pillow contra las «bombas de descompresión» (`core/thumbnails/sources/pillow_source.py`), y el archivo queda con el error «La imagen es demasiado grande para procesarla». Le puede pasar a una panorámica enorme; en el catálogo del autor, la mayor tiene 64 MP.
 
 ## Módulos, configuración y arranque
 

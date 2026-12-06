@@ -4,6 +4,7 @@
 > Índice: [INDEX.md](INDEX.md).
 
 **Empezada**: 03/12/2026, sobre Arca Media 26.12 (commit `cce2210`, del 01/12/2026).
+**Cerrada**: 06/12/2026, sobre Arca Media 26.12 (commit `6dc9736`). El resumen, la línea base final y lo que queda abierto, en [«8. Cierre»](#8-cierre).
 
 ## Criterio
 
@@ -42,6 +43,7 @@ Cada hallazgo, con este formato (el número no se reutiliza):
 | 5 | Capas y acoplamiento | Modularidad | Revisado: 5 hallazgos; hechos y verificados AUD 5.1 y 5.2; AUD 5.3 y 5.4, aplazados; AUD 5.5, descartado (salvo las claves de los módulos, con `EBK 1.1`) | 05/12/2026 · 26.12 · `de54925` |
 | 6 | Duplicación, código sin uso y abstracciones prematuras | Simplicidad | Revisado: 7 hallazgos y AUD 4.1 (del bloque 4); hechos y verificados AUD 6.1 a 6.3 y 4.1; AUD 6.5 y 6.7, aplazados; AUD 6.4 y 6.6, descartados como paso propio (se pueden hacer al tocar esos módulos). Cerrado el 05/12/2026 | 05/12/2026 · 26.12 · `c721f7e` |
 | 7 | Periferia: configuración, programas externos, red y empaquetado | Robustez y seguridad | Revisado: 6 hallazgos; hechos y verificados AUD 7.1 a 7.6 | 06/12/2026 · 26.12 · `546a776` |
+| 8 | Cierre: línea base final y lo que queda abierto | — | Hecho | 06/12/2026 · 26.12 · `6dc9736` |
 
 ## 0. Línea base
 
@@ -435,3 +437,32 @@ Al cerrar, avisar: el asistente lee el registro más reciente (`%LOCALAPPDATA%\a
 **Riesgos aceptados**:
 - Un servicio de búsqueda que mandara la respuesta muy despacio (un byte cada pocos segundos) tendría la búsqueda esperando, porque el tiempo máximo de `urllib` es por cada lectura, y con ella su turno. Con Nominatim y CartoCiudad, no se espera.
 - Las rutas de más de 260 caracteres en equipos sin `LongPathsEnabled`: en el catálogo del autor no hay ninguna (la más larga, 230); al empaquetar, AUD 7.6.
+
+## 8. Cierre
+
+06/12/2026 · 26.12 · `6dc9736`, sin cambiar el código.
+
+**En cifras**: 7 bloques y 36 hallazgos (2 graves, 15 mejoras y 19 opcionales): 27 hechos y verificados (AUD 4.1, en el bloque 6); 5 aplazados, cada uno apuntado en el paso de [PENDIENTE.md](PENDIENTE.md) que lo hará; y 4 descartados (AUD 2.8, 5.5, salvo las claves de los módulos, 6.4 y 6.6).
+
+**La línea base, al empezar y al cerrar** (las mismas medidas que en «0. Línea base», con un guion en el scratchpad; los ciclos, con el del bloque 5):
+
+| | Al empezar (03/12/2026, `cce2210`) | Al cerrar (06/12/2026, `6dc9736`) |
+|---|---|---|
+| `ruff` | Sin avisos | Sin avisos (todo el proyecto) |
+| Autopruebas | 184 bien, 3 con ventana (28 s) | 189 bien, 3 con ventana (30 s) |
+| Prueba de humo | 1 fallo en 120 (la salida en `cp1252`, no la aplicación) | 20 de 20 bien (5,9 s cada una) |
+| Qt en `core/` | Solo en `database/` y `workers/` | Igual |
+| `sqlite3` en la interfaz | En las autopruebas y en `track_detail_controller` | Solo en las autopruebas (AUD 5.1) |
+| `commit()` en `core/` | Autopruebas, trabajos largos y migraciones | Igual |
+| Tamaño: `core/`, `controllers/` y `ui_helpers/` | 133, 36 y 128 archivos; 50 900, 15 400 y 39 600 líneas | 136, 35 y 128 archivos; 52 700, 15 400 y 40 000 líneas |
+| `except Exception` (`core/`, `controllers/`, `ui_helpers/`) | 30, 7 y 4; ninguno sin tipo | Igual |
+| Grafo de importaciones (en el bloque 5, el 05/12/2026) | 310 módulos; ningún ciclo al importar; uno dentro de una función, a propósito (`writers` ↔ `audio_writer`); 13 pares de carpetas que se importan en los dos sentidos | 308 módulos; igual |
+
+**Lo que queda abierto**:
+- Aplazados, en su paso de [PENDIENTE.md](PENDIENTE.md): AUD 1.6 (`GEN 5`, al probar en macOS y Linux), AUD 5.3 (antes de `GEN 1.2`), AUD 5.4 (antes de `VID 8.1` o de `GEN 18.1`), AUD 6.5 («Mejoras menores» de CATÁLOGO) y AUD 6.7 (antes de `CAT 4.5`); y las claves de los módulos de AUD 5.5, con `EBK 1.1`.
+- Descartados como paso propio, para hacerlos al tocar esos módulos: AUD 6.4 y 6.6, en «Mejoras menores» de GENERAL.
+- Los riesgos aceptados, en cada bloque; los que pueden sorprender al usar la aplicación, también en [TRAMPAS.md](TRAMPAS.md) (una foto de más de unos 179 megapíxeles, sin miniatura; otro programa que guarda una foto mientras ExifTool la escribe).
+
+**Lecciones**: las tres que salieron más de una vez, en las «Reglas de arquitectura» de `CLAUDE.md` («Robustez»): un archivo propio de la aplicación se escribe en un temporal que se fuerza al disco y sustituye al anterior (AUD 1.5 y 7.1, como ya hacía el `.arca.json`); toda descarga, con tiempo máximo y tope de tamaño (AUD 7.2; también en `GEN 19`, la base de los servicios web); un programa externo, con su ruta completa (AUD 7.3 y 7.4). Las demás, en [TRAMPAS.md](TRAMPAS.md) y [DECISIONES.md](DECISIONES.md), enlazadas desde su hallazgo.
+
+**Para retomar un aplazado**: su hallazgo dice qué pasa y qué se propuso; se comprueba antes contra el código de ese momento (habrá cambiado) y, al hacerlo, se apunta su estado aquí (Hecho, con su fecha y versión; después, Verificado), como en los bloques.
