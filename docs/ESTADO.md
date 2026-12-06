@@ -11,7 +11,7 @@
 
 | Entrega | Qué comprobar |
 |---|---|
-| — | Nada pendiente. |
+| **`MOD_VIDEO.md`: la ficha se lee en la vista individual y se edita en el inspector** (06/12/2026; solo documentación: también `PENDIENTE.md` y `DECISIONES.md`; se sigue perfilando) | Que lo apuntado es lo que se habló: en `MOD_VIDEO.md`, §9 y §9.1 (lo que queda por perfilar), §12 (las funciones), `VID 7.5`, las fases `VID 8`, `11` y `12` y las decisiones V12 a V14. |
 
 ## Comprobaciones sueltas
 
@@ -43,6 +43,7 @@ Detalles concretos de entregas ya verificadas que todavía no se han mirado. Se 
 
 Se guardan las 20 entradas más recientes, más o menos (las de los últimos días); las anteriores pasan a [HISTORIAL.md](HISTORIAL.md), «Verificado por el autor», tal cual.
 
+- **Los clips del móvil recomprimidos, a Imagen** (06/12/2026; `libraries` 1.6.0; «comprobado, los clips ya están en Imagen»): los 5 clips `IMG_…_HEVC`, de Vídeos a Imagen al sincronizar sus carpetas, y `20180819133641.mp4`, de «Sin clasificar» a Imagen al abrir el catálogo (visto también en el catálogo, en solo lectura: los 6 en Imagen, sin marca de puestos a mano); en Vídeos, solo las 5 películas MKV.
 - **El comentario de la cabecera de `controllers/app_modules/base.py`** (06/12/2026; `base` 1.9.2, solo el comentario; «revisado»): las operaciones con el catálogo entero, en `folder_import`, `remove_actions` y `job_coordinator`, no en el controlador principal.
 - **`DECISIONES.md`, más corto y al día** (06/12/2026; solo documentación: también la fila de `INDEX.md` y el «Resumen» de `MOD_MUSICA.md`; «revisado»): 12 decisiones menos (de 236 a 224), las que ya no valían corregidas, las repetidas juntadas, las largas acortadas al porqué y, en la cabecera, qué entra.
 - **`TRAMPAS.md`, más corto y por apartados** (06/12/2026; solo documentación, y dos comentarios del código: `theme_fonts` 1.4.1 y `web_backend` 1.11.1; «revisado»): 24 trampas menos (de 183 a 159), el apartado «Mapa», cada una en su sitio y, en la cabecera, qué entra; el atributo «oculto» de macOS, en `GEN 5`.
@@ -62,12 +63,14 @@ Se guardan las 20 entradas más recientes, más o menos (las de los últimos dí
 - **AUD 2.7: un archivo movido no queda ausente por la comprobación de cada 5 s** (04/12/2026; `availability` 1.2.1; «comprobado»): los ausentes se ven como siempre.
 - **AUD 2.6: la nota de una operación con archivos, a salvo de un corte de luz** (04/12/2026; `moves` 1.6.4; «comprobado»): renombrar y mover archivos y carpetas, como siempre.
 - **AUD 2.5: añadir y sincronizar carpetas esperan a eliminar y mover** (04/12/2026; `job_coordinator` 1.4.0, `folder_import` 1.2.0, controlador; «comprobado»): añadir y sincronizar, como siempre, también con la lectura de metadatos o las miniaturas en marcha; mientras se elimina, se mueve o se cambia una carátula, avisan y no empiezan.
-- **AUD 2.4: una copia del catálogo antes de migrarlo** (04/12/2026; `catalog_backup` 1.0.0, `catalog_opener` 1.5.0; «comprobado»): abrir y cambiar de catálogo, como siempre, y sin la carpeta `backups/` (sin migración pendiente). La copia de verdad, con la próxima migración (la v8).
 
 ## Últimos cambios
 
 Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HISTORIAL.md](HISTORIAL.md)).
 
+- 06/12/2026: verificados los clips del móvil recomprimidos, a Imagen («comprobado, los clips ya están en Imagen»); en `CHANGELOG.md`, en «Corregido».
+- 06/12/2026: los clips del móvil recomprimidos, a Imagen (`core/catalog/libraries.py` 1.6.0, pedido por el autor): por el nombre, uno de cámara o de móvil (`IMG_`, `VID_`...) gana a las etiquetas de ripeo (`IMG_0389_HEVC.mp4` iba a Vídeos por «HEVC»), aunque no al episodio ni al año entre paréntesis; y se reconoce la fecha y la hora sin separador (`20180819133641.mp4`). En el catálogo de prueba, cambian 6 de sus 61 vídeos, los esperados.
+- 06/12/2026: empezado a perfilar el módulo Vídeo con el autor ([MOD_VIDEO.md](MOD_VIDEO.md)): la ficha completa, en la vista individual (HTML en un `QTextBrowser`, de solo lectura); la edición, solo en el inspector, una fila por campo (`VID 8.2` descartado); nuevas `VID 7.5` (fotos del director y de los actores), `VID 11` (estadísticas) y `VID 12` (exportar e imprimir); §12, las funciones de partida. Visto en una captura: cinco clips del móvil (`IMG_…_HEVC`) en Vídeos, por la regla del nombre (en `PENDIENTE.md`). Solo documentación.
 - 06/12/2026: verificado el comentario de la cabecera de `controllers/app_modules/base.py` («revisado»).
 - 06/12/2026: corregido el comentario de la cabecera de `controllers/app_modules/base.py` (1.9.2), que aún decía que las operaciones con el catálogo entero están en el controlador principal (desde `GEN 15`, en `folder_import`, `remove_actions` y `job_coordinator`).
 - 06/12/2026: verificado `DECISIONES.md`, más corto y al día («revisado»).
@@ -75,6 +78,3 @@ Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HIST
 - 06/12/2026: verificado `TRAMPAS.md`, más corto y por apartados («revisado»).
 - 06/12/2026: verificado el cierre de la auditoría («revisado»). `TRAMPAS.md`, más corto y por apartados (con el visto bueno del autor): 24 trampas menos (de 183 a 159; de 78 a 73 KB), las que ya estaban en otro documento, las resueltas, las triviales y las que solo describían cómo funciona algo; un apartado «Mapa»; cada una en su sitio; y en la cabecera, qué entra en él.
 - 06/12/2026: cerrada la auditoría del código ([AUDITORIA.md](AUDITORIA.md), «8. Cierre»): la línea base final, igual o mejor que al empezar (189 autopruebas, la prueba de humo 20 de 20 y las reglas de arquitectura, cumplidas); lo que queda abierto, apuntado en su paso de `PENDIENTE.md` (AUD 6.4 y 6.6, en «Mejoras menores» de GENERAL); dos riesgos aceptados, en `TRAMPAS.md`; y, en `CLAUDE.md`, tres reglas de robustez y la fila de la auditoría al día. Solo documentación.
-- 06/12/2026: verificados AUD 7.1 a 7.6 («comprobados los 5 puntos»); en `CHANGELOG.md`, los ajustes que ya no se pierden y el mapa que ya no se queda esperando. El bloque 7 de la auditoría, con sus seis hallazgos hechos y verificados; lo siguiente, el cierre de la auditoría.
-- 06/12/2026: hechos AUD 7.1 a 7.6 (elegidos todos por el autor, con la copia `.bak`): `settings.json` se lee también con BOM o en UTF-16, se fuerza al disco al guardarlo, deja una copia (`settings.json.bak`) que se usa si el principal falta o está dañado y nunca impide arrancar (7.1); las teselas del mapa, con 30 s como mucho y 5 MB por tesela (7.2); el Explorador y, en Windows, ExifTool, nunca de otra carpeta, y la versión y la ruta de ExifTool, en el registro (7.3 y 7.4); en el registro, los ajustes largos ya no se copian enteros (7.5); `GEN 5`, completo (7.6). Autoprueba nueva, `config.app_config_manager`.
-- 06/12/2026: verificado `docs/AUDITORIA.md`. Auditoría, bloque 7 (configuración, programas externos, red y empaquetado) revisado, sin cambiar el código: 6 hallazgos, por decidir con el autor. Los más útiles: `settings.json` con BOM o en otra codificación (los ajustes se pierden o la aplicación no arranca) y guardado sin forzarlo al disco (AUD 7.1), y las descargas de teselas sin tiempo máximo ni tope de tamaño (AUD 7.2). En [AUDITORIA.md](AUDITORIA.md).

@@ -1,7 +1,7 @@
 # Arca Media — Módulo Vídeo: arquitectura y plan
 
 > Documento del módulo Vídeo (`VideoModule`, biblioteca `video`: películas, series, documentales, eventos deportivos...). Tiene dos partes: **I, arquitectura** y **II, planificación** (fases y pasos, con los códigos `VID` de [PENDIENTE.md](PENDIENTE.md)).
-> **Estado (16/11/2026): diseño acordado con el autor (propuesta del asistente, aprobada); sin implementar.** Todo lo de la parte I que no esté en «Punto de partida» es lo PREVISTO: cuando un paso se entregue, su parte se corrige aquí y pasa a los demás documentos. Las decisiones, al final. Si el código y este documento no coinciden, manda el código.
+> **Estado (16/11/2026): diseño acordado con el autor (propuesta del asistente, aprobada); sin implementar.** El 06/12/2026 se empezó a perfilar con el autor la interfaz (§9: dónde se lee la ficha y dónde se edita) y las funciones (§12); **en curso**: lo que queda abierto, en §9.1. Todo lo de la parte I que no esté en «Punto de partida» es lo PREVISTO: cuando un paso se entregue, su parte se corrige aquí y pasa a los demás documentos. Las decisiones, al final. Si el código y este documento no coinciden, manda el código.
 > Índice: [INDEX.md](INDEX.md). Decisiones: [DECISIONES.md](DECISIONES.md) (16/11/2026).
 
 ## Resumen
@@ -16,6 +16,7 @@
 4. **Lo descargado entra como una edición más** (decisión del 14/11/2026): un proveedor de fichas intercambiable entrega los mismos campos que se editan a mano; no hay un segundo mecanismo.
 5. **El archivo de vídeo no se escribe.** La ficha y lo personal (visto, lo editado a mano) se guardan en el catálogo y, para sobrevivir a recrearlo, en el `.arca.json` de la carpeta. Escribir dentro de un MKV o un MP4 es lento y casi ningún programa lo lee (V3).
 6. **Primero útil sin internet**: datos técnicos, título y año sacados del nombre, ficha a mano y visto / no visto; la descarga llega después y rellena lo mismo.
+7. **La ficha se lee en el centro y se edita en el inspector** (06/12/2026): la vista individual de Vídeo es la ficha completa, como un documento; el inspector, una fila por campo, como «Audio» (§9).
 
 ---
 
@@ -23,13 +24,13 @@
 
 ## 1. Punto de partida (lo que ya existe)
 
-- **Bibliotecas**: los vídeos personales (móvil, cámara) son de la biblioteca Imágenes; las películas y series, de `video`. La clasificación está hecha (`core/catalog/libraries.py`): por la declaración de la carpeta, por el nombre (`S01E02`, año entre paréntesis, etiquetas de ripeo), por los metadatos (cámara, una fecha que solo escribe una cámara o GPS → Imagen; más de 40 minutos sin cámara → Vídeo) y a mano (menú «Biblioteca»). En una carpeta declarada de vídeo solo se cataloga vídeo: los carteles sueltos no entran.
-- **Extractor**: `core/metadata/video/` (ExifTool, `VIDEO_FIELDS_VERSION` 5), pensado para los clips: fecha, duración, tamaño girado, GPS, cámara, objetivo, `video_codec` y `frame_rate` (`video_details`). Comprobado con vídeos de iPhone, de una Nikon D3100 y AVI de compactas; con una película MKV, el 21/11/2026, solo la lectura básica (su códec, en `VID 1.1`).
+- **Bibliotecas**: los vídeos personales (móvil, cámara) son de la biblioteca Imágenes; las películas y series, de `video`. La clasificación está hecha (`core/catalog/libraries.py`): por la declaración de la carpeta, por el nombre (`S01E02`, año entre paréntesis, etiquetas de ripeo; un nombre de cámara gana a las etiquetas de ripeo desde el 06/12/2026), por los metadatos (cámara, una fecha que solo escribe una cámara o GPS → Imagen; más de 40 minutos sin cámara → Vídeo) y a mano (menú «Biblioteca»). En una carpeta declarada de vídeo solo se cataloga vídeo: los carteles sueltos no entran.
+- **Extractor**: `core/metadata/video/` (ExifTool, `VIDEO_FIELDS_VERSION` 6), pensado para los clips: fecha, duración, tamaño girado, GPS, cámara, objetivo, `video_codec` y `frame_rate` (`video_details`). Comprobado con vídeos de iPhone, de una Nikon D3100 y AVI de compactas; con una película MKV, el 21/11/2026, solo la lectura básica (su códec, en `VID 1.1`).
 - **Módulo**: `controllers/app_modules/video_module.py` (`VideoModule`, sobre `LibraryModule`), con la barra común (biblioteca, carpetas y fechas), cuadrícula y vista individual; orden `VIDEO_AUDIO_SORT_FIELDS`.
 - **Tarjeta**: en la biblioteca Vídeos, proporción de cartel (2:3), con el marcador dibujado y la duración. Sin miniatura real.
 - **Carpeta del catálogo**: `media_assets/posters` y `media_assets/backdrops` ya se crean (vacías). Decidido antes: los carteles viven en el catálogo, descargados.
 - **Datos del usuario**: valoración, marca, color y palabras clave, en el `.arca.json` de la carpeta. El grupo «Vídeo» de las colecciones inteligentes existe vacío.
-- **En el catálogo del autor** (16/11/2026): 2 vídeos en la biblioteca Vídeos (los dos MKV) y una carpeta declarada de vídeo.
+- **En el catálogo de prueba del autor** (06/12/2026, «Catálogo 5 PRUEBA»): 10 vídeos en la biblioteca Vídeos: 5 películas MKV (cuatro en una carpeta declarada de vídeo y Goldeneye, por durar más de 40 minutos) y 5 clips del móvil recomprimidos (`IMG_0389_HEVC.mp4`...), que la marca `HEVC` del nombre llevaba a Vídeos; desde `libraries` 1.6.0 van a Imagen al sincronizar sus carpetas.
 
 ## 2. Conceptos
 
@@ -59,8 +60,9 @@ Una película con un solo archivo tiene su obra, creada sola a partir del nombre
 | Miniaturas | `core/thumbnails/sources/`: `video_poster_source.py`, `video_frame_source.py` (nuevos) | El cartel primero; si no hay, un fotograma |
 | Lo que sobrevive fuera del catálogo | `core/userdata/` (`folder_file.py`, `sync.py`) | §7 |
 | Módulo y barra | `video_module.py`, `ui_helpers/sidebars/sections/` | Secciones en `section_registry.py` |
-| Inspector | `ui_helpers/inspector/video_section.py` (nuevo) | Sección «Ficha» |
-| Vista «Ficha» del centro | `ui_helpers/widgets/` (nuevo) | Una vista más de `CenterView` |
+| Inspector | `ui_helpers/inspector/` (nuevos) | Secciones «Ficha», «Técnico» y «Cartel» (§9) |
+| La ficha (vista individual de Vídeo) | `ui_helpers/widgets/` (nuevo) | HTML generado desde el tema en un `QTextBrowser`, con una barra de botones encima (§9) |
+| Fotos del director y de los actores | `media_assets/people` (nuevo) | Una por persona, descargadas (`VID 7.5`) |
 | Ventana «Identificar…» | `ui_helpers/dialogs/` + un controlador propio | Ventana, por ser por lotes |
 
 ## 4. Datos (propuesta, a cerrar en `VID 2.1`)
@@ -85,7 +87,7 @@ Una película con un solo archivo tiene su obra, creada sola a partir del nombre
 **Géneros y personas** (como las palabras clave):
 
 - `video_genres` (`id`, `name`) y `video_work_genres` (`work_id`, `genre_id`).
-- `video_people` (`id`, `name`, identificador del proveedor) y `video_credits` (`work_id`, `person_id`, `role`: `director` / `cast` / `writer`; `character`; `position`).
+- `video_people` (`id`, `name`, identificador del proveedor, `photo_file`: su foto en `media_assets/people`, `VID 7.5`) y `video_credits` (`work_id`, `person_id`, `role`: `director` / `cast` / `writer`; `character`; `position`).
 
 **`video_details`** (columnas nuevas, por archivo):
 
@@ -110,7 +112,7 @@ El extractor de vídeo se amplía para lo que importa en una película: contened
 ## 6. La ficha: de dónde sale
 
 1. **Del nombre** (`VID 2`): `name_parser` saca título, año, temporada y episodio de «El padrino (1972) 1080p.mkv» o de «Serie/Temporada 1/Serie S01E02.mkv» (también de las carpetas). Con eso se crea la obra y se enlazan sus archivos (las reglas, en §10.1). Sin internet.
-2. **A mano** (`VID 6`): cualquier campo se edita en la ficha; lo editado queda marcado y una descarga posterior no lo pisa.
+2. **A mano** (`VID 6`): cualquier campo de la ficha se edita en el inspector (§9); lo editado queda marcado y una descarga posterior no lo pisa.
 3. **De la web** (`VID 7`): «Identificar…» busca la obra en el proveedor con el título y el año, enseña los candidatos (cartel, año, sinopsis) y, al elegir, descarga la ficha, el reparto, el cartel y el fondo. Por lotes: lo que coincide con claridad se propone solo; lo dudoso se revisa. Nada se descarga sin que el usuario lo pida.
 
 **Proveedor**: una interfaz y un módulo por servicio; la clave de acceso, en Opciones (nunca en el repositorio). Los textos, en español. El servicio se decide en V2.
@@ -130,10 +132,21 @@ Visto / no visto y los campos de texto de la ficha pasan por el mecanismo de edi
 ## 9. Interfaz
 
 - **Barra izquierda**: «Biblioteca - Vídeos» (todos, por tipo —películas, series, documentales, eventos deportivos—, «No vistos», «Sin ficha» y «Selección rápida»), «Carpetas», «Series» (serie ▸ temporada), «Géneros», «Directores», «Reparto» y «Años». Dadas de alta en `section_registry.py`. Las listas largas (reparto) llevan filtro, como la «Lista de palabras clave».
-- **Centro**: la cuadrícula de carteles; la **vista «Ficha»** (`VID 8`), al estilo de VisualDivX: el cartel en grande, el título, el año, la duración, las puntuaciones, la sinopsis, el director, el reparto, los datos técnicos y, en una serie, sus episodios; con «Reproducir» (abre el archivo en el reproductor del sistema, V7). La vista de lista (`GEN 18`) sirve aquí.
-- **Inspector**: sección «Ficha» (resumen y, con `VID 6`, edición), y las de siempre. Visto / no visto: un botón en la ficha, una orden del menú y un atajo; se filtra en «Atributos».
+- **Centro, para recorrer**: la cuadrícula de carteles y la vista de lista (`GEN 18`).
+- **Centro, para leer: la ficha es la vista individual de Vídeo** (`VID 8`; acordado el 06/12/2026, V12). La ficha completa de la película, el episodio o la obra, al estilo de VisualDivX: el cartel en grande, el título, el año, la duración, las puntuaciones, la sinopsis, el director y el reparto (con sus fotos, `VID 7.5`), los datos técnicos y, en una serie, sus episodios. De solo lectura. Se entra y se sale como en las fotos: doble clic, Intro o el botón «adelante» del ratón; Esc o «atrás» vuelve; las flechas y la rueda pasan a la siguiente.
+  - **Cómo se dibuja**: como un documento, no como filas de etiqueta y valor. HTML generado desde el tema (colores y fuentes por su nombre, como el resto de la interfaz) en un `QTextBrowser`, con una barra de botones de Qt encima: «Reproducir» (abre el archivo en el reproductor del sistema, V7), «Visto» e «Identificar…». Así el texto se ajusta al ancho y se puede seleccionar y copiar; los enlaces llevan a las obras de un director, un actor o un género (`VID 8.3`), y el mismo HTML puede servir para exportar o imprimir (`VID 12`). No `QWebEngine`: es pesado, asíncrono y va en otro proceso (se queda para el mapa). El HTML de Qt es un subconjunto (tablas, sin flexbox): para una ficha basta.
+  - Si es la misma vista individual de hoy (`CenterView.SINGLE`) con otra página o una vista propia, se decide en `VID 8.1`.
+- **Inspector, para editar** (V13): una fila por campo, como «Audio» y «Metadatos», con una película o con varias a la vez. Aprovecha lo que ya funciona: las filas editables, «Varios» y el aviso «Edición múltiple», el de los cambios sin aplicar, el tabulador y las listas con sugerencias, como la de «Género». Secciones: «Ficha» (los campos de la obra y, en un episodio, los suyos), «Técnico» (de solo lectura) y «Cartel» (como la «Carátula» de Música). En la ficha del centro no se edita: un solo sitio para editar, como en el resto de la aplicación. Visto / no visto: el botón de la ficha, una orden del menú y un atajo; se filtra en «Atributos».
+- **Por qué así**, en pocas palabras: la barra izquierda es la navegación, que en Vídeo es lo principal, y todo cuelga de la cuadrícula común; una película se lee mucho más de lo que se edita. El detalle, en [DECISIONES.md](DECISIONES.md) (06/12/2026).
 - **Orden, filtros y colecciones inteligentes** (grupo «Vídeo»): título, año, duración, tipo, género, director, actor, visto, puntuación de la web, resolución, códec, idioma.
 - **Ventanas**: «Identificar…» y la descarga por lotes.
+
+### 9.1 Por perfilar (06/12/2026)
+
+- **Qué campos se editan en el inspector**: en principio, todos (el autor); falta ver cuáles y cómo (los de la obra y los de cada archivo, los géneros y las personas). Antes de `VID 6`.
+- **Una lista de títulos junto a la ficha**, como en EMDB: como la tira de fotos del mapa, pero vertical y en forma de lista, dentro del centro y con la misma selección que la cuadrícula. Más adelante (el autor).
+- **La ficha, personalizable** (idea del autor): qué se ve y en qué orden, quizá con plantillas. Por decidir.
+- **Estadísticas y exportar** (`VID 11` y `VID 12`): qué incluyen, dónde se ven y si son solo de Vídeo o comunes a todos los módulos.
 
 ## 10. Obras: cómo se forman y cómo se ven
 
@@ -176,6 +189,29 @@ Primero, solo películas: un archivo, una obra, la cuadrícula como está (el es
 4. **Tamaño**: carteles y fondos en `media_assets` (unos cientos de KB por obra).
 5. **Eventos deportivos**: no hay un servicio comparable; ficha a mano.
 
+## 12. Funciones (punto de partida, 06/12/2026)
+
+Lo básico de un catalogador de películas al estilo de EMDB, Ant Movie Catalog o VisualDivX, y dónde está en Arca. El autor lo da por bueno como punto de partida.
+
+| Función | En Arca |
+|---|---|
+| Añadir carpetas y sacar del nombre el título, el año, la temporada y el episodio | Añadir, hecho; el nombre, `VID 1.2` |
+| Datos técnicos: contenedor, códecs, pistas de audio y de subtítulos con su idioma, HDR | `VID 1.1` |
+| Ficha descargada: sinopsis, director, reparto, géneros, cartel, fondo, puntuación | `VID 7` |
+| Editar a mano, también varias obras a la vez | `VID 6` (en el inspector, §9) |
+| Navegar y agrupar por género, director, actor, año o saga | `VID 5`, la barra de filtros y las colecciones; las sagas, `VID 10` |
+| Series: temporadas, episodios, progreso | `VID 5.3` y `VID 9` |
+| Visto / no visto y valoración personal | `VID 6.1`; las estrellas, hecho |
+| Una película en varias partes o versiones | La obra (§10) |
+| Reproducir; el tráiler | V7; el tráiler, `VID 10` |
+| Catalogar discos que no están conectados | Hecho (ubicaciones desconectadas) |
+| Lista de deseos (obras sin archivo) | `VID 10` |
+| Estadísticas | `VID 11` (añadida el 06/12/2026) |
+| Exportar o imprimir (PDF o similar) | `VID 12` (añadida el 06/12/2026) |
+| Fotos del director y de los actores | `VID 7.5` (añadida el 06/12/2026) |
+
+**No elegidas por ahora** (06/12/2026): notas personales de la obra, varios fotogramas en la ficha y los soportes físicos (DVD, estantería, préstamos).
+
 ---
 
 # Parte II — Planificación
@@ -201,7 +237,7 @@ Cada paso deja la aplicación funcionando. Hasta `VID 6` no hace falta internet.
 
 | Paso | Objetivo |
 |---|---|
-| **VID 3.1** Sección «Ficha» del inspector, de solo lectura: lo de la obra y los datos técnicos del archivo |
+| **VID 3.1** Secciones «Ficha» y «Técnico» del inspector, de solo lectura: lo de la obra y los datos técnicos del archivo (con `VID 6`, «Ficha» se edita) |
 | **VID 3.2** Orden propio: título (el de ordenar), año, duración, resolución |
 | **VID 3.3** Campos del grupo «Vídeo» en filtros y colecciones inteligentes |
 
@@ -226,7 +262,7 @@ Cada paso deja la aplicación funcionando. Hasta `VID 6` no hace falta internet.
 | Paso | Objetivo |
 |---|---|
 | **VID 6.1** Visto / no visto: botón, menú, atajo, filtro en «Atributos», «No vistos» en la barra; guardado en el `.arca.json` |
-| **VID 6.2** Editar los campos de texto de la ficha en el inspector |
+| **VID 6.2** Editar los campos de texto de la ficha en el inspector (en principio, todos; cuáles y cómo, en §9.1) |
 | **VID 6.3** Editar géneros, director y reparto (cajas con sugerencias, como las palabras clave) |
 | **VID 6.4** Poner el cartel a mano (arrastrar, «Elegir…», pegar) |
 | **VID 6.5** Cambiar la temporada y el número de un episodio, la parte y la versión |
@@ -242,14 +278,16 @@ Antes: la base común de los servicios web (`GEN 19`) y los trabajos fuera del c
 | **VID 7.2** «Identificar…» para una obra: candidatos, elegir, descargar ficha, reparto, cartel y fondo |
 | **VID 7.3** Por lotes: proponer las coincidencias claras, revisar las dudosas; en segundo plano y cancelable |
 | **VID 7.4** «Actualizar la ficha» sin pisar lo editado a mano |
+| **VID 7.5** Las fotos del director y de los actores (`media_assets/people`), para la ficha (añadido el 06/12/2026) |
 
-### Fase VID 8 — Vista «Ficha»
+### Fase VID 8 — La ficha (vista individual)
 
 | Paso | Objetivo |
 |---|---|
-| **VID 8.1** La vista del centro, de solo lectura, con «Reproducir» |
-| **VID 8.2** Edición en la propia ficha |
+| **VID 8.1** La ficha completa en la vista individual de Vídeo, de solo lectura (HTML en un `QTextBrowser`, §9), con «Reproducir» |
 | **VID 8.3** Pulsar un director, un actor o un género lleva a sus obras |
+
+`VID 8.2` (edición en la propia ficha), descartado el 06/12/2026: se edita solo en el inspector (V13).
 
 ### Fase VID 9 — Series a fondo
 
@@ -262,9 +300,17 @@ Antes: la base común de los servicios web (`GEN 19`) y los trabajos fuera del c
 
 Sagas en la barra; tráiler; importar y exportar `.nfo` (para Kodi, Jellyfin y similares); un proveedor para eventos deportivos; obras sin archivo («lo que quiero ver» o lo que está en un disco guardado).
 
+### Fase VID 11 — Estadísticas
+
+Pedida por el autor el 06/12/2026. Pasos, por definir (§9.1): por ejemplo, cuántas obras y cuántas horas, por año, por género o por director, vistas y sin ver.
+
+### Fase VID 12 — Exportar e imprimir
+
+Pedida por el autor el 06/12/2026: la ficha o una lista de obras, en PDF o similar. Pasos, por definir (§9.1). El HTML de la ficha (§9) puede ser la base.
+
 ### Decisiones
 
-Tomadas con el autor el 16/11/2026 (el porqué, en [DECISIONES.md](DECISIONES.md)). Lo que queda abierto se cierra en su paso.
+Tomadas con el autor el 16/11/2026 (V1 a V11) y el 06/12/2026 (V12 a V14); el porqué, en [DECISIONES.md](DECISIONES.md). Lo que queda abierto se cierra en su paso.
 
 | | Qué | Decidido |
 |---|---|---|
@@ -278,5 +324,8 @@ Tomadas con el autor el 16/11/2026 (el porqué, en [DECISIONES.md](DECISIONES.md
 | **V8** | Secciones de la barra | Las de §9; el orden, en `VID 5` |
 | **V9** | Episodios con ficha propia (título, sinopsis, fecha) | Sí, después de las películas (`VID 9`) |
 | **V11** | Acciones sobre una tarjeta agrupada | A todos los archivos de la obra (§10.3) |
+| **V12** | Dónde se lee la ficha | En la vista individual de Vídeo, como un documento: HTML generado desde el tema en un `QTextBrowser`, de solo lectura (§9) |
+| **V13** | Dónde se edita la ficha | Solo en el inspector, una fila por campo, como «Audio»; `VID 8.2` descartado (§9) |
+| **V14** | Funciones añadidas | Estadísticas (`VID 11`), exportar o imprimir (`VID 12`) y las fotos del director y de los actores (`VID 7.5`) (§12) |
 
-**Abierto**: **V10**, los textos del módulo («Ficha», «Identificar…», «Visto», «Agrupar en una obra»...): se proponen en cada paso.
+**Abierto**: **V10**, los textos del módulo («Ficha», «Identificar…», «Visto», «Agrupar en una obra»...): se proponen en cada paso. Y lo que se está perfilando, en §9.1.

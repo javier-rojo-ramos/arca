@@ -29,11 +29,14 @@ Dos conceptos distintos (no confundir con 'media_type', el tipo TÉCNICO del arc
                 viven en las etiquetas del audio y los pósters, en el catálogo).
 
 VÍDEOS EN CARPETAS "auto" (paso 2b): se intenta deducir por el NOMBRE del archivo, que
-es lo único que se conoce al escanear ('guess_video_library'):
+es lo único que se conoce al escanear ('guess_video_library'). Por este orden:
+    - Episodios (S01E02, 1x02) o año entre paréntesis                  -> 'video'
     - Nombres de cámara o de móvil (IMG_, VID_, PXL_, DJI_, GOPR, GX, MVI_, C0001,
-      20240101_120000...) y los .MTS / .M2TS de las videocámaras        -> 'image'
-    - Episodios (S01E02, 1x02) o películas (año entre paréntesis o etiquetas de
-      ripeo como 1080p, x264, BluRay, WEB-DL)                            -> 'video'
+      20240101_120000, 20240101120000...)                               -> 'image'
+    - Etiquetas de ripeo (1080p, x264, HEVC, BluRay, WEB-DL...): después de los
+      nombres de cámara, porque un clip del móvil recomprimido también las lleva a
+      veces (IMG_0389_HEVC)                                             -> 'video'
+    - Los .MTS / .M2TS de las videocámaras                              -> 'image'
     - Lo demás queda sin clasificar hasta que se leen sus metadatos (paso 2c):
       con datos de cámara (marca o modelo, o una fecha de captura que solo escribe una
       cámara: los AVI de las compactas no traen marca) o GPS -> 'image'; más de 40
@@ -50,6 +53,9 @@ el menú de la cuadrícula ('set_library'), la apertura del catálogo y el final
 lectura de metadatos ('classify_pending_videos': aplica la detección, por el nombre y por
 los metadatos, a los vídeos que siguen sin clasificar).
 
+1.6.0 Un nombre de cámara o de móvil gana a las etiquetas de ripeo: «IMG_0389_HEVC.mp4»
+      (un clip del móvil recomprimido) iba a Vídeos por «HEVC». Se reconoce también la
+      fecha y la hora sin separador («20180819133641.mp4»).
 1.5.0 Una fecha de captura escrita por la propia cámara ('CAMERA_DATE_SOURCES': AVI de
       compactas, Nikon, videocámaras, Sony, iPhone) cuenta como dato de cámara: los AVI
       de las compactas, sin marca ni modelo, quedaban sin clasificar.
@@ -66,7 +72,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.libraries
 """
 
-__version__ = "1.5.0"
+__version__ = "1.6.0"
 __all__ = [
     "ALLOWED_MEDIA_TYPES",
     "AUTO_LIBRARY_BY_MEDIA_TYPE",
@@ -179,12 +185,20 @@ CLASSIFIABLE_MEDIA_TYPES: frozenset[str] = frozenset(
 _CHUNK = 500
 
 # --- Detección de vídeos por el nombre (carpetas "auto") ---
-# Películas y series: se miran ANTES que los de cámara (son indicios más fuertes).
-# Se buscan en cualquier parte del nombre, sin distinguir mayúsculas.
-_MOVIE_PATTERNS: tuple[re.Pattern[str], ...] = (
+# Cuatro listas, que 'guess_video_library' mira por este orden, del indicio más fuerte al
+# más débil: episodios y año; nombres de cámara; etiquetas de ripeo; extensiones de
+# videocámara.
+# Episodios y películas: los indicios más fuertes, en cualquier parte del nombre y sin
+# distinguir mayúsculas; ganan incluso a un nombre de cámara
+_EPISODE_YEAR_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"(?<![a-z0-9])s\d{1,2}[ ._-]?e\d{1,3}(?![0-9])", re.IGNORECASE),  # S01E02, s1.e2
     re.compile(r"(?<![a-z0-9])\d{1,2}x\d{2}(?![0-9])", re.IGNORECASE),  # 1x02
     re.compile(r"[(\[]\s*(19|20)\d{2}\s*[)\]]"),  # (2010) o [2010]
+)
+# Etiquetas técnicas de ripeo (resolución, códec, origen), en cualquier parte del nombre:
+# indican una película, pero menos que un nombre de cámara, porque un clip del móvil
+# recomprimido también las lleva a veces («IMG_0389_HEVC.mp4»)
+_RIP_TAG_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(
         r"(?<![a-z0-9])(480p|576p|720p|1080p|2160p|4k|x264|x265|h\.?264|h\.?265|hevc|"
         r"xvid|divx|bluray|blu-ray|bdrip|brrip|dvdrip|webrip|web-dl|hdtv|remux)(?![a-z0-9])",
@@ -200,6 +214,13 @@ _CAMERA_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"^c\d{4}$", re.IGNORECASE),  # Sony: C0001
     re.compile(r"^(vid|img)-\d{8}-wa\d+", re.IGNORECASE),  # WhatsApp: VID-20240101-WA0001
     re.compile(r"^(vid_|pxl_|img_)?\d{8}_\d{6}"),  # Android/Samsung: 20240101_120000
+    # La fecha y la hora sin separador (20180819133641), de algunos móviles y aplicaciones
+    # de cámara: solo con una fecha y una hora posibles y sin más cifras detrás, para no
+    # tomar por fecha cualquier número largo
+    re.compile(
+        r"^(19|20)\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])"  # fecha: 20180819
+        r"([01]\d|2[0-3])[0-5]\d[0-5]\d(?!\d)"  # hora: 133641
+    ),
 )
 # Extensiones de videocámara (AVCHD): siempre personales
 _CAMERA_EXTENSIONS = frozenset({"mts", "m2ts"})
@@ -219,16 +240,20 @@ def guess_video_library(file_name: str) -> str | None:
     """Biblioteca de un vídeo deducida por su nombre, o None si el nombre no lo dice.
 
     Ejemplos: 'IMG_1234.MOV' -> 'image'; 'Serie S01E02 1080p.mkv' -> 'video';
-    'Boda.mp4' -> None (sin clasificar).
+    'IMG_0389_HEVC.mp4' -> 'image' (clip del móvil recomprimido); 'Boda.mp4' -> None
+    (sin clasificar).
     """
     stem, _dot, extension = file_name.rpartition(".")
     if not stem:  # sin extensión
         stem, extension = file_name, ""
-    if any(pattern.search(stem) for pattern in _MOVIE_PATTERNS):
+    # Del indicio más fuerte al más débil (ver las listas de patrones)
+    if any(pattern.search(stem) for pattern in _EPISODE_YEAR_PATTERNS):
+        return Library.VIDEO.value
+    if any(pattern.search(stem) for pattern in _CAMERA_PATTERNS):
+        return Library.IMAGE.value
+    if any(pattern.search(stem) for pattern in _RIP_TAG_PATTERNS):
         return Library.VIDEO.value
     if extension.lower() in _CAMERA_EXTENSIONS:
-        return Library.IMAGE.value
-    if any(pattern.search(stem) for pattern in _CAMERA_PATTERNS):
         return Library.IMAGE.value
     return None
 
@@ -664,6 +689,18 @@ if __name__ == "__main__":
         "Pelicula [2019].mp4": "video", "Boda.mp4": None, "vacaciones playa.mov": None,
         "IMG_2010.MOV": "image",  # un número no es un año entre paréntesis
         "sin_extension": None, "mixes1e2.mp4": None,  # 's1e2' dentro de una palabra no cuenta
+        # Clips del móvil recomprimidos: el nombre de cámara gana a la etiqueta de ripeo
+        "IMG_0389_HEVC.mp4": "image", "IMG_0394_Lenta_HEVC.mp4": "image",
+        "VID_20240101_120000_1080p.mp4": "image",
+        # ...pero no al episodio ni al año; y la etiqueta sola sigue siendo de película,
+        # también en un .m2ts (un remux de Blu-ray)
+        "IMG_1 S01E02.mkv": "video", "IMG_1 (2010).mkv": "video",
+        "Pelicula.HEVC.mkv": "video", "Avatar.1080p.remux.m2ts": "video",
+        # Fecha y hora sin separador; un número largo que no es una fecha, no
+        "20180819133641.mp4": "image", "20180819133641_1.mp4": "image",
+        "12345678901234.mp4": None, "20181399000000.mp4": None,  # mes 13
+        "20180819253641.mp4": None,  # hora 25
+        "201808191336410.mp4": None,  # una cifra de más
     }  # fmt: skip
     for name, expected in cases.items():
         assert guess_video_library(name) == expected, (name, guess_video_library(name))

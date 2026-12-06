@@ -24,6 +24,7 @@
 
 ### Corregido
 
+- Los vídeos del móvil recomprimidos, como «IMG_0389_HEVC.mp4», ya no van a la biblioteca Vídeos, sino a Imágenes, como los demás vídeos del móvil; los que ya estaban en el catálogo se corrigen con «Sincronizar carpeta». Y los que llevan en el nombre la fecha y la hora sin separador, como «20180819133641.mp4», ya no se quedan sin clasificar (06/12/2026).
 - Si el archivo de ajustes (`settings.json`) se estropea, por ejemplo con un corte de luz justo al guardarlo, o se edita a mano con otra codificación, la aplicación ya no deja de arrancar ni vuelve a los ajustes de partida: usa la copia que guarda de la vez anterior (`settings.json.bak`) (06/12/2026).
 - El mapa ya no se queda sin cargar las teselas de una capa cuyo servidor deja de contestar: a los 30 segundos se dan por fallidas y se pueden volver a pedir (06/12/2026).
 - Al añadir o sincronizar una carpeta, los archivos temporales que deja ExifTool al escribir en una foto (`foto.jpg_exiftool_tmp`) ya no aparecen como fotos (03/12/2026).

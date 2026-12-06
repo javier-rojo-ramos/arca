@@ -28,7 +28,7 @@ Al **abrir el catálogo** y **al terminar la lectura de metadatos**, `classify_p
 
 | La carpeta contiene... | Se catalogan | Biblioteca |
 |---|---|---|
-| `auto` (Detectar automáticamente; por defecto) | Todo lo soportado | Por tipo: foto → `image`, audio → `audio`, ebook → `ebook`, GPX → `tracks`; **vídeo → por su nombre** (`guess_video_library`: `IMG_`, `VID_`, `PXL_`, `DJI_`, `GOPR`/`GX`, `MVI_`, `C0001`, `20240101_120000`, `VID-…-WA…`, `.MTS`/`.M2TS` → `image`; `S01E02`, `1x02`, año entre paréntesis o corchetes, `1080p`, `x264`, `BluRay`, `WEB-DL`... → `video`; si no, **sin clasificar**, NULL) |
+| `auto` (Detectar automáticamente; por defecto) | Todo lo soportado | Por tipo: foto → `image`, audio → `audio`, ebook → `ebook`, GPX → `tracks`; **vídeo → por su nombre** (`guess_video_library`, por este orden: `S01E02`, `1x02`, año entre paréntesis o corchetes → `video`; `IMG_`, `VID_`, `PXL_`, `DJI_`, `GOPR`/`GX`, `MVI_`, `C0001`, `20240101_120000`, `20240101120000`, `VID-…-WA…` → `image`; `1080p`, `x264`, `HEVC`, `BluRay`, `WEB-DL`... → `video` (después de los de cámara: `IMG_0389_HEVC` es un clip del móvil recomprimido); `.MTS`/`.M2TS` → `image`; si no, **sin clasificar**, NULL) |
 | `image` (Imágenes) | Fotos y vídeos | `image` |
 | `video` (Vídeos) | Solo vídeos | `video` |
 | `audio` (Música) | Solo audio | `audio` |

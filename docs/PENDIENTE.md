@@ -23,7 +23,7 @@ Una línea por categoría: lo último hecho y lo siguiente. El detalle, en cada 
 - **CATÁLOGO**: hechas `CAT 3` a `CAT 5` y casi toda `CAT 6` (19 y 20/11/2026), y el resumen de `CAT 7` (01/12/2026). Quedan `CAT 4.5` (mover entre discos) y `4.6` (renombrado múltiple); en espera, `CAT 6.4`; aparcado, el mantenimiento de `CAT 7` (el autor lo planificará).
 - **IMAGEN**: nada en marcha (`IMG 2`, terminada el 21/11/2026); quedan `IMG 1` (con `GEN 16`) e `IMG 3`.
 - **MÚSICA**: hechas `MUS 1`, `2`, `6` y `9`, y lo principal de `3`, `4`, `5` y `7` (del 25 al 29/11/2026). Lo siguiente, por decidir con el autor (lo más grande que queda, `MUS 8`, las herramientas por lotes).
-- **VÍDEO**: el módulo muestra su biblioteca, con la barra de Tracks (15/11/2026); lo siguiente, `VID 1` ([MOD_VIDEO.md](MOD_VIDEO.md)).
+- **VÍDEO**: el módulo muestra su biblioteca, con la barra de Tracks (15/11/2026). Perfilando el diseño con el autor (06/12/2026: la ficha se lee en la vista individual y se edita en el inspector; lo que queda, en [MOD_VIDEO.md](MOD_VIDEO.md) §9.1); después, `VID 1`.
 - **EBOOKS**: definido ([MOD_EBOOKS.md](MOD_EBOOKS.md)); el módulo aún no existe. Lo primero, `EBK 1`; antes de `EBK 2`, una carpeta de prueba con libros reales.
 - **TRACKS**: terminadas las fases 4 y 5 (verificadas el 22/11/2026) y, en el mapa, `GEN 8.4` (buscar un lugar, 23/11/2026). Lo siguiente, `TRK 6` (edición), empezando por `TRK 6.1`.
 
@@ -265,7 +265,7 @@ Etiquetas y carátulas de MusicBrainz y Cover Art Archive, como una edición má
 
 ## VÍDEO
 
-Definido con el autor el 16/11/2026. La arquitectura, el detalle de cada paso y las decisiones (V1 a V11), en [MOD_VIDEO.md](MOD_VIDEO.md). La ficha es de la **obra** (película, serie, documental, evento deportivo), no del archivo; las obras salen solas de los archivos. Hasta `VID 6` no hace falta internet.
+Definido con el autor el 16/11/2026 y perfilándose desde el 06/12/2026. La arquitectura, el detalle de cada paso y las decisiones (V1 a V14), en [MOD_VIDEO.md](MOD_VIDEO.md). La ficha es de la **obra** (película, serie, documental, evento deportivo), no del archivo; las obras salen solas de los archivos. Hasta `VID 6` no hace falta internet.
 
 ### Fase VID 1 — Datos técnicos y nombre
 
@@ -280,7 +280,7 @@ Definido con el autor el 16/11/2026. La arquitectura, el detalle de cada paso y 
 
 ### Fase VID 3 — Verlas
 
-- **VID 3.1** Sección «Ficha» del inspector, de solo lectura.
+- **VID 3.1** Secciones «Ficha» y «Técnico» del inspector, de solo lectura.
 - **VID 3.2** Orden propio: título, año, duración, resolución.
 - **VID 3.3** Campos del grupo «Vídeo» en filtros y colecciones inteligentes.
 
@@ -299,7 +299,7 @@ Definido con el autor el 16/11/2026. La arquitectura, el detalle de cada paso y 
 ### Fase VID 6 — Visto / no visto y ficha a mano
 
 - **VID 6.1** Visto / no visto: botón, menú, atajo, filtro en «Atributos» y «No vistos» en la barra.
-- **VID 6.2** Editar los campos de texto de la ficha en el inspector.
+- **VID 6.2** Editar los campos de texto de la ficha en el inspector (en principio, todos; por perfilar).
 - **VID 6.3** Editar géneros, director y reparto.
 - **VID 6.4** Poner el cartel a mano.
 - **VID 6.5** Cambiar la temporada y el número de un episodio, la parte y la versión.
@@ -313,12 +313,13 @@ Antes de empezar: comprobar las condiciones de TMDb para el uso interno de la em
 - **VID 7.2** «Identificar…» para una obra: candidatos, elegir, descargar la ficha, el reparto, el cartel y el fondo.
 - **VID 7.3** Por lotes, en segundo plano y cancelable.
 - **VID 7.4** «Actualizar la ficha» sin pisar lo editado a mano.
+- **VID 7.5** Las fotos del director y de los actores, para la ficha.
 
-### Fase VID 8 — Vista «Ficha»
+### Fase VID 8 — La ficha (vista individual)
 
-- **VID 8.1** La vista del centro, al estilo de VisualDivX, con «Reproducir» (reproductor del sistema). Antes, en su propio paso y si no se ha hecho ya con `GEN 18.1`, `AUD 5.4` de [AUDITORIA.md](AUDITORIA.md): cada vista del centro dice en `center_views.py` lo que hoy decide el controlador.
-- **VID 8.2** Edición en la propia ficha.
+- **VID 8.1** La ficha completa en la vista individual de Vídeo, al estilo de VisualDivX, de solo lectura (HTML en un `QTextBrowser`), con «Reproducir» (reproductor del sistema). Antes, en su propio paso y si no se ha hecho ya con `GEN 18.1`, `AUD 5.4` de [AUDITORIA.md](AUDITORIA.md): cada vista del centro dice en `center_views.py` lo que hoy decide el controlador.
 - **VID 8.3** Pulsar un director, un actor o un género lleva a sus obras.
+- (`VID 8.2`, la edición en la propia ficha, descartado el 06/12/2026: se edita solo en el inspector.)
 
 ### Fase VID 9 — Series a fondo
 
@@ -329,7 +330,16 @@ Antes de empezar: comprobar las condiciones de TMDb para el uso interno de la em
 
 Sagas en la barra; tráiler; importar y exportar `.nfo`; un proveedor para eventos deportivos; obras sin archivo.
 
+### Fase VID 11 — Estadísticas
+
+Pedida por el autor el 06/12/2026. Pasos, por definir.
+
+### Fase VID 12 — Exportar e imprimir
+
+Pedida por el autor el 06/12/2026: la ficha o una lista de obras, en PDF o similar. Pasos, por definir.
+
 ### Mejoras menores (VÍDEO)
+
 
 - **Fechas de solo año en «Fechas»** (las películas guardan el año de estreno con precisión de año: [MOD_VIDEO.md](MOD_VIDEO.md)): que cuelguen del año, no del 1 de enero (hoy, «2001 ▸ 01 Enero ▸ 01»). Decidido con el autor el 25/11/2026 para Música, que desde el 26/11/2026 no tiene «Fechas».
 - **Vídeo convertido** (`.MOV` → `.mp4` en HEVC, pregunta del autor): hoy, al sincronizar, el `.MOV` queda ausente y el `.mp4` entra como nuevo (pierde valoración, marca, color y colecciones). Idea: si un ausente y un nuevo de la misma carpeta comparten nombre base y duración (± 1 s), proponer reasociarlos (mismo id, ruta nueva).
