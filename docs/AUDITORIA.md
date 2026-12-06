@@ -43,7 +43,7 @@ Cada hallazgo, con este formato (el número no se reutiliza):
 | 5 | Capas y acoplamiento | Modularidad | Revisado: 5 hallazgos; hechos y verificados AUD 5.1 y 5.2; AUD 5.3 y 5.4, aplazados; AUD 5.5, descartado (salvo las claves de los módulos, con `EBK 1.1`) | 05/12/2026 · 26.12 · `de54925` |
 | 6 | Duplicación, código sin uso y abstracciones prematuras | Simplicidad | Revisado: 7 hallazgos y AUD 4.1 (del bloque 4); hechos y verificados AUD 6.1 a 6.3 y 4.1; AUD 6.5 y 6.7, aplazados; AUD 6.4 y 6.6, descartados como paso propio (se pueden hacer al tocar esos módulos). Cerrado el 05/12/2026 | 05/12/2026 · 26.12 · `c721f7e` |
 | 7 | Periferia: configuración, programas externos, red y empaquetado | Robustez y seguridad | Revisado: 6 hallazgos; hechos y verificados AUD 7.1 a 7.6 | 06/12/2026 · 26.12 · `546a776` |
-| 8 | Cierre: línea base final y lo que queda abierto | — | Hecho | 06/12/2026 · 26.12 · `6dc9736` |
+| 8 | Cierre: línea base final y lo que queda abierto | — | Hecho; verificado por el autor el 06/12/2026 | 06/12/2026 · 26.12 · `6dc9736` |
 
 ## 0. Línea base
 

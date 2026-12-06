@@ -17,7 +17,7 @@ Por qué Inter y en px (decidido por el autor el 24/11/2026; docs/DECISIONES.md,
       inclinaría a su manera (DirectWrite, Core Text, FreeType).
 
 Cuidado: con la fuente en px, 'font.pointSize()' y 'font.pointSizeF()' devuelven -1. Nada
-de 'pointSize() + 2': se pide el tamaño por su nombre (docs/TRAMPAS.md).
+de 'pointSize() + 2': se pide el tamaño por su nombre.
 
 Las cifras, todas del mismo ancho (decidido por el autor el 01/12/2026; docs/DECISIONES.md):
 Inter las tiene proporcionales (a 12 px, el «1» mide 5 px y el «8», 7), y en las listas y los
@@ -30,7 +30,7 @@ había antes con Segoe UI, que tiene todas las cifras de 6 px. La página del ma
 
 La negrita se pide SIEMPRE como 600 (la SemiBold), nunca como «bold» (700): con solo la
 SemiBold registrada, Windows da la SemiBold, pero FreeType (Linux) la engorda por su cuenta
-(comprobado el 24/11/2026; docs/TRAMPAS.md). Por eso:
+(comprobado el 24/11/2026; docs/DECISIONES.md). Por eso:
     - en el código, 'ui_font(..., semibold=True)' o 'font.setWeight(SEMIBOLD)', no
       'setBold(True)';
     - en el QSS, 'font-weight: {SEMIBOLD_CSS}', no 'bold';
@@ -57,6 +57,8 @@ Los símbolos que la interfaz escribe dentro de un texto ('UI_SYMBOLS') tienen q
 Inter, o el sistema los pondría con otra fuente; la autoprueba lo comprueba. Las marcas que
 se dibujan muchas veces (estrellas, marca...) se dibujan con QPainter ('card_marks.py').
 
+1.4.1 Comentarios: la negrita a 600, en docs/DECISIONES.md (sus dos trampas salen de
+      docs/TRAMPAS.md: lo cuentan esta cabecera, CLAUDE.md y DECISIONES.md).
 1.4.0 Las cifras, todas del mismo ancho ('tnum', en 'ui_font' y así en toda la aplicación;
       pedido por el autor el 01/12/2026). La autoprueba lo comprueba, también en el mapa.
 1.3.1 Autoprueba: comprueba que no hay ninguna fuente suelta en la interfaz (GEN 21.5).
@@ -76,7 +78,7 @@ Prueba rápida (sin ventana):
     python -m ui_helpers.helpers.theme_fonts
 """
 
-__version__ = "1.4.0"
+__version__ = "1.4.1"
 __all__ = [
     "FONTS_DIR",
     "FONT_FAMILY",

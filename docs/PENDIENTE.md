@@ -75,7 +75,7 @@ Lo que tiene que llevar el paquete y comprobar en él (pasos, por definir):
 - **Rutas**: la de `tools/exiftool` se calcula desde `__file__` (`exiftool_runner.DEFAULT_SEARCH_DIRS`) y no desde `app_paths.APP_DIR`, como las demás: con PyInstaller 6 dan lo mismo, pero hay que comprobarla dentro del paquete o calcularla desde `APP_DIR` (`AUD 7.6`).
 - **Librerías**: `--collect-data puremagic`, `defusedxml` y los datos de `pillow-heif`; `truststore` (los certificados del sistema para buscar lugares: sin ella, en macOS no funcionaría ninguna búsqueda; [TRAMPAS.md](TRAMPAS.md)); QtWebEngine (el mapa: unos 220 MB más, el proceso `QtWebEngineProcess.exe` y la carpeta `resources` de Qt; [MOD_TRACKS.md](MOD_TRACKS.md) §9).
 - **El ejecutable**: el icono, `--icon resources/icons/windows/arca-media.ico` en Windows y `resources/icons/macos/arca-media.icns` en macOS (en Linux, un `.desktop`; ver `resources/icons/README.md`); en Windows, `longPathAware` en su manifiesto, como el de `python.exe` (sin él, en un equipo sin `LongPathsEnabled`, un archivo de más de 260 caracteres no se podría leer; `AUD 7.6`).
-- **Otros sistemas**: probar en macOS y Linux (y entonces resolver el `AUD 1.6` de [AUDITORIA.md](AUDITORIA.md): nombres con saltos de línea).
+- **Otros sistemas**: probar en macOS y Linux, y entonces resolver el `AUD 1.6` de [AUDITORIA.md](AUDITORIA.md) (nombres con saltos de línea) y que `ScanFilter` no distingue el atributo «oculto» propio de macOS (hoy, solo el punto inicial y los atributos de Windows).
 
 ### Fase GEN 6 — Interfaz sin terminar
 

@@ -30,7 +30,7 @@ Catalogador de archivos multimedia (tipo DAM) de escritorio y multiplataforma (W
 | [COMO_AMPLIAR.md](COMO_AMPLIAR.md) | La tabla «Quiero... → toco...» | Antes de añadir algo nuevo |
 | [PRUEBAS.md](PRUEBAS.md) | Autopruebas, ventanas que se abren solas, diagnóstico con ExifTool | Para comprobar un cambio |
 | [DECISIONES.md](DECISIONES.md) | Por qué las cosas son como son (con fecha), por apartados: proyecto, catálogo, metadatos, miniaturas, datos del usuario, interfaz, palabras clave, colecciones y filtros, mapa y Tracks, Música, Vídeo y Ebooks | Antes de cambiar algo que parece raro (solo su apartado) |
-| [TRAMPAS.md](TRAMPAS.md) | Comportamientos que sorprenden y errores fáciles de cometer | Antes de tocar un área delicada |
+| [TRAMPAS.md](TRAMPAS.md) | Comportamientos que sorprenden y errores fáciles de cometer, por apartados: Qt e interfaz, el mapa, la escritura en los archivos (ExifTool y mutagen), los datos del usuario, el catálogo, la cuadrícula y las miniaturas, el arranque y las pruebas; en su cabecera, qué entra | Antes de tocar un área delicada (solo su apartado) |
 | [HISTORIAL.md](HISTORIAL.md) | Registro de cambios, detalle de cómo se probó cada entrega y lo verificado por el autor que ya no está en `ESTADO.md` | Solo si hace falta el detalle de algo pasado |
 
 **Un documento `MOD_` por módulo de la aplicación** (acordado el 16/11/2026): `MOD_<MÓDULO>.md` describe, por un lado, la arquitectura del módulo y, por otro, su planificación (fases y pasos, con los códigos de [PENDIENTE.md](PENDIENTE.md)). Existen los seis: `MOD_CATALOGO.md`, `MOD_IMAGEN.md`, `MOD_MUSICA.md`, `MOD_VIDEO.md`, `MOD_TRACKS.md` y `MOD_EBOOKS.md` (este, de un módulo que aún no existe).

@@ -29,6 +29,7 @@ widget interno, que se queda con ellos (Chromium navegaría por el historial de 
 página). El mismo filtro los aparta y los reenvía a la vista, desde la que suben por sus
 padres hasta la página del mapa: allí el 'CenterViewController' cambia de vista.
 
+1.11.1 Comentario: la negrita a 600, en docs/DECISIONES.md (su trampa sale de docs/TRAMPAS.md).
 1.11.0 La fuente de la página, del tema: '_theme_fonts' (la familia, los tamaños y la
        negrita de 'theme_fonts', como variables '--arca-font-*'), en 'init' junto a los
        colores (GEN 21.4).
@@ -57,7 +58,7 @@ padres hasta la página del mapa: allí el 'CenterViewController' cambia de vist
       miniatura, selección, encuadre.
 """
 
-__version__ = "1.11.0"
+__version__ = "1.11.1"
 __all__ = ["DEFAULT_VIEW", "WebMapBackend", "css_color", "marker_payload", "track_payload"]
 
 # Librerías estándar
@@ -160,7 +161,7 @@ def _theme_colors() -> dict[str, str]:
 def _theme_fonts() -> dict[str, str]:
     """Variables CSS de la fuente de la página ('--arca-<nombre>'), de 'theme_fonts': la
     familia (sus archivos los declara 'arca_map.css' y los sirve 'map_scheme'), los
-    tamaños en px y la negrita, siempre 600 (docs/TRAMPAS.md)."""
+    tamaños en px y la negrita, siempre 600 (docs/DECISIONES.md, 24/11/2026)."""
     return {
         "font-family": f'"{FONT_FAMILY}", sans-serif',
         "font-size": f"{FONT_SIZES.base}px",
