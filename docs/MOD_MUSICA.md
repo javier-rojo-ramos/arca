@@ -13,7 +13,7 @@
 | | |
 |---|---|
 | Biblioteca | **mutagen**, para leer y para escribir (Python puro; ID3 v2.3 y v2.4, FLAC, Ogg/Opus, M4A, carátulas). Licencia GPL: sin problema en uso interno |
-| Formatos | **Leer**: MP3, FLAC, M4A y Ogg/Opus. **Escribir**: primero MP3; cada formato más, cuando haya archivos reales con los que compararlo |
+| Formatos | **Leer y escribir**: MP3, FLAC, M4A y Ogg/Opus (`MUS 6`: cada familia de etiquetas, comprobada con archivos reales) |
 | Etiquetas al escribir | Editar escribe en las que el archivo ya tiene (con su versión de ID3v2; el ID3v1, si lo tiene, al día) y no añade ni quita ninguna; si falta el ID3v2, la etiqueta preferida de las Opciones (ID3v2.3 de partida). Cambiar el tipo, solo con «Reescribir etiquetas…» (`MUS 8.4`). Acordado el 27/11/2026: §5 |
 | Campos | Título, artista, álbum, artista del álbum, pista / total, disco / total, año, género, compositor y comentario. Letras y BPM, después |
 | Listas (varios géneros o artistas) | Primero como texto; las tablas propias, si los archivos reales las piden (se cuenta en `MUS 1`) |

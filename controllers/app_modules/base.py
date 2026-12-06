@@ -38,6 +38,8 @@ Qué aporta cada módulo (sobrescribiendo los métodos de 'AppModule'):
 Quién los coordina: 'module_host.ModuleHost' (toolbar, barras laterales, cuadrícula y
 estado guardado). Dónde se da de alta un módulo nuevo: 'registry.py'.
 
+1.9.2 Cabecera: las operaciones con el catálogo entero, en 'folder_import', 'remove_actions'
+      y 'job_coordinator' (desde GEN 15), no en el controlador principal.
 1.9.1 El docstring de 'AppModule' ya no nombra 'PlaceholderModule', quitado (docs/AUDITORIA.md, AUD 6.1).
 1.9.0 'folder_renamed': una carpeta renombrada (CAT 4.3), para poner al día la barra.
 1.8.0 'ModuleContext.section_layout': el modelo de colocación de las secciones de las
@@ -51,11 +53,14 @@ estado guardado). Dónde se da de alta un módulo nuevo: 'registry.py'.
 1.1.0 Señal 'catalog_edit_requested' (paso K4c-2).
 
 Los módulos son la capa que une la interfaz de su barra lateral con 'core/' (como
-'controllers/collection_actions.py'). Las operaciones con el catálogo entero (añadir o
-sincronizar una carpeta, trabajos en segundo plano...) siguen en el controlador principal.
+'controllers/collection_actions.py'). Las operaciones con el catálogo entero no van en los
+módulos, que las piden: añadir y sincronizar carpetas y quitar ausentes, en
+'controllers/folder_import.py'; eliminar, en 'remove_actions.py'; los trabajos en segundo
+plano, en 'job_coordinator.py' (docs/DECISIONES.md, «Las operaciones con el catálogo
+entero, fuera de los módulos»).
 """
 
-__version__ = "1.9.1"
+__version__ = "1.9.2"
 __all__ = ["AppModule", "ModuleContext"]
 
 # Librerías estándar
