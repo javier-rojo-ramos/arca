@@ -23,7 +23,7 @@ Una línea por categoría: lo último hecho y lo siguiente. El detalle, en cada 
 - **CATÁLOGO**: hechas `CAT 3` a `CAT 5` y casi toda `CAT 6` (19 y 20/11/2026), y el resumen de `CAT 7` (01/12/2026). Quedan `CAT 4.5` (mover entre discos) y `4.6` (renombrado múltiple); en espera, `CAT 6.4`; aparcado, el mantenimiento de `CAT 7` (el autor lo planificará).
 - **IMAGEN**: nada en marcha (`IMG 2`, terminada el 21/11/2026); quedan `IMG 1` (con `GEN 16`) e `IMG 3`.
 - **MÚSICA**: hechas `MUS 1`, `2`, `6` y `9`, y lo principal de `3`, `4`, `5` y `7` (del 25 al 29/11/2026). Lo siguiente, por decidir con el autor (lo más grande que queda, `MUS 8`, las herramientas por lotes).
-- **VÍDEO**: el módulo muestra su biblioteca, con la barra de Tracks (15/11/2026). Perfilando el diseño con el autor (06/12/2026: la ficha se lee en la vista individual y se edita en el inspector; 07/12/2026: el archivo y la obra, cada uno con sus datos, V15; lo que queda, en [MOD_VIDEO.md](MOD_VIDEO.md) §9.1); después, `VID 1`.
+- **VÍDEO**: el módulo muestra su biblioteca, con la barra de Tracks (15/11/2026). Plan cerrado con el autor el 07/12/2026: [MOD_VIDEO.md](MOD_VIDEO.md) es la guía para desarrollarlo (el orden y, en cada paso, lo que hay que decidir antes y su aceptación, en su parte II). Siguiente: el hito 1 (películas, sin internet), empezando por `VID 4.1` (`ffmpeg`, ya en `tools/ffmpeg/`).
 - **EBOOKS**: definido ([MOD_EBOOKS.md](MOD_EBOOKS.md)); el módulo aún no existe. Lo primero, `EBK 1`; antes de `EBK 2`, una carpeta de prueba con libros reales.
 - **TRACKS**: terminadas las fases 4 y 5 (verificadas el 22/11/2026) y, en el mapa, `GEN 8.4` (buscar un lugar, 23/11/2026). Lo siguiente, `TRK 6` (edición), empezando por `TRK 6.1`.
 
@@ -71,7 +71,8 @@ Lo que tiene que llevar el paquete y comprobar en él (pasos, por definir):
   - `resources/icons/`: el icono de la ventana (`ui_helpers/helpers/app_icon.py`);
   - `resources/fonts/`: la fuente de la aplicación (`theme_fonts.py`, `GEN 21`);
   - `resources/map/`, con `vendor/`: la página del mapa (sin ella, el mapa sale en blanco; `AUD 7.6`);
-  - `resources/locales/qtbase_es.qm`: los botones de los cuadros de Qt en español (sin ella, en inglés; `AUD 7.6`).
+  - `resources/locales/qtbase_es.qm`: los botones de los cuadros de Qt en español (sin ella, en inglés; `AUD 7.6`);
+  - `tools/ffmpeg` (desde `VID 4.1`): `ffmpeg` y `ffprobe`, con AV1 (`libdav1d`) y el ajuste de tono de los HDR (`zscale`, `tonemap`); hoy, la compilación «full» de gyan.dev (unos 220 MB cada uno): para el paquete, mirar una más pequeña que tenga las dos cosas.
 - **Rutas**: la de `tools/exiftool` se calcula desde `__file__` (`exiftool_runner.DEFAULT_SEARCH_DIRS`) y no desde `app_paths.APP_DIR`, como las demás: con PyInstaller 6 dan lo mismo, pero hay que comprobarla dentro del paquete o calcularla desde `APP_DIR` (`AUD 7.6`).
 - **Librerías**: `--collect-data puremagic`, `defusedxml` y los datos de `pillow-heif`; `truststore` (los certificados del sistema para buscar lugares: sin ella, en macOS no funcionaría ninguna búsqueda; [TRAMPAS.md](TRAMPAS.md)); QtWebEngine (el mapa: unos 220 MB más, el proceso `QtWebEngineProcess.exe` y la carpeta `resources` de Qt; [MOD_TRACKS.md](MOD_TRACKS.md) §9).
 - **El ejecutable**: el icono, `--icon resources/icons/windows/arca-media.ico` en Windows y `resources/icons/macos/arca-media.icns` en macOS (en Linux, un `.desktop`; ver `resources/icons/README.md`); en Windows, `longPathAware` en su manifiesto, como el de `python.exe` (sin él, en un equipo sin `LongPathsEnabled`, un archivo de más de 260 caracteres no se podría leer; `AUD 7.6`).
@@ -113,7 +114,7 @@ La cadena metadatos → miniaturas → escritura, fuera del controlador principa
 
 ### Fase GEN 16 — Perfil de tarjeta
 
-La «tarjeta configurable por perfiles» del plan de interfaz: la proporción y las líneas de información de la tarjeta, por biblioteca (hoy, una tabla de proporciones y un caso especial para los carteles en el delegado). Lo necesitan Música (cuadrada), Vídeo (cartel) y Ebooks; lo propio de Imagen, en `IMG 1`.
+La «tarjeta configurable por perfiles» del plan de interfaz: la proporción y las líneas de información de la tarjeta, por biblioteca (hoy, una tabla de proporciones y un caso especial para los carteles en el delegado). Lo necesitan Música (cuadrada), Vídeo (cartel) y Ebooks; lo propio de Imagen, en `IMG 1`. Lo mínimo de Vídeo (el título de la obra en la tarjeta), antes, en `VID 3.4`.
 
 ### Fase GEN 17 — Tarjeta agrupada
 
@@ -126,7 +127,7 @@ Una vista más del centro, estilo Mp3tag, para todos los módulos.
 - **GEN 18.1** La lista, con la selección compartida con la cuadrícula y los atajos de clasificación. Antes, en su propio paso y si no se ha hecho ya con `VID 8.1`, `AUD 5.4` de [AUDITORIA.md](AUDITORIA.md): cada vista del centro dice en `center_views.py` lo que hoy decide el controlador (su página, el deslizador, a dónde vuelve con Esc).
 - **GEN 18.2** Columnas a elegir, moverlas, su ancho y el orden por columna; recordado por módulo.
 
-Las columnas de cada módulo, en su fase (`MUS 5`, `EBK 5.3`).
+Las columnas de cada módulo, en su fase (`MUS 5`, `VID 5.5`, `EBK 5.3`).
 
 ### Fase GEN 19 — Base común de los servicios web
 
@@ -265,45 +266,55 @@ Etiquetas y carátulas de MusicBrainz y Cover Art Archive, como una edición má
 
 ## VÍDEO
 
-Definido con el autor el 16/11/2026 y perfilándose desde el 06/12/2026. La arquitectura, el detalle de cada paso y las decisiones (V1 a V15), en [MOD_VIDEO.md](MOD_VIDEO.md). La ficha es de la **obra** (película, serie, documental, evento deportivo), no del archivo; las obras salen solas de los archivos. El archivo y la obra, cada uno con su título y su fecha o su año (V15). Hasta `VID 6` no hace falta internet.
+Definido con el autor el 16/11/2026 y perfilándose desde el 06/12/2026. La arquitectura, el detalle de cada paso y las decisiones (V1 a V22), en [MOD_VIDEO.md](MOD_VIDEO.md). La ficha es de la **obra** (película, serie, documental, evento deportivo), no del archivo; las obras salen solas de los archivos. El archivo y la obra, cada uno con su título y su fecha o su año (V15).
+
+**Orden** (acordado el 07/12/2026; el detalle y lo que hay que decidir antes de cada paso, en [MOD_VIDEO.md](MOD_VIDEO.md), parte II, «Orden de implementación»):
+
+1. **Películas, sin internet**: `VID 4.1`, `1.1`, `1.2`, `2.1`, `2.2`, `2.3`, `3.4`, `3.1`, `3.2`, `3.3`, `5.1`, `8.1`, `6.6`, `6.1`, `6.2` a `6.5`, `6.7`, `4.2` y `5.2`.
+2. **Internet**: `GEN 19`, `GEN 15.4` (si hace falta), `VID 7.1` a `7.6` y `8.3`.
+3. **Series**: `VID 5.3`, `9.1`, `9.2` y `5.4`.
+4. **Extras**: `VID 5.5`, `10`, `11` y `12`. Hasta `VID 6` no hace falta internet.
 
 ### Fase VID 1 — Datos técnicos y nombre
 
-- **VID 1.1** Datos técnicos de película: contenedor, audio, subtítulos, tasa de bits, HDR (la siguiente `VIDEO_FIELDS_VERSION`). Se decide si basta ExifTool o hace falta `ffprobe`.
-- **VID 1.2** Leer el nombre (`core/video/name_parser.py`): título, año, temporada, episodio, parte.
+- **VID 1.1** Datos técnicos de película: contenedor, audio, subtítulos, tasa de bits, HDR (la siguiente `VIDEO_FIELDS_VERSION`). Se decide si basta ExifTool o hace falta `ffprobe` (o MediaInfo). Se compara con el `Listado.xlsx` del autor, sacado con MediaInfo ([MOD_VIDEO.md](MOD_VIDEO.md) §5).
+- **VID 1.2** Leer el nombre (`core/video/name_parser.py`): título, año, temporada, episodio, parte y versión, con las reglas acordadas el 07/12/2026 ([MOD_VIDEO.md](MOD_VIDEO.md) §10.1, V17: el esquema del autor y los estándares), escritas como datos para ampliarlas con facilidad; se prueba con los nombres de la colección del autor.
 
 ### Fase VID 2 — Obras
 
 - **VID 2.1** El esquema: `video_works`, géneros, personas, créditos y las columnas nuevas de `video_details`.
-- **VID 2.2** Crear las obras y enlazar los archivos, por el nombre y la carpeta.
-- **VID 2.3** El tipo de obra (película, serie, documental, evento deportivo, otro).
+- **VID 2.2** Crear las obras y enlazar los archivos, por el nombre y la carpeta; una obra que se queda sin archivos se borra (V21).
+- **VID 2.3** El tipo de obra (película, serie, documental, evento deportivo, otro): dice qué es, no si tiene episodios (V16); se cambia a mano, también en muchas a la vez.
 
 ### Fase VID 3 — Verlas
 
 - **VID 3.1** Secciones «Ficha» y «Técnico» del inspector, de solo lectura.
 - **VID 3.2** Orden propio: título y año de la obra, duración, resolución.
 - **VID 3.3** Campos del grupo «Vídeo» en filtros y colecciones inteligentes.
+- **VID 3.4** La tarjeta con el título de la obra («S01E02 · …» en un episodio; la parte o la versión, cuando toque). Hoy muestra el nombre del archivo; lo mínimo para Vídeo, sin esperar a `GEN 16`.
 
 ### Fase VID 4 — Miniaturas
 
-- **VID 4.1** Fotograma con `ffmpeg` (en `tools/ffmpeg`, como ExifTool; hacia el 10 % de la duración, para evitar negros), como un origen más del motor; también para los vídeos de Imagen.
+- **VID 4.1** Fotograma con `ffmpeg` (en `tools/ffmpeg`, copiado el 07/12/2026; se busca como ExifTool; hacia el 10 % de la duración, para evitar negros; los HDR, con el ajuste de tono), como un origen más del motor; también para los vídeos de Imagen. Sin subir `THUMBNAIL_VERSION`: los vídeos que ya hay pasan solos a pendientes.
 - **VID 4.2** El cartel como miniatura, cuando la obra lo tiene.
 
 ### Fase VID 5 — Navegar
 
-- **VID 5.1** «Biblioteca - Vídeos» por tipo; «Sin ficha».
-- **VID 5.2** «Géneros», «Directores», «Reparto» y «Años».
+- **VID 5.1** «Biblioteca - Vídeos» por tipo; «Sin ficha» (ni identificada en internet ni editada a mano); «Años» (el de la obra).
+- **VID 5.2** «Géneros», «Directores» y «Reparto» (después de `VID 6.3`: antes estarían vacías).
 - **VID 5.3** Series: sección «Series» (serie ▸ temporada) y «Agrupar en una obra» / «Separar», sobre la tarjeta agrupada común (`GEN 17`).
 - **VID 5.4** Listas que se recorren con las flechas (lo de `MUS 4.3`).
+- **VID 5.5** Las columnas de Vídeo en la vista de lista (`GEN 18`).
 
 ### Fase VID 6 — Visto / no visto y ficha a mano
 
-- **VID 6.1** Visto / no visto: botón, menú, atajo, filtro en «Atributos» y «No vistos» en la barra.
+- **VID 6.1** Visto / no visto (en `play_count` y `last_played_at` de `media_items`, V19): botón, menú, atajo, filtro en «Atributos» y «No vistos» en la barra.
 - **VID 6.2** Editar los campos de texto de la ficha en el inspector (en principio, todos; por perfilar).
 - **VID 6.3** Editar géneros, director y reparto.
 - **VID 6.4** Poner el cartel a mano.
-- **VID 6.5** Cambiar la temporada y el número de un episodio, la parte y la versión.
-- **VID 6.6** La identificación, visto y lo editado, en el `.arca.json` (el archivo de vídeo no se escribe).
+- **VID 6.5** Cambiar la temporada y el número de un episodio, la parte y la versión (en el hito 1: el nombre se leerá mal a veces).
+- **VID 6.6** La identificación, visto y lo editado, en el `.arca.json` (el archivo de vídeo no se escribe). Antes que `6.1`: antes que la edición.
+- **VID 6.7** «Comentarios» de cada archivo (V18), en `media_items.user_notes` y en el `.arca.json`.
 
 ### Fase VID 7 — Descargar de la web
 
@@ -314,6 +325,7 @@ Antes de empezar: comprobar las condiciones de TMDb para el uso interno de la em
 - **VID 7.3** Por lotes, en segundo plano y cancelable.
 - **VID 7.4** «Actualizar la ficha» sin pisar lo editado a mano.
 - **VID 7.5** Las fotos del director y de los actores, para la ficha.
+- **VID 7.6** Exportar e importar la ficha completa (V22): «Vídeo > Exportar a archivos sidecar» (texto provisional) reescribe, junto a cada vídeo, su `.nfo` (Kodi) y sus imágenes; al añadir un vídeo con `.nfo`, su ficha se importa de él. Para reconstruir el catálogo sin internet. Sus ajustes (confirmados el 07/12/2026: el cartel y el fondo, cuándo se importa, lo que Arca no conoce de un `.nfo` ajeno, con el vídeo al renombrar, mover y eliminar, y el escáner), en [MOD_VIDEO.md](MOD_VIDEO.md).
 
 ### Fase VID 8 — La ficha (vista individual)
 
@@ -328,7 +340,7 @@ Antes de empezar: comprobar las condiciones de TMDb para el uso interno de la em
 
 ### Fase VID 10 — Extras (sin orden)
 
-Sagas en la barra; tráiler; importar y exportar `.nfo`; un proveedor para eventos deportivos; obras sin archivo.
+Sagas en la barra; tráiler; un proveedor para eventos deportivos; obras sin archivo; importar el `Listado.xlsx` del autor (opcional; su año ayudaría a identificar las películas si se hace antes de `VID 7.3`).
 
 ### Fase VID 11 — Estadísticas
 
@@ -336,7 +348,7 @@ Pedida por el autor el 06/12/2026. Pasos, por definir.
 
 ### Fase VID 12 — Exportar e imprimir
 
-Pedida por el autor el 06/12/2026: la ficha o una lista de obras, en PDF o similar. Pasos, por definir.
+Pedida por el autor el 06/12/2026: la ficha o una lista de obras, en PDF o similar; y la lista en CSV, como su `Listado.xlsx` (07/12/2026). Pasos, por definir.
 
 ### Mejoras menores (VÍDEO)
 
