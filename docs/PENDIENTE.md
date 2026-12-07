@@ -23,7 +23,7 @@ Una línea por categoría: lo último hecho y lo siguiente. El detalle, en cada 
 - **CATÁLOGO**: hechas `CAT 3` a `CAT 5` y casi toda `CAT 6` (19 y 20/11/2026), y el resumen de `CAT 7` (01/12/2026). Quedan `CAT 4.5` (mover entre discos) y `4.6` (renombrado múltiple); en espera, `CAT 6.4`; aparcado, el mantenimiento de `CAT 7` (el autor lo planificará).
 - **IMAGEN**: nada en marcha (`IMG 2`, terminada el 21/11/2026); quedan `IMG 1` (con `GEN 16`) e `IMG 3`.
 - **MÚSICA**: hechas `MUS 1`, `2`, `6` y `9`, y lo principal de `3`, `4`, `5` y `7` (del 25 al 29/11/2026). Lo siguiente, por decidir con el autor (lo más grande que queda, `MUS 8`, las herramientas por lotes).
-- **VÍDEO**: el módulo muestra su biblioteca, con la barra de Tracks (15/11/2026). Perfilando el diseño con el autor (06/12/2026: la ficha se lee en la vista individual y se edita en el inspector; lo que queda, en [MOD_VIDEO.md](MOD_VIDEO.md) §9.1); después, `VID 1`.
+- **VÍDEO**: el módulo muestra su biblioteca, con la barra de Tracks (15/11/2026). Perfilando el diseño con el autor (06/12/2026: la ficha se lee en la vista individual y se edita en el inspector; 07/12/2026: el archivo y la obra, cada uno con sus datos, V15; lo que queda, en [MOD_VIDEO.md](MOD_VIDEO.md) §9.1); después, `VID 1`.
 - **EBOOKS**: definido ([MOD_EBOOKS.md](MOD_EBOOKS.md)); el módulo aún no existe. Lo primero, `EBK 1`; antes de `EBK 2`, una carpeta de prueba con libros reales.
 - **TRACKS**: terminadas las fases 4 y 5 (verificadas el 22/11/2026) y, en el mapa, `GEN 8.4` (buscar un lugar, 23/11/2026). Lo siguiente, `TRK 6` (edición), empezando por `TRK 6.1`.
 
@@ -265,7 +265,7 @@ Etiquetas y carátulas de MusicBrainz y Cover Art Archive, como una edición má
 
 ## VÍDEO
 
-Definido con el autor el 16/11/2026 y perfilándose desde el 06/12/2026. La arquitectura, el detalle de cada paso y las decisiones (V1 a V14), en [MOD_VIDEO.md](MOD_VIDEO.md). La ficha es de la **obra** (película, serie, documental, evento deportivo), no del archivo; las obras salen solas de los archivos. Hasta `VID 6` no hace falta internet.
+Definido con el autor el 16/11/2026 y perfilándose desde el 06/12/2026. La arquitectura, el detalle de cada paso y las decisiones (V1 a V15), en [MOD_VIDEO.md](MOD_VIDEO.md). La ficha es de la **obra** (película, serie, documental, evento deportivo), no del archivo; las obras salen solas de los archivos. El archivo y la obra, cada uno con su título y su fecha o su año (V15). Hasta `VID 6` no hace falta internet.
 
 ### Fase VID 1 — Datos técnicos y nombre
 
@@ -281,7 +281,7 @@ Definido con el autor el 16/11/2026 y perfilándose desde el 06/12/2026. La arqu
 ### Fase VID 3 — Verlas
 
 - **VID 3.1** Secciones «Ficha» y «Técnico» del inspector, de solo lectura.
-- **VID 3.2** Orden propio: título, año, duración, resolución.
+- **VID 3.2** Orden propio: título y año de la obra, duración, resolución.
 - **VID 3.3** Campos del grupo «Vídeo» en filtros y colecciones inteligentes.
 
 ### Fase VID 4 — Miniaturas
@@ -340,8 +340,6 @@ Pedida por el autor el 06/12/2026: la ficha o una lista de obras, en PDF o simil
 
 ### Mejoras menores (VÍDEO)
 
-
-- **Fechas de solo año en «Fechas»** (las películas guardan el año de estreno con precisión de año: [MOD_VIDEO.md](MOD_VIDEO.md)): que cuelguen del año, no del 1 de enero (hoy, «2001 ▸ 01 Enero ▸ 01»). Decidido con el autor el 25/11/2026 para Música, que desde el 26/11/2026 no tiene «Fechas».
 - **Vídeo convertido** (`.MOV` → `.mp4` en HEVC, pregunta del autor): hoy, al sincronizar, el `.MOV` queda ausente y el `.mp4` entra como nuevo (pierde valoración, marca, color y colecciones). Idea: si un ausente y un nuevo de la misma carpeta comparten nombre base y duración (± 1 s), proponer reasociarlos (mismo id, ruta nueva).
 
 ---

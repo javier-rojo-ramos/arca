@@ -3,7 +3,7 @@
 > Dónde está el proyecto HOY. Se actualiza al terminar cada paso: lo nuevo entra en «Pendiente de verificar» y en «Últimos cambios»; cuando el autor lo comprueba, pasa a «Verificado», que guarda solo lo de los últimos días (lo anterior, en [HISTORIAL.md](HISTORIAL.md)). El detalle de cómo se probó cada entrega está en [HISTORIAL.md](HISTORIAL.md).
 > Índice: [INDEX.md](INDEX.md).
 
-**Actualizado**: 06/12/2026.
+**Actualizado**: 07/12/2026.
 
 **En resumen**: el Catálogo funciona de punta a punta con imágenes: añadir y sincronizar carpetas, metadatos con ExifTool, miniaturas, cuadrícula y vista individual, clasificación (valoración, marca, color y selección rápida) guardada también en los archivos, palabras clave, colecciones (también inteligentes, con grupos de reglas), barra de filtros («Texto», «Atributos», «Metadatos» y ajustes personalizados) e inspector, que edita las palabras clave en todos los módulos y, en las fotos y vídeos de Imagen, el título, el pie, el creador, el copyright, la ubicación y el GPS (también guardados en los archivos). El módulo Imagen navega por carpetas, fechas y palabras clave. Vídeo, audio, GPX y ebooks se catalogan y se clasifican en bibliotecas. Música lee las etiquetas de las canciones (y las edita en el inspector y las escribe en el propio archivo: MP3, FLAC, Ogg, Opus y M4A) y tiene su sección «Audio» en el inspector, «Artistas» y «Años» en la barra, su orden y sus campos en los filtros y las colecciones, la vista de álbumes y las carátulas (como miniatura y en el inspector, donde se cambian, se borran, se copian y se extraen); Vídeo muestra su biblioteca con la barra de Tracks (biblioteca, carpetas y fechas), a falta de su navegación propia. Lo siguiente, en [PENDIENTE.md](PENDIENTE.md).
 
@@ -11,6 +11,7 @@
 
 | Entrega | Qué comprobar |
 |---|---|
+| **`MOD_VIDEO.md`: el archivo y la obra, cada uno con sus datos** (07/12/2026; solo documentación: también `PENDIENTE.md` y `DECISIONES.md`; se sigue perfilando) | Que lo apuntado es lo que se habló: en `MOD_VIDEO.md`, la idea 8 del resumen, §2 y §2.1 (qué es una obra y qué es de cada uno), §4 (`media_items` guarda lo del archivo), §9, §10.2 (el título de la tarjeta, con la parte o la versión detrás) y V15; en `PENDIENTE.md`, fuera la mejora menor «Fechas de solo año». |
 | **`MOD_VIDEO.md`: la ficha se lee en la vista individual y se edita en el inspector** (06/12/2026; solo documentación: también `PENDIENTE.md` y `DECISIONES.md`; se sigue perfilando) | Que lo apuntado es lo que se habló: en `MOD_VIDEO.md`, §9 y §9.1 (lo que queda por perfilar), §12 (las funciones), `VID 7.5`, las fases `VID 8`, `11` y `12` y las decisiones V12 a V14. |
 
 ## Comprobaciones sueltas
@@ -68,6 +69,7 @@ Se guardan las 20 entradas más recientes, más o menos (las de los últimos dí
 
 Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HISTORIAL.md](HISTORIAL.md)).
 
+- 07/12/2026: el módulo Vídeo, el archivo y la obra, cada uno con sus datos ([MOD_VIDEO.md](MOD_VIDEO.md) §2.1, V15, con el autor): el archivo, su título y su fecha; la obra, su propio título y su año (del nombre, a mano o de internet), que son los que Vídeo muestra, ordena y filtra en todas partes; la temporada, el número y el título del episodio, de la ficha. Fuera de `PENDIENTE.md` la mejora «Fechas de solo año». Solo documentación.
 - 06/12/2026: verificados los clips del móvil recomprimidos, a Imagen («comprobado, los clips ya están en Imagen»); en `CHANGELOG.md`, en «Corregido».
 - 06/12/2026: los clips del móvil recomprimidos, a Imagen (`core/catalog/libraries.py` 1.6.0, pedido por el autor): por el nombre, uno de cámara o de móvil (`IMG_`, `VID_`...) gana a las etiquetas de ripeo (`IMG_0389_HEVC.mp4` iba a Vídeos por «HEVC»), aunque no al episodio ni al año entre paréntesis; y se reconoce la fecha y la hora sin separador (`20180819133641.mp4`). En el catálogo de prueba, cambian 6 de sus 61 vídeos, los esperados.
 - 06/12/2026: empezado a perfilar el módulo Vídeo con el autor ([MOD_VIDEO.md](MOD_VIDEO.md)): la ficha completa, en la vista individual (HTML en un `QTextBrowser`, de solo lectura); la edición, solo en el inspector, una fila por campo (`VID 8.2` descartado); nuevas `VID 7.5` (fotos del director y de los actores), `VID 11` (estadísticas) y `VID 12` (exportar e imprimir); §12, las funciones de partida. Visto en una captura: cinco clips del móvil (`IMG_…_HEVC`) en Vídeos, por la regla del nombre (en `PENDIENTE.md`). Solo documentación.
@@ -77,4 +79,3 @@ Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HIST
 - 06/12/2026: `DECISIONES.md`, más corto y al día (con el visto bueno del autor): 12 decisiones menos (de 236 a 224; de 183 a 170 KB): fuera las que ya estaban en otro documento, las sustituidas y las triviales; corregidas las que ya no valían; juntadas las repetidas; acortadas al porqué las que repetían la cabecera del código o un `MOD_`; y, en la cabecera, qué entra.
 - 06/12/2026: verificado `TRAMPAS.md`, más corto y por apartados («revisado»).
 - 06/12/2026: verificado el cierre de la auditoría («revisado»). `TRAMPAS.md`, más corto y por apartados (con el visto bueno del autor): 24 trampas menos (de 183 a 159; de 78 a 73 KB), las que ya estaban en otro documento, las resueltas, las triviales y las que solo describían cómo funciona algo; un apartado «Mapa»; cada una en su sitio; y en la cabecera, qué entra en él.
-- 06/12/2026: cerrada la auditoría del código ([AUDITORIA.md](AUDITORIA.md), «8. Cierre»): la línea base final, igual o mejor que al empezar (189 autopruebas, la prueba de humo 20 de 20 y las reglas de arquitectura, cumplidas); lo que queda abierto, apuntado en su paso de `PENDIENTE.md` (AUD 6.4 y 6.6, en «Mejoras menores» de GENERAL); dos riesgos aceptados, en `TRAMPAS.md`; y, en `CLAUDE.md`, tres reglas de robustez y la fila de la auditoría al día. Solo documentación.

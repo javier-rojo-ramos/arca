@@ -1,7 +1,7 @@
 # Arca Media — Módulo Vídeo: arquitectura y plan
 
 > Documento del módulo Vídeo (`VideoModule`, biblioteca `video`: películas, series, documentales, eventos deportivos...). Tiene dos partes: **I, arquitectura** y **II, planificación** (fases y pasos, con los códigos `VID` de [PENDIENTE.md](PENDIENTE.md)).
-> **Estado (16/11/2026): diseño acordado con el autor (propuesta del asistente, aprobada); sin implementar.** El 06/12/2026 se empezó a perfilar con el autor la interfaz (§9: dónde se lee la ficha y dónde se edita) y las funciones (§12); **en curso**: lo que queda abierto, en §9.1. Todo lo de la parte I que no esté en «Punto de partida» es lo PREVISTO: cuando un paso se entregue, su parte se corrige aquí y pasa a los demás documentos. Las decisiones, al final. Si el código y este documento no coinciden, manda el código.
+> **Estado (16/11/2026): diseño acordado con el autor (propuesta del asistente, aprobada); sin implementar.** El 06/12/2026 se empezó a perfilar con el autor la interfaz (§9: dónde se lee la ficha y dónde se edita) y las funciones (§12); el 07/12/2026, qué es del archivo y qué de la obra (§2 y §4, V15); **en curso**: lo que queda abierto, en §9.1. Todo lo de la parte I que no esté en «Punto de partida» es lo PREVISTO: cuando un paso se entregue, su parte se corrige aquí y pasa a los demás documentos. Las decisiones, al final. Si el código y este documento no coinciden, manda el código.
 > Índice: [INDEX.md](INDEX.md). Decisiones: [DECISIONES.md](DECISIONES.md) (16/11/2026).
 
 ## Resumen
@@ -17,6 +17,7 @@
 5. **El archivo de vídeo no se escribe.** La ficha y lo personal (visto, lo editado a mano) se guardan en el catálogo y, para sobrevivir a recrearlo, en el `.arca.json` de la carpeta. Escribir dentro de un MKV o un MP4 es lento y casi ningún programa lo lee (V3).
 6. **Primero útil sin internet**: datos técnicos, título y año sacados del nombre, ficha a mano y visto / no visto; la descarga llega después y rellena lo mismo.
 7. **La ficha se lee en el centro y se edita en el inspector** (06/12/2026): la vista individual de Vídeo es la ficha completa, como un documento; el inspector, una fila por campo, como «Audio» (§9).
+8. **El archivo y la obra, cada uno con sus datos** (07/12/2026): el título y la fecha del archivo son los suyos; la obra tiene su propio título y su año, que se sacan del nombre y se cambian a mano o desde internet. Vídeo muestra, ordena y filtra por los de la obra (§2).
 
 ---
 
@@ -37,13 +38,37 @@
 | Concepto | Qué es | Dónde |
 |---|---|---|
 | **Archivo** | Un vídeo del disco. Lo que se selecciona, se valora y se marca | `media_items` + `video_details` |
-| **Obra** | Lo que describe una ficha: una película, una serie, un documental, un evento deportivo u «otro» | Tabla nueva (`video_works`) |
+| **Obra** | Lo que describe una ficha: una película, una serie (entera), un documental, un evento deportivo u «otro», en tantos archivos como sea | Tabla nueva (`video_works`) |
 | **Tipo de obra** | `movie`, `series`, `documentary`, `sports`, `other`: clave en inglés, texto en español (como la actividad de los tracks) | `video_works.kind` |
-| **Episodio** | Un archivo de una obra de tipo serie, con su temporada y su número (y, más adelante, su título y su sinopsis) | Columnas nuevas de `video_details` |
+| **Episodio** | Un archivo de una obra de tipo serie, con su temporada, su número y su título (datos de la ficha: V15) y, más adelante, su sinopsis | Columnas nuevas de `video_details` |
 | **Ficha** | Los datos de la obra, su cartel y su fondo | `video_works`, tablas de géneros y de personas, `media_assets/` |
 | **Proveedor** | El servicio web del que se descarga una ficha | `core/video/providers/` |
 
-Una película con un solo archivo tiene su obra, creada sola a partir del nombre: el usuario no tiene que saber que existe. Varios archivos pueden compartir obra (episodios; partes; versiones).
+Una película con un solo archivo tiene su obra, creada sola a partir del nombre: el usuario no tiene que saber que existe. Varios archivos pueden compartir obra (episodios; partes; versiones). «Obra» es un nombre interno: no aparece en la interfaz (allí, «Ficha», «Película», «Serie»...).
+
+| Caso | Obras | Archivos |
+|---|---|---|
+| Una película normal | 1 | 1 |
+| Una película en dos partes (CD1, CD2) | 1 | 2 (partes) |
+| Una película en 1080p y en 4K | 1 | 2 (versiones) |
+| Una serie | 1 (la serie) | Uno por episodio |
+
+### 2.1 Qué es del archivo y qué de la obra (V15, 07/12/2026)
+
+Cada uno guarda lo suyo, y nadie escribe en lo del otro:
+
+| Del archivo (`media_items`, `video_details`) | De la obra, la ficha (`video_works` y sus tablas) |
+|---|---|
+| El nombre del archivo | El título y el título original |
+| El título del archivo (el campo «Título» de siempre: el del contenedor o, sin él, el nombre del archivo) | El **año** (y la fecha de estreno, si se descarga) |
+| La fecha del archivo (la que da el extractor) | La sinopsis, el director, el reparto y los géneros |
+| Los datos técnicos (códecs, pistas, idiomas) | El cartel, el fondo y la puntuación de la web |
+| Qué parte de la obra es: la temporada, el número y el título del episodio (datos de la ficha, aunque sean de cada archivo), la parte y la versión | |
+| Lo personal: valoración, marca, color, palabras clave, visto | |
+
+- **Quién escribe**: el extractor, lo del archivo (como hoy); la obra, primero lo que se saca del nombre (un título y un año de partida, `VID 1.2`) y después el usuario o la descarga. Así, al releer los vídeos (al subir `VIDEO_FIELDS_VERSION`), el extractor no pisa nada de la ficha.
+- **Qué se ve en Vídeo**: el título y el año **de la obra**, en todas partes (la tarjeta, el orden, la barra de filtros, las colecciones inteligentes y «Años»), también con una carpeta elegida en «Carpetas»; un archivo sin obra, con los suyos. El título del archivo se ve y se edita en el inspector («Metadatos»).
+- **Los episodios**: la temporada, el número y el título del episodio se editan en «Ficha» y se descargan (`VID 9`); el título del episodio no es el del archivo. La tarjeta de un episodio: «S01E02 · El título del episodio».
 
 ## 3. Dónde vive cada cosa
 
@@ -74,7 +99,7 @@ Una película con un solo archivo tiene su obra, creada sola a partir del nombre
 | `id` | |
 | `kind` | Tipo de obra |
 | `title`, `original_title`, `sort_title` | Título, título original y título para ordenar («Padrino, El») |
-| `year`, `release_date` | Año y fecha de estreno |
+| `year`, `release_date` | Año (del nombre, a mano o descargado) y fecha de estreno (descargada) |
 | `overview`, `tagline` | Sinopsis y frase |
 | `runtime_min` | Duración oficial |
 | `countries`, `original_language`, `studio`, `certification` | País, idioma original, productora, clasificación por edades |
@@ -94,12 +119,12 @@ Una película con un solo archivo tiene su obra, creada sola a partir del nombre
 | Columna | Qué es |
 |---|---|
 | `work_id` | La obra del archivo |
-| `season_number`, `episode_number`, `episode_title` | Si es un episodio |
+| `season_number`, `episode_number`, `episode_title` | Si es un episodio. Datos de la ficha (V15): se editan en «Ficha» y se descargan; `episode_title` no es el título del archivo |
 | `part_number`, `edition` | Parte (CD1, CD2) o versión («Montaje del director») |
 | `watched`, `watched_at` | Visto / no visto y cuándo (dato del usuario, por archivo) |
 | `container`, `audio_codec`, `audio_channels`, `audio_languages`, `subtitle_languages`, `bitrate`, `hdr` | Datos técnicos (§5) |
 
-`media_items` no cambia: `title` (el de la tarjeta: el de la película, o «S01E02 · título del episodio»), `content_created_at` (el año de estreno, con precisión de año: así «Fechas» y el orden por fecha sirven), `duration`, `width` y `height`.
+`media_items` no cambia y guarda **lo del archivo** (V15, §2.1): `title` (el título del archivo), `content_created_at` (la fecha del archivo), `duration`, `width` y `height`, escritos por el extractor como hoy. El título y el año de la obra **no se copian** en `media_items` (así se pensó el 16/11/2026, y el extractor los habría pisado al releer): Vídeo los lee de `video_works` para la tarjeta, el orden, los filtros y «Años».
 
 **Puntuación**: dos cosas distintas. La **de la web** (0–10, de solo lectura) y la **personal**, que es la valoración de estrellas de siempre.
 
@@ -111,7 +136,7 @@ El extractor de vídeo se amplía para lo que importa en una película: contened
 
 ## 6. La ficha: de dónde sale
 
-1. **Del nombre** (`VID 2`): `name_parser` saca título, año, temporada y episodio de «El padrino (1972) 1080p.mkv» o de «Serie/Temporada 1/Serie S01E02.mkv» (también de las carpetas). Con eso se crea la obra y se enlazan sus archivos (las reglas, en §10.1). Sin internet.
+1. **Del nombre** (`VID 2`): `name_parser` saca título, año, temporada y episodio de «El padrino (1972) 1080p.mkv» o de «Serie/Temporada 1/Serie S01E02.mkv» (también de las carpetas). Con eso se crea la obra, con un título y un año de partida, y se enlazan sus archivos (las reglas, en §10.1). Sin internet.
 2. **A mano** (`VID 6`): cualquier campo de la ficha se edita en el inspector (§9); lo editado queda marcado y una descarga posterior no lo pisa.
 3. **De la web** (`VID 7`): «Identificar…» busca la obra en el proveedor con el título y el año, enseña los candidatos (cartel, año, sinopsis) y, al elegir, descarga la ficha, el reparto, el cartel y el fondo. Por lotes: lo que coincide con claridad se propone solo; lo dudoso se revisa. Nada se descarga sin que el usuario lo pida.
 
@@ -131,14 +156,14 @@ Visto / no visto y los campos de texto de la ficha pasan por el mecanismo de edi
 
 ## 9. Interfaz
 
-- **Barra izquierda**: «Biblioteca - Vídeos» (todos, por tipo —películas, series, documentales, eventos deportivos—, «No vistos», «Sin ficha» y «Selección rápida»), «Carpetas», «Series» (serie ▸ temporada), «Géneros», «Directores», «Reparto» y «Años». Dadas de alta en `section_registry.py`. Las listas largas (reparto) llevan filtro, como la «Lista de palabras clave».
+- **Barra izquierda**: «Biblioteca - Vídeos» (todos, por tipo —películas, series, documentales, eventos deportivos—, «No vistos», «Sin ficha» y «Selección rápida»), «Carpetas», «Series» (serie ▸ temporada), «Géneros», «Directores», «Reparto» y «Años» (el de la obra; si «Fechas» sigue en la barra, es la fecha del archivo: V15). Dadas de alta en `section_registry.py`. Las listas largas (reparto) llevan filtro, como la «Lista de palabras clave».
 - **Centro, para recorrer**: la cuadrícula de carteles y la vista de lista (`GEN 18`).
 - **Centro, para leer: la ficha es la vista individual de Vídeo** (`VID 8`; acordado el 06/12/2026, V12). La ficha completa de la película, el episodio o la obra, al estilo de VisualDivX: el cartel en grande, el título, el año, la duración, las puntuaciones, la sinopsis, el director y el reparto (con sus fotos, `VID 7.5`), los datos técnicos y, en una serie, sus episodios. De solo lectura. Se entra y se sale como en las fotos: doble clic, Intro o el botón «adelante» del ratón; Esc o «atrás» vuelve; las flechas y la rueda pasan a la siguiente.
   - **Cómo se dibuja**: como un documento, no como filas de etiqueta y valor. HTML generado desde el tema (colores y fuentes por su nombre, como el resto de la interfaz) en un `QTextBrowser`, con una barra de botones de Qt encima: «Reproducir» (abre el archivo en el reproductor del sistema, V7), «Visto» e «Identificar…». Así el texto se ajusta al ancho y se puede seleccionar y copiar; los enlaces llevan a las obras de un director, un actor o un género (`VID 8.3`), y el mismo HTML puede servir para exportar o imprimir (`VID 12`). No `QWebEngine`: es pesado, asíncrono y va en otro proceso (se queda para el mapa). El HTML de Qt es un subconjunto (tablas, sin flexbox): para una ficha basta.
   - Si es la misma vista individual de hoy (`CenterView.SINGLE`) con otra página o una vista propia, se decide en `VID 8.1`.
-- **Inspector, para editar** (V13): una fila por campo, como «Audio» y «Metadatos», con una película o con varias a la vez. Aprovecha lo que ya funciona: las filas editables, «Varios» y el aviso «Edición múltiple», el de los cambios sin aplicar, el tabulador y las listas con sugerencias, como la de «Género». Secciones: «Ficha» (los campos de la obra y, en un episodio, los suyos), «Técnico» (de solo lectura) y «Cartel» (como la «Carátula» de Música). En la ficha del centro no se edita: un solo sitio para editar, como en el resto de la aplicación. Visto / no visto: el botón de la ficha, una orden del menú y un atajo; se filtra en «Atributos».
+- **Inspector, para editar** (V13): una fila por campo, como «Audio» y «Metadatos», con una película o con varias a la vez. Aprovecha lo que ya funciona: las filas editables, «Varios» y el aviso «Edición múltiple», el de los cambios sin aplicar, el tabulador y las listas con sugerencias, como la de «Género». Secciones: «Ficha» (los campos de la obra y, en un episodio, los suyos), «Técnico» (de solo lectura) y «Cartel» (como la «Carátula» de Música). Hay dos títulos (V15): el de la obra, en «Ficha», y el del archivo, en «Metadatos»; los nombres de sus filas, en V10. En la ficha del centro no se edita: un solo sitio para editar, como en el resto de la aplicación. Visto / no visto: el botón de la ficha, una orden del menú y un atajo; se filtra en «Atributos».
 - **Por qué así**, en pocas palabras: la barra izquierda es la navegación, que en Vídeo es lo principal, y todo cuelga de la cuadrícula común; una película se lee mucho más de lo que se edita. El detalle, en [DECISIONES.md](DECISIONES.md) (06/12/2026).
-- **Orden, filtros y colecciones inteligentes** (grupo «Vídeo»): título, año, duración, tipo, género, director, actor, visto, puntuación de la web, resolución, códec, idioma.
+- **Orden, filtros y colecciones inteligentes** (grupo «Vídeo»): título y año (los de la obra; sin obra, los del archivo), duración, tipo, género, director, actor, visto, puntuación de la web, resolución, códec, idioma.
 - **Ventanas**: «Identificar…» y la descarga por lotes.
 
 ### 9.1 Por perfilar (06/12/2026)
@@ -147,7 +172,6 @@ Visto / no visto y los campos de texto de la ficha pasan por el mecanismo de edi
 - **Una lista de títulos junto a la ficha**, como en EMDB: como la tira de fotos del mapa, pero vertical y en forma de lista, dentro del centro y con la misma selección que la cuadrícula. Más adelante (el autor).
 - **La ficha, personalizable** (idea del autor): qué se ve y en qué orden, quizá con plantillas. Por decidir.
 - **Estadísticas y exportar** (`VID 11` y `VID 12`): qué incluyen, dónde se ven y si son solo de Vídeo o comunes a todos los módulos.
-
 ## 10. Obras: cómo se forman y cómo se ven
 
 Acordado con el autor el 16/11/2026. Añadir contenido no cambia: se leen carpetas y entran archivos. **Las obras no las crea el usuario: salen de los archivos.** Con películas de un solo archivo no se nota nada: cada archivo tiene su obra y su ficha, y la palabra «obra» no aparece en la interfaz.
@@ -167,9 +191,10 @@ Cuando la regla se equivoca, se corrige a mano sobre la selección: **«Agrupar 
 
 ### 10.2 Qué muestra la cuadrícula
 
+- **La tarjeta muestra siempre el título de la obra** (V15): el de la película o la serie; en un episodio, «S01E02 · El título del episodio»; en una parte o una versión, detrás, cuál es («Ben-Hur · Parte 1», «… · Montaje del director»; acordado el 07/12/2026), para distinguirlas cuando se ven por separado, con una carpeta elegida. Qué pone una versión sin nombre, en su paso.
 - **En los listados de títulos** («Todos», «Películas», «Series», un género, un director...): **una tarjeta por obra**. Una película es su tarjeta de siempre; una película en dos partes, una tarjeta; una serie, una tarjeta con su cartel y un número («24 episodios»). «Películas» es así la lista de películas, en la cuadrícula o en la vista de lista (`GEN 18`), con una fila por película.
 - **Al entrar en una serie** (doble clic, Intro, o serie ▸ temporada en la barra): sus episodios, una tarjeta por archivo.
-- **En «Carpetas»**: los archivos tal cual, como ahora.
+- **Con una carpeta elegida en «Carpetas»** (la sección de la barra, que solo muestra carpetas): sus archivos, una tarjeta por archivo, sin agrupar, como ahora; cada una con el título de su obra (V15).
 
 No hace falta una cuadrícula nueva: la consulta devuelve **un archivo representante por obra** (el primer episodio, la primera parte) y el recuento. La tarjeta sigue siendo un archivo: la selección, los filtros y las colecciones funcionan igual.
 
@@ -238,7 +263,7 @@ Cada paso deja la aplicación funcionando. Hasta `VID 6` no hace falta internet.
 | Paso | Objetivo |
 |---|---|
 | **VID 3.1** Secciones «Ficha» y «Técnico» del inspector, de solo lectura: lo de la obra y los datos técnicos del archivo (con `VID 6`, «Ficha» se edita) |
-| **VID 3.2** Orden propio: título (el de ordenar), año, duración, resolución |
+| **VID 3.2** Orden propio: título (el de ordenar) y año de la obra, duración, resolución |
 | **VID 3.3** Campos del grupo «Vídeo» en filtros y colecciones inteligentes |
 
 ### Fase VID 4 — Miniaturas
@@ -310,7 +335,7 @@ Pedida por el autor el 06/12/2026: la ficha o una lista de obras, en PDF o simil
 
 ### Decisiones
 
-Tomadas con el autor el 16/11/2026 (V1 a V11) y el 06/12/2026 (V12 a V14); el porqué, en [DECISIONES.md](DECISIONES.md). Lo que queda abierto se cierra en su paso.
+Tomadas con el autor el 16/11/2026 (V1 a V11), el 06/12/2026 (V12 a V14) y el 07/12/2026 (V15); el porqué, en [DECISIONES.md](DECISIONES.md). Lo que queda abierto se cierra en su paso.
 
 | | Qué | Decidido |
 |---|---|---|
@@ -327,5 +352,6 @@ Tomadas con el autor el 16/11/2026 (V1 a V11) y el 06/12/2026 (V12 a V14); el po
 | **V12** | Dónde se lee la ficha | En la vista individual de Vídeo, como un documento: HTML generado desde el tema en un `QTextBrowser`, de solo lectura (§9) |
 | **V13** | Dónde se edita la ficha | Solo en el inspector, una fila por campo, como «Audio»; `VID 8.2` descartado (§9) |
 | **V14** | Funciones añadidas | Estadísticas (`VID 11`), exportar o imprimir (`VID 12`) y las fotos del director y de los actores (`VID 7.5`) (§12) |
+| **V15** | Qué es del archivo y qué de la obra | Cada uno, lo suyo (§2.1): el archivo, su título, su fecha, los datos técnicos y lo personal; la obra, su ficha, con su propio título y su año (del nombre, a mano o de internet). Nada de la obra se copia en `media_items`. Vídeo muestra, ordena y filtra por el título y el año de la obra en todas partes, también con una carpeta elegida (una parte o una versión, con cuál es detrás). La temporada, el número y el título del episodio son de la ficha |
 
 **Abierto**: **V10**, los textos del módulo («Ficha», «Identificar…», «Visto», «Agrupar en una obra»...): se proponen en cada paso. Y lo que se está perfilando, en §9.1.
