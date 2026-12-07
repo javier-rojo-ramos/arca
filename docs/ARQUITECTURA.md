@@ -19,6 +19,7 @@ Principios:
 | Python 3.14 + PySide6 (a través de `qtpy`) | Aplicación y interfaz |
 | SQLite (`sqlite3`) | Catálogo; esquema versionado con migraciones |
 | ExifTool 13.x (programa externo) | Lectura de EXIF, XMP e IPTC de fotos, RAW y HEIC (y vídeo/audio más adelante); vista previa incrustada de los RAW para las miniaturas |
+| ffmpeg y ffprobe (programas externos, en `tools/ffmpeg`) | El fotograma de los vídeos para las miniaturas (desde `VID 4.1`); quizá, los datos técnicos de las películas (`VID 1.1`) |
 | Pillow (+ `defusedxml`) | Miniaturas de las imágenes (decodificar, girar, convertir a sRGB, reducir); también alternativa a ExifTool para metadatos (solo JPEG, PNG, TIFF, WebP, GIF y BMP) |
 | `pillow-heif` (o su versión ligera `pi-heif`) | Decodificar HEIC en las miniaturas (sin ella, los HEIC no tienen miniatura) |
 | `puremagic` | Detección del tipo de archivo por contenido |
@@ -303,9 +304,9 @@ core/
     generator.py                       generate_thumbnails (UN archivo), load_source_image (prueba los orígenes) y THUMBNAIL_VERSION
     full_image.py                      load_full_image: el original a tamaño completo (RAW: su mayor vista previa), derecho y en sRGB como la caché, para la vista individual a 1:1; sin Qt
     registry.py                      ► qué origen lee cada tipo de medio y extensión
-    sources/                           base.py, pillow_source.py, heif_source.py (HEIC), psd_source.py (PSD: su imagen combinada), raw_preview_source.py (RAW, vía ExifTool), audio_cover_source.py (la carátula de las canciones, con mutagen; sin carátula, NoImageError)
+    sources/                           base.py, pillow_source.py, heif_source.py (HEIC), psd_source.py (PSD: su imagen combinada), raw_preview_source.py (RAW, vía ExifTool), audio_cover_source.py (la carátula de las canciones, con mutagen; sin carátula, NoImageError), video_frame_source.py (el fotograma de los vídeos, con ffmpeg; los HDR, con el ajuste de tono)
     job.py                             generate_pending_thumbnails (trabajo) e invalidate_thumbnails (regenerar a demanda)
-    inspect_cli.py                     Diagnóstico: genera miniaturas de archivos reales y las cuenta
+    inspect_cli.py                     Diagnóstico: genera miniaturas de archivos reales y las cuenta (fotos, vídeos y canciones: el tipo, por la extensión)
     _testing.py                        Utilidades solo para las autopruebas de core/thumbnails (perfiles ICC de prueba)
   audio/                             ── Canciones con mutagen (sin Qt ni base de datos; docs/MOD_MUSICA.md) ──
     tag_map.py                       ► TABLA campo ↔ etiqueta (ID3, Vorbis, MP4): TAG_FIELDS (la misma para leer y, desde MUS 6, para escribir), MULTI_VALUE_SEPARATOR («; »)
@@ -332,7 +333,10 @@ core/
     gpx_document.py                    Lector completo del GPX (sin Qt): read_gpx_path (el recorrido en arrays compactos, TrackPath) y read_gpx_document (GpxDocument: tracks, segmentos, puntos, waypoints y lo que no se edita, tal cual)
     profile.py                         Perfil de elevación (sin Qt): build_profile (de un TrackPath: distancia acumulada, altitud tal cual y suavizada, pendiente y hora de cada punto; los totales, los del catálogo), range_stats (un tramo), index_at_distance (el cursor) y drawing_runs (lo que se dibuja, por trozos y reducido por columna de píxeles)
     activities.py                      Actividades de un track (sin Qt): ACTIVITIES (clave en inglés, texto en español), normalize_activity (el traductor de lo que traen los GPX), activity_label
+  video/                             ── Películas y series (sin Qt ni base de datos; docs/MOD_VIDEO.md) ──
+    ffmpeg_runner.py                   FFmpegRunner: busca ffmpeg y ffprobe (FFMPEG_DIR, tools/ffmpeg y, fuera de Windows, el PATH) y los lanza con su ruta completa y un plazo: probe -> VideoProbe (duración, tamaño, proporción del píxel, giro, si es HDR) y extract_frame (un fotograma en PPM: girado, con píxeles cuadrados, reducido y, si es HDR, con el ajuste de tono)
 tools/exiftool/                      ExifTool (no se versiona; ver tools/exiftool/LEEME.txt)
+tools/ffmpeg/                        ffmpeg y ffprobe (no se versionan; hoy, la compilación «full» de gyan.dev)
 scripts/build_ui.py                  Compila ui/*.ui con pyside6-uic y resources/recursos.qrc con pyside6-rcc (genera resources/recursos_rc.py)
 scripts/export_qtbase_es.py          Copia la traducción al español de Qt (qtbase_es.qm) a resources/locales
 scripts/run_selftests.py             Ejecuta de una vez todas las autopruebas que no abren ventana y dice cuáles fallan (docs/PRUEBAS.md)

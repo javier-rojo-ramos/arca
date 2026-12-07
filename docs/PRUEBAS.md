@@ -117,6 +117,10 @@ python -m core.thumbnails.imaging
 python -m core.thumbnails.job
 python -m core.thumbnails.sizes
 python -m core.thumbnails.sources.audio_cover_source          (con mutagen: la portada, sin portada la primera imagen, sin carátula, dañadas, ausente y la escalera de punta a punta)
+python -m core.thumbnails.sources.video_frame_source          (el fotograma: el de `FRAME_POSITION`, hoy el 25 %; sin duración o sin fotograma ahí, el primero; HDR con ajuste de tono y, si falla, sin él; sin ffmpeg; con ffmpeg, vídeos de prueba creados con él: los cuatro tamaños, el HDR y uno dañado)
+
+# core.video
+python -m core.video.ffmpeg_runner                            (la salida de ffprobe, los filtros, dónde se buscan; con ffmpeg, vídeos de prueba creados con él: tamaño, HDR, píxeles de la tele, girado, más allá del final, dañado y plazo; sin él, solo lo demás)
 
 # core.maps
 python -m core.maps.tile_layers                                (capas del mapa: claves, direcciones, teselas válidas; sin red)
@@ -269,6 +273,7 @@ python -m core.metadata.inspect_cli video.mp4 --campos       # lo que se guardar
 python -m core.thumbnails.inspect_cli foto.jpg foto.heic foto.dng --salida C:\Temp\prueba
 python -m core.thumbnails.inspect_cli foto.dng --detalle          # qué vistas previas trae un RAW y cuál se usa
 python -m core.thumbnails.inspect_cli foto.nef --tamanos 160,480
+python -m core.thumbnails.inspect_cli pelicula.mkv movil.mov     # el fotograma de unos vídeos (origen video_frame o video_frame:hdr)
 ```
 
 **Diagnóstico de la cola de la base de datos** (18/11/2026; `GEN 15.4`): las consultas de la interfaz y los trabajos largos comparten los 4 hilos de `db_manager` (cada trabajo ocupa uno mientras dura). En el registro de la sesión (`arca_<pid>.log`) sale cada tarea que esperó **100 ms o más** en la cola: «BD: «nombre» esperó N ms en la cola (X de 4 hilos ocupados al pedirla); duró M ms» (DEBUG), y al cerrar el catálogo o la aplicación, un resumen: «BD: N tareas; esperaron en la cola 100 ms o más: A; 300 ms o más: B; la que más, «nombre», N ms» (INFO). Para medir: durante una carga grande («Regenerar todas las miniaturas», sincronizar o añadir una carpeta grande), moverse por carpetas, colecciones, filtros y el inspector; al cerrar, mirar el resumen. Pocas o ninguna espera de 300 ms o más = la interfaz no espera por falta de hilos (`GEN 15.4` no hace falta todavía); muchas, sobre todo de consultas de la interfaz (no de los trabajos), = conviene hacerlo.

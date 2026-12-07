@@ -1,7 +1,7 @@
 """Herramienta de diagnóstico: genera las miniaturas de unos archivos reales y las cuenta.
 
 Sirve para comprobar, ANTES de conectar nada a la base de datos, que cada formato
-(JPG, PNG, HEIC, DNG, NEF, CR2, CR3, ARW...) se lee bien, se gira como toca, conserva
+(JPG, PNG, HEIC, DNG, NEF, CR2, CR3, ARW..., y los vídeos y las canciones) se lee bien, se gira como toca, conserva
 los colores y da los tamaños esperados. Se ejecuta con archivos de verdad, igual que
 'core.metadata.inspect_cli'.
 
@@ -11,6 +11,7 @@ Uso (desde la raíz del proyecto):
     python -m core.thumbnails.inspect_cli foto.nef --salida C:\\Temp\\prueba_miniaturas
     python -m core.thumbnails.inspect_cli foto.cr3 --tamanos 160,480
     python -m core.thumbnails.inspect_cli foto.dng --detalle
+    python -m core.thumbnails.inspect_cli pelicula.mkv movil.mov
 
 Para cada archivo muestra qué origen entregó la imagen (pillow, heif, raw_preview:...),
 su tamaño, la orientación aplicada y cada miniatura escrita, y deja en la carpeta de
@@ -18,10 +19,16 @@ salida una caché igual que la de un catálogo ('cache/photo/160/0/1.jpg'...) m�
 'indice.txt' que dice qué número corresponde a cada archivo. Abre las imágenes de esa
 carpeta para revisarlas a ojo (sobre todo: ¿está girada bien una foto vertical?).
 
+El tipo de medio (foto, vídeo, canción) sale de la extensión, como en el catálogo
+('MediaTypeDetector'); un archivo de un tipo sin miniaturas, como foto.
+
 No modifica ningún archivo original: solo lee.
+
+1.1.0 El tipo de medio, por la extensión: también los vídeos (su fotograma, VID 4.1) y
+      las canciones (su carátula). Antes, todo como foto.
 """
 
-__version__ = "1.0.1"
+__version__ = "1.1.0"
 __all__ = ["main"]
 
 # Librerías estándar
@@ -34,6 +41,7 @@ from pathlib import Path
 from loguru import logger
 
 # Módulos del proyecto
+from core.catalog.media_detector import MediaTypeDetector
 from core.catalog.media_types import MediaType
 from core.metadata.exiftool_runner import ExifToolError, ExifToolRunner
 from core.thumbnails.cache import ThumbnailCache
@@ -99,12 +107,16 @@ def main(argv: list[str] | None = None) -> int:
     cache = ThumbnailCache(output)
     print(f"Carpeta de salida: {output}\n")
 
+    detector = MediaTypeDetector()
     index_lines: list[str] = []
     failures = 0
     for number, path in enumerate(args.files, start=1):
         index_lines.append(f"{number}\t{path}")
         print(f"=== {number}. {path.name} ===")
-        request = ThumbnailRequest(number, MediaType.PHOTO, path)
+        media_type = detector.detect(path)
+        if media_type not in (MediaType.VIDEO, MediaType.AUDIO):
+            media_type = MediaType.PHOTO
+        request = ThumbnailRequest(number, media_type, path)
         try:
             result = generate_thumbnails(request, cache, registry, sizes)
         except FileNotFoundError:

@@ -8,6 +8,7 @@
 
 ### Añadido
 
+- Los vídeos tienen miniatura, en Imágenes y en Vídeos: un fotograma del propio vídeo (los verticales, de pie, y los HDR, con su color), que también se ve en grande en la vista individual. En Vídeos, hasta que la película tenga cartel. Hace falta `ffmpeg` en la carpeta `tools/ffmpeg`; sin él, cada vídeo avisa de cómo instalarlo (07/12/2026).
 - Un catálogo solo se puede abrir en una instancia del programa a la vez: en otra, avisa «Este catálogo ya está abierto en otra instancia del programa.» (03/12/2026).
 - Opciones > Catálogo: el resumen del catálogo abierto (cuándo se creó, sus ubicaciones, los archivos y lo que ocupan por biblioteca, los ausentes y lo que ocupa el propio catálogo) y el botón «Mostrar en el Explorador» (01/12/2026).
 

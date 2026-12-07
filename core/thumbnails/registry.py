@@ -10,12 +10,13 @@ Para cada archivo se obtiene una CADENA de orígenes (los que coinciden en tipo 
 y extensión, en el orden en que se registraron) y se prueban uno tras otro hasta que
 uno entrega la imagen. Así un formato puede tener un origen rápido y otro de respaldo.
 
+1.3.0 Los vídeos: un fotograma, con ffmpeg ('VideoFrameSource'; VID 4.1).
 1.2.1 Docstring de 'default_registry': en Windows, ExifTool no se busca en el PATH.
 1.2.0 Las carátulas de las canciones ('AudioCoverSource', con mutagen; MUS 3.1).
 1.1.0 Los PSD de Photoshop ('PsdSource').
 """
 
-__version__ = "1.2.1"
+__version__ = "1.3.0"
 __all__ = ["SourceRegistry", "default_registry"]
 
 # Librerías estándar
@@ -33,6 +34,7 @@ from core.thumbnails.sources.heif_source import HeifSource
 from core.thumbnails.sources.pillow_source import PillowSource
 from core.thumbnails.sources.psd_source import PsdSource
 from core.thumbnails.sources.raw_preview_source import RawPreviewSource
+from core.thumbnails.sources.video_frame_source import VideoFrameSource
 
 
 class SourceRegistry:
@@ -76,7 +78,7 @@ class SourceRegistry:
 def default_registry(runner: ExifToolRunner | None = None) -> SourceRegistry:
     """Crea el registro con todos los orígenes disponibles.
 
-    Los orígenes que dependen de algo que no está instalado (pillow-heif, ExifTool)
+    Los orígenes que dependen de algo que no está instalado (pillow-heif, ExifTool, ffmpeg)
     se avisan una vez en el registro de la aplicación; los archivos que los necesitan
     quedarán sin miniatura, con un mensaje que explica el motivo.
 
@@ -108,8 +110,10 @@ def default_registry(runner: ExifToolRunner | None = None) -> SourceRegistry:
     # --- Canciones: la carátula incrustada (necesita mutagen) ---
     registry.register(AudioCoverSource())  # MP3, M4A, FLAC, Ogg, Opus
 
-    # --- Pendiente: se registrará aquí, p. ej.
-    #     registry.register(VideoPosterSource())        # póster descargado o marcador de posición
+    # --- Vídeos: un fotograma, con ffmpeg ('tools/ffmpeg'). Se registra aunque no esté:
+    # así cada vídeo dice cómo instalarlo, como un HEIC sin pillow-heif ---
+    # (el cartel de la obra, VID 4.2, irá ANTES: se prueba primero)
+    registry.register(VideoFrameSource())  # MP4, MKV, MOV, AVI...
 
     for source in registry:
         if not source.is_available():

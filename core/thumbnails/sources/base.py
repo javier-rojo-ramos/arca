@@ -8,7 +8,8 @@ obtener LA IMAGEN de la que se sacarán las miniaturas de un elemento del catál
     - un RAW                           -> la vista previa que lleva incrustada
                                           (RawPreviewSource, con ExifTool)
     - una canción                      -> la carátula incrustada (AudioCoverSource)
-    - (futuro) una película            -> el póster descargado o un marcador de posición
+    - un vídeo                         -> un fotograma, con ffmpeg (VideoFrameSource);
+                                          (futuro, VID 4.2) antes, el cartel de su obra
 
 El origen NO reduce, ni cambia de espacio de color, ni guarda nada: eso es común a
 todos y lo hace 'generator.py'. Solo tiene que devolver una 'LoadedImage' ya DERECHA
@@ -16,11 +17,12 @@ todos y lo hace 'generator.py'. Solo tiene que devolver una 'LoadedImage' ya DER
 
 Cómo añadir un formato o un tipo de medio nuevo: ver 'core/thumbnails/LEEME.md'.
 
+1.1.1 Solo el docstring: los vídeos, con su fotograma (VID 4.1).
 1.1.0 'NoImageError': el archivo no trae ninguna imagen (una canción sin carátula); no es un
       error y su tarjeta lleva el marcador (MUS 3.1).
 """
 
-__version__ = "1.1.0"
+__version__ = "1.1.1"
 __all__ = [
     "LoadedImage",
     "NoImageError",

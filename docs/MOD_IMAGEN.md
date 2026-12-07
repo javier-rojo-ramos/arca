@@ -20,7 +20,7 @@
 | Clasificación, guardada en los archivos | Hecho y verificado |
 | Palabras clave: leer, asignar, gestionar el árbol | Hecho y verificado |
 | Metadatos: lectura con ExifTool y edición (título, pie, creador, copyright, ubicación, GPS) | Hecho y verificado con JPEG, HEIC y DNG; el tamaño y el objetivo de RAW de 11 marcas (también un NEF vertical), comparados con Lightroom el 21/11/2026 (`IMG 2`, terminada: [FORMATOS.md](FORMATOS.md)) |
-| Miniaturas (cuatro tamaños) | Hecho y verificado; las de los vídeos, pendientes (`VID 4.1`) |
+| Miniaturas (cuatro tamaños) | Hecho y verificado; las de los vídeos (su fotograma, `VID 4.1`), hechas y verificadas el 07/12/2026 |
 | Perfil de tarjeta, reconocimiento facial, ubicar por la hora con un GPX | Pendiente (`GEN 16` e `IMG 1`, `IMG 3`, `TRK 8`) |
 
 ---
@@ -104,7 +104,7 @@ Solo se escribe lo cambiado, en segundo plano, comprobando lo escrito; al releer
 
 ## 8. Miniaturas (`core/thumbnails/`)
 
-Cuatro tamaños (160, 480, 1200 y 2560 px de lado largo), en la caché del catálogo; orígenes por formato (`sources/`: Pillow, HEIF, PSD (su imagen combinada; desde el 19/11/2026) y la vista previa incrustada de los RAW, con ExifTool); `THUMBNAIL_VERSION` 2. Se generan en segundo plano tras leer los metadatos. Detalle: [MINIATURAS.md](MINIATURAS.md) y [core/thumbnails/LEEME.md](../core/thumbnails/LEEME.md). Los vídeos no tienen miniatura todavía: la tarjeta dibuja el marcador con la duración.
+Cuatro tamaños (160, 480, 1200 y 2560 px de lado largo), en la caché del catálogo; orígenes por formato (`sources/`: Pillow, HEIF, PSD (su imagen combinada; desde el 19/11/2026) y la vista previa incrustada de los RAW, con ExifTool; los vídeos, un fotograma, con `ffmpeg`); `THUMBNAIL_VERSION` 2. Se generan en segundo plano tras leer los metadatos. Detalle: [MINIATURAS.md](MINIATURAS.md) y [core/thumbnails/LEEME.md](../core/thumbnails/LEEME.md). Los vídeos (desde el 07/12/2026, `VID 4.1`): su fotograma, el del 25 % de la duración (los HDR del iPhone, pasados a SDR), con la duración encima; en la vista individual, el fotograma, sin 1:1. Sin icono encima: no hace falta (el autor, al verlas, 07/12/2026).
 
 ## 9. Lo verificado y lo que no
 
@@ -137,7 +137,7 @@ Lo que falta del módulo, con los códigos de [PENDIENTE.md](PENDIENTE.md) (ahí
 | `GEN 7` | Guardar el filtro activo como colección inteligente |
 | `GEN 16` | Perfil de tarjeta, común a todos los módulos |
 | `GEN 8` | Sección «Ubicación» del inspector con el mapa; el rumbo de la foto en el mapa |
-| `VID 4.1` | Fotograma de los vídeos con `ffmpeg`: da miniatura también a los vídeos de Imagen |
+| `VID 4.1` | Fotograma de los vídeos con `ffmpeg`, también de los de Imagen: **hecho** y verificado el 07/12/2026 |
 | `TRK 8` | Ubicar fotos por la hora con un GPX; las fotos de una ruta |
 
 ### Mejoras menores que tocan a Imagen

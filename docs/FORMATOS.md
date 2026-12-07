@@ -6,7 +6,7 @@
 **Columnas**
 
 - **Se cataloga**: si el archivo entra al añadir su carpeta. En una carpeta declarada («¿Qué contiene esta carpeta?»), solo entran los tipos de esa biblioteca ([MOD_CATALOGO.md](MOD_CATALOGO.md)).
-- **Miniatura**: *Sí*, o *genérica* (el icono de su tipo; en los vídeos, con la duración). Lo que tiene miniatura se ve también en la vista individual y a 1:1.
+- **Miniatura**: *Sí*, o *genérica* (el icono de su tipo). Lo que tiene miniatura se ve también en la vista individual (las fotos, también a 1:1).
 - **Metadatos**: si se leen del archivo (fechas, cámara, medidas, GPS...).
 - **Datos del usuario**: dónde se guardan, además de en el catálogo, la valoración, la marca, el color y las palabras clave (y, en Imagen, lo editado en el inspector): **XMP en el archivo**, un **`.xmp` al lado** (sidecar, como Lightroom con los RAW) o el **`.arca.json`** de la carpeta. Reglas: [core/userdata/LEEME.md](../core/userdata/LEEME.md).
 
@@ -35,12 +35,12 @@ Los vídeos de cámara o de móvil van a Imagen; las películas y las series, a 
 
 | Formatos | Se cataloga | Miniatura | Metadatos | Datos del usuario |
 |---|---|---|---|---|
-| MP4, M4V, MOV, AVI, MKV, WMV, MPG, MPEG, WebM | Sí | Genérica, con la duración | Sí (ExifTool: fecha, duración, medidas, cámara, GPS) | `.arca.json` |
-| 3GP | Sí, como vídeo en Windows ‡ | Genérica, con la duración | Sí | `.arca.json` |
-| MTS, M2TS (videocámara) | Sí (van a Imagen) | Genérica, con la duración | Sí | `.arca.json` |
+| MP4, M4V, MOV, AVI, MKV, WMV, MPG, MPEG, WebM | Sí | Un fotograma, con la duración | Sí (ExifTool: fecha, duración, medidas, cámara, GPS) | `.arca.json` |
+| 3GP | Sí, como vídeo en Windows ‡ | Un fotograma, con la duración | Sí | `.arca.json` |
+| MTS, M2TS (videocámara) | Sí (van a Imagen) | Un fotograma, con la duración | Sí | `.arca.json` |
 | FLV, VOB, TS, INSV y LRV (Insta360) | No (Windows toma `.ts` por TypeScript) | — | — | — |
 
-Los vídeos con GPS salen en el mapa. El fotograma como miniatura, en `VID 4`.
+Los vídeos con GPS salen en el mapa. La miniatura es un fotograma, el del 25 % de la duración, sacado con `ffmpeg` (en `tools/ffmpeg`); los HDR, pasados a SDR ([MINIATURAS.md](MINIATURAS.md)). Sin `ffmpeg`, cada vídeo queda con un error que dice cómo instalarlo. El cartel de la película, en `VID 4.2`.
 
 ## Música
 
@@ -109,6 +109,7 @@ Al día el 21/11/2026 (los archivos de prueba, en «3 Fotos/Pruebas de formatos�
 | Vídeo: MOV de una réflex Nikon (D3100) | Sí | Sí (`.arca.json`) | La hora, de su nota del fabricante (la de QuickTime es la local); el objetivo, con sus números, como en las fotos («18.0-55.0 mm f/3.5-5.6») |
 | Vídeo: AVI de compactas (Canon, Ricoh) | Sí | Sí (`.arca.json`) | La fecha, de `RIFF:DateTimeOriginal`; van a Imagen por ella |
 | Vídeo: película MKV | Sí, sin el códec (`VID 1.1`) | Sí (`.arca.json`) | Va a Vídeo; la fecha, la del archivo |
+| Vídeo: su fotograma (la miniatura) | Sí | — | Los 136 vídeos del catálogo de prueba, sin errores (07/12/2026, `VID 4.1`): MKV 4K HDR en AV1 y de 1080p HDR en HEVC, AVI (MPEG-4 y MJPEG), MP4 de la televisión (píxeles no cuadrados) y MOV y MP4 del iPhone (verticales; HLG con Dolby Vision): con su color, de pie y con su proporción |
 | GPX | Sí | Sí (`.arca.json`) | |
 | Audio: MP3 (CBR y VBR), M4A (AAC LC), FLAC y Ogg Vorbis | Sí (las 75 canciones del autor, comparadas con Mp3tag el 25/11/2026) | Sí (`.arca.json`) | Los títulos, artistas, álbumes, años, pistas, géneros, duraciones y tasas de bits, como Mp3tag; en Ogg Vorbis, la tasa media (mutagen da la nominal: [TRAMPAS.md](TRAMPAS.md)). Sin probar: Opus, WAV, AIFF, ALAC |
 

@@ -21,7 +21,8 @@ core/thumbnails/
 │   ├── heif_source.py     HEIC / HEIF   (necesita pillow-heif o pi-heif)
 │   ├── psd_source.py      PSD de Photoshop (su imagen combinada, con Pillow; ni PSB ni 16 bits)
 │   ├── raw_preview_source.py  DNG, NEF, CR2, CR3, ARW... (vista previa incrustada, vía ExifTool)
-│   └── audio_cover_source.py  Canciones: su carátula incrustada, con mutagen (sin carátula: NoImageError)
+│   ├── audio_cover_source.py  Canciones: su carátula incrustada, con mutagen (sin carátula: NoImageError)
+│   └── video_frame_source.py  Vídeos: un fotograma, con ffmpeg (core/video/ffmpeg_runner.py; sin ffmpeg: UnsupportedSourceError)
 ├── inspect_cli.py         Diagnóstico: genera miniaturas de archivos reales y las cuenta
 └── _testing.py            Solo para las autopruebas
 ```
@@ -121,9 +122,11 @@ la vista previa incrustada y después un origen que revele el RAW con LibRaw (ra
 
 Igual que la anterior, con dos diferencias: el origen declara `media_type = MediaType.AUDIO` (o
 `VIDEO`) y `extensions = None` si no depende de la extensión; y la caché ya sabe guardarlo, porque la
-carpeta `cache/<tipo>/` sale del tipo de medio (`ThumbnailCache.path_for`). Ejemplo hecho:
-`sources/audio_cover_source.py` (la carátula de las canciones, con mutagen; MUS 3.1). El de vídeo
-buscará el póster en `media_assets/posters/`. Si el archivo no trae imagen, el origen lanza
+carpeta `cache/<tipo>/` sale del tipo de medio (`ThumbnailCache.path_for`). Ejemplos hechos:
+`sources/audio_cover_source.py` (la carátula de las canciones, con mutagen; MUS 3.1) y
+`sources/video_frame_source.py` (un fotograma de los vídeos, con ffmpeg, que se lanza desde
+`core/video/ffmpeg_runner.py`; VID 4.1). El cartel de las películas (VID 4.2) leerá el original
+de `media_assets/posters/` y se registrará ANTES que el fotograma. Si el archivo no trae imagen, el origen lanza
 `NoImageError` (no es un error: estado 2 sin fila en `scan_errors`, y la tarjeta lleva el
 marcador). La cuadrícula no necesita nada más: el delegado decide el marcador solo por el estado
 de la miniatura (desde el 05/12/2026, AUD 5.2), así que la tarjeta del tipo nuevo enseña su
@@ -142,9 +145,10 @@ generar el de 2560 solo a demanda), quitarlo de esa tupla.
 | Pillow | Todo lo anterior | ya instalada |
 | pillow-heif **o** pi-heif | HEIC / HEIF. `pi-heif` es la versión solo-decodificar con licencia más permisiva | `pip install pillow-heif` |
 | ExifTool | Vista previa de los RAW | ya instalado (`tools/exiftool`) |
+| ffmpeg y ffprobe | El fotograma de los vídeos | en `tools/ffmpeg` (en Windows, la compilación «full» de gyan.dev: con AV1 y el ajuste de tono de los HDR); en macOS y Linux vale también el del sistema |
 
 Sin pillow-heif, los HEIC fallan con un mensaje que lo explica y se generan solos cuando se
-instale. Sin ExifTool pasa lo mismo con los RAW. Al empaquetar con PyInstaller hay que incluir
+instale. Sin ExifTool pasa lo mismo con los RAW, y sin ffmpeg, con los vídeos. Al empaquetar con PyInstaller hay que incluir
 los datos de pillow-heif (`--collect-all pillow_heif`).
 
 ## Diagnóstico
@@ -152,6 +156,7 @@ los datos de pillow-heif (`--collect-all pillow_heif`).
 ```
 python -m core.thumbnails.inspect_cli foto.jpg foto.heic foto.dng
 python -m core.thumbnails.inspect_cli foto.nef --salida C:\Temp\prueba --tamanos 160,480
+python -m core.thumbnails.inspect_cli pelicula.mkv movil.mov
 ```
 
 Con `--detalle` muestra además, para un RAW, qué vistas previas trae y cuál se usa. Muestra qué origen se usó, los

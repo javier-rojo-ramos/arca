@@ -27,7 +27,7 @@ Contenido de una tarjeta, de arriba abajo:
           en la selección rápida  -> círculo blanco (siempre visible, como la marca)
           fuera de ella           -> nada; con el ratón encima, un círculo gris claro
     - Si NO tiene la miniatura hecha (su estado no es 1: los tipos que aún no generan
-      miniaturas, como el vídeo, el libro y el track, y las fotos y las canciones cuya
+      miniaturas, como el libro y el track, y las fotos, los vídeos y las canciones cuya
       miniatura está pendiente de generar o falló), un MARCADOR dibujado aquí mismo, con
       la proporción típica de su tipo y un dibujo sencillo (sin archivos ni iconos del
       .qrc). Qué tipos tienen miniatura lo decide 'core' (sus orígenes registrados), no
@@ -73,6 +73,7 @@ las seleccionadas (el valor nuevo se decide con la tarjeta pulsada). Si no está
 seleccionada, solo cambia ella. La chincheta no cambia nada: solo avisa. Con Ctrl, Alt o
 Meta, el clic solo selecciona (como en cualquier otro punto de la tarjeta).
 
+2.24.2 Solo comentarios: los vídeos ya tienen miniatura (su fotograma, VID 4.1).
 2.24.1 Las filas a las que se aplica un clic en una tarjeta (estrellas, marca, selección
        rápida), con 'grid_selection.selected_rows' (por tramos: más rápido con miles
        elegidas). Nada cambia (AUD 4.1).
@@ -130,7 +131,7 @@ Meta, el clic solo selecciona (como en cualquier otro punto de la tarjeta).
       disponible pasa a la esquina superior izquierda.
 """
 
-__version__ = "2.24.1"
+__version__ = "2.24.2"
 __all__ = ["ThumbnailsDelegate"]
 
 # Librerías estándar
@@ -362,7 +363,7 @@ class ThumbnailsDelegate(QStyledItemDelegate):
 
         Sin la imagen cargada y con la miniatura sin hacer (estado distinto de 1): pendiente
         de generar, con un fallo (una canción sin carátula, también) o de un tipo que no
-        genera miniaturas (hoy, vídeos, libros y tracks: 'core' nunca les pone el 1). Una
+        genera miniaturas (hoy, libros y tracks: 'core' nunca les pone el 1). Una
         tarjeta cuya miniatura YA EXISTE y aún se está leyendo de la caché NO lleva
         marcador: aparecerá enseguida, y el dibujo parpadearía al desplazarse. Por eso no
         hace falta saber aquí qué tipos tienen miniatura: un tipo nuevo sale solo.
