@@ -20,6 +20,7 @@ El controlador principal solo lo crea:
         on_error=self._on_grid_save_error,
     )
 
+1.0.2 La autoprueba, con la firma de 'set_work_kind_values' de nuevo sin None (VID 3.4a).
 1.0.1 La autoprueba, con la firma nueva de 'set_work_kind_values' (admite None).
 1.0.0 Primera versión (08/12/2026; docs/MOD_VIDEO.md, paso VID 2.3).
 
@@ -27,7 +28,7 @@ Prueba rápida (desde la raíz del proyecto; sin ventana):
     python -m controllers.video_work_actions
 """
 
-__version__ = "1.0.1"
+__version__ = "1.0.2"
 __all__ = ["NOTHING_CHANGED_TEXT", "VideoWorkActions", "kind_changed_text"]
 
 # Librerías estándar
@@ -161,9 +162,9 @@ if __name__ == "__main__":
         """Apunta lo que recibe 'set_work_kind_values' (con su firma)."""
 
         def __init__(self) -> None:
-            self.received: list[dict[int, str | None]] = []
+            self.received: list[dict[int, str]] = []
 
-        def set_work_kind_values(self, changes: dict[int, str | None]) -> None:
+        def set_work_kind_values(self, changes: dict[int, str]) -> None:
             self.received.append(dict(changes))
 
     conn = sqlite3.connect(":memory:")

@@ -38,6 +38,7 @@ disco) y la tecla F2. Solo emite 'rename_requested' con los 'id'; con más de un
 la ofrece desactivada (el renombrado múltiple llegará después) y quien la atiende
 ('controllers/file_actions.py') avisa.
 
+1.8.1 El tipo, del 'FileWork' de cada fila ('work'; VID 3.4a). Nada cambia.
 1.8.0 Submenú "Tipo de vídeo" ('work_kind_change_requested', VID 2.3).
 1.7.1 Las filas elegidas, con 'grid_selection.selected_rows' (por tramos: más rápido
       con miles elegidas). Nada cambia (AUD 4.1).
@@ -52,7 +53,7 @@ la ofrece desactivada (el renombrado múltiple llegará después) y quien la ati
 1.1.0 Colecciones: añadir a una colección, quitar de la colección (menú y tecla Supr).
 """
 
-__version__ = "1.8.0"
+__version__ = "1.8.1"
 __all__ = ["GridActions"]
 
 # Librerías de terceros (Qt)
@@ -355,7 +356,8 @@ class GridActions(QObject):
         """Submenú "Tipo de vídeo": el tipo de la obra, con el actual marcado (✓) si todo lo
         seleccionado tiene el mismo. Solo si todo lo seleccionado es un vídeo con obra: el
         tipo es de la obra (cambiarlo en un episodio cambia su serie entera)."""
-        kinds = set(self._model.field_values("work_kind", rows))
+        works = self._model.field_values("work", rows)
+        kinds = {work.kind if work is not None else None for work in works}
         if not kinds or None in kinds:
             return
         current = next(iter(kinds)) if len(kinds) == 1 else None

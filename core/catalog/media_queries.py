@@ -29,6 +29,9 @@ solo la mitad del trabajo: 'update_user_field' deja además el elemento PENDIENT
 archivo, en su sidecar XMP o en el archivo de carpeta, para que sobreviva a recrear el
 catálogo.
 
+2.10.0 'fetch_grid_rows' trae 'work', la obra de los vídeos que tienen una (un
+       'video_works.FileWork'), en lugar de 'work_kind' (VID 3.4a): la consulta solo
+       busca su 'id' y, después, otra lee esas obras.
 2.9.0 'fetch_grid_rows' trae 'work_kind': el tipo de la obra de los vídeos que tienen una
       (submenú «Tipo de vídeo», VID 2.3). Solo se busca en las filas de tipo vídeo.
 2.8.1 Fuera 'USER_FIELDS', sin uso (docs/AUDITORIA.md, AUD 6.1).
@@ -72,7 +75,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.media_queries
 """
 
-__version__ = "2.9.0"
+__version__ = "2.10.0"
 # ruff: noqa: RUF022
 __all__ = [
     "AVAILABLE",
@@ -107,6 +110,7 @@ from core.catalog.grid_source import ALL_ITEMS, GridSource, SourceKind
 from core.catalog.keywords import KEYWORD_MEDIA_SQL
 from core.catalog.media_types import MediaType
 from core.catalog.smart_rules import RuleSet, rules_to_sql
+from core.catalog.video_works import fetch_file_works
 from core.userdata.editable_fields import (
     applies_sql,
     bits_for,
@@ -299,10 +303,9 @@ def fetch_grid_rows(
                    CASE WHEN m.media_type = '{MediaType.TRACK.value}'
                         THEN (SELECT d.overview FROM track_details AS d WHERE d.media_id = m.id)
                    END,
-                   -- El tipo de la obra, solo de los vídeos (NULL = sin obra)
+                   -- Si tiene obra, solo de los vídeos (sus datos, después, de una vez)
                    CASE WHEN m.media_type = '{MediaType.VIDEO.value}'
-                        THEN (SELECT w.kind FROM video_details AS d
-                                JOIN video_works AS w ON w.id = d.work_id
+                        THEN (SELECT d.work_id IS NOT NULL FROM video_details AS d
                                WHERE d.media_id = m.id)
                    END
               FROM media_items AS m
@@ -314,9 +317,17 @@ def fetch_grid_rows(
     keys = (
         "id", "media_type", "file_name", "rating", "flag", "color_label",
         "thumbnail_status", "in_quick_selection", "library", "library_manual", "duration",
-        "has_location", "availability", "track_overview", "work_kind",
+        "has_location", "availability", "track_overview", "work",
     )  # fmt: skip
-    return [dict(zip(keys, row, strict=True)) for row in rows]
+    result = [dict(zip(keys, row, strict=True)) for row in rows]
+    # La obra de los vídeos que tienen una ('FileWork'; None el resto). Otra consulta, solo
+    # con ellos: unir las tablas en cada fila costaba casi el doble (15 386 filas, 21 ms
+    # frente a 12; VID 3.4a)
+    with_work = [row["id"] for row in result if row["work"]]
+    works = fetch_file_works(conn, with_work) if with_work else {}
+    for row in result:
+        row["work"] = works.get(row["id"])
+    return result
 
 
 def count_grid_items(
@@ -664,7 +675,7 @@ if __name__ == "__main__":
     assert set(rows[0]) == {
         "id", "media_type", "file_name", "rating", "flag", "color_label", "thumbnail_status",
         "in_quick_selection", "library", "library_manual", "duration", "has_location",
-        "availability", "track_overview", "work_kind",
+        "availability", "track_overview", "work",
     }  # fmt: skip
     # Sin coordenadas (las filas de prueba no tienen): sin ubicación
     assert {r["has_location"] for r in rows} == {0}
@@ -678,14 +689,15 @@ if __name__ == "__main__":
     assert with_outline[probe] == "abc" and set(with_outline.values()) == {"abc", None}
     db.execute("UPDATE media_items SET media_type = ? WHERE id = ?", (rows[0]["media_type"], probe))
     db.execute("DELETE FROM track_details WHERE media_id = ?", (probe,))
-    # El tipo de la obra, solo en los vídeos que tienen una (VID 2.3)
-    assert {r["work_kind"] for r in rows} == {None}
+    # La obra, solo en los vídeos que tienen una (VID 3.4a)
+    assert {r["work"] for r in rows} == {None}
     work = db.execute("INSERT INTO video_works(kind, title) VALUES ('documentary', 'x')").lastrowid
     db.execute("INSERT INTO video_details(media_id, work_id) VALUES (?, ?)", (probe, work))
-    assert {r["work_kind"] for r in fetch_grid_rows(db)} == {None}  # no es un vídeo
+    assert {r["work"] for r in fetch_grid_rows(db)} == {None}  # no es un vídeo
     db.execute("UPDATE media_items SET media_type = 'video' WHERE id = ?", (probe,))
-    with_kind = {r["id"]: r["work_kind"] for r in fetch_grid_rows(db)}
-    assert with_kind[probe] == "documentary" and set(with_kind.values()) == {"documentary", None}
+    with_work = {r["id"]: r["work"] for r in fetch_grid_rows(db)}
+    assert (with_work[probe].kind, with_work[probe].title) == ("documentary", "x")
+    assert sum(work is not None for work in with_work.values()) == 1
     db.execute("UPDATE media_items SET media_type = ? WHERE id = ?", (rows[0]["media_type"], probe))
     db.execute("DELETE FROM video_details WHERE media_id = ?", (probe,))
     db.execute("DELETE FROM video_works")

@@ -56,6 +56,7 @@ Uso:
     result.classified, result.works.summary()
     change = set_library_and_link(conn, ids, "image")    # menú «Biblioteca»: LibraryChange
     changes = set_work_kind(conn, ids, "documentary")    # menú «Tipo de vídeo»
+    works = fetch_file_works(conn, ids)          # la obra de cada archivo (la cuadrícula)
     delete_orphan_works(conn)                    # tras quitar archivos del catálogo
     plan_links(pending, linked)                  # solo las reglas, sin base de datos
 
@@ -63,6 +64,9 @@ Diagnóstico (solo lee: los nombres de una carpeta o un catálogo, en solo lectu
     python -m core.catalog.video_works "D:\\VIDEOS"            # cómo se agruparían sus vídeos
     python -m core.catalog.video_works "...\\catalogo.db"      # las obras de un catálogo
 
+1.4.0 'FileWork' y 'fetch_file_works': la obra de cada archivo, con lo suyo en ella (las
+      filas de la cuadrícula la traen: VID 3.4a); 'LibraryChange.works' (la obra entera)
+      en lugar de 'work_kinds' (solo su tipo).
 1.3.0 'set_library_and_link' devuelve un 'LibraryChange': lo de 'set_library' y el tipo de
       la obra de esos vídeos (None = sin obra), para poner al día las tarjetas cargadas (el
       menú «Tipo de vídeo» no se enteraba del cambio de biblioteca; 08/12/2026).
@@ -77,9 +81,10 @@ Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.video_works
 """
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 __all__ = [
     "EDITED_KIND",
+    "FileWork",
     "LibraryChange",
     "LinkedFile",
     "PlannedWork",
@@ -88,6 +93,7 @@ __all__ = [
     "WorksUpdate",
     "classify_and_link_videos",
     "delete_orphan_works",
+    "fetch_file_works",
     "plan_links",
     "refresh_video_works",
     "set_library_and_link",
@@ -181,13 +187,44 @@ class WorksUpdate:
 
 
 @dataclass(frozen=True, slots=True)
+class FileWork:
+    """La obra de un archivo, con lo suyo en ella: lo que la cuadrícula necesita de la obra
+    (el menú «Tipo de vídeo», el texto de la tarjeta, VID 3.4b; y, para agrupar por obra,
+    VID 3.5, su 'id'). Lo de la obra es común a todos sus archivos; lo demás, de cada uno.
+
+    Attributes:
+        work_id: 'video_works.id'.
+        kind: Su tipo ('core/video/kinds.py').
+        title: Su título (el de la obra, no el del archivo: V15).
+        year: Su año, si se sabe.
+        season: La temporada del archivo, si es un episodio (0 = especiales).
+        episode: Su (primer) episodio.
+        episode_end: Su último episodio, si son varios ('S01E01E02').
+        episode_title: El título del episodio.
+        part: Su parte («CD1», «Parte 2»).
+        edition: Su versión («4K HDR»).
+    """
+
+    work_id: int
+    kind: str
+    title: str
+    year: int | None = None
+    season: int | None = None
+    episode: int | None = None
+    episode_end: int | None = None
+    episode_title: str | None = None
+    part: int | None = None
+    edition: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class LibraryChange:
     """Lo que ha hecho 'set_library_and_link': para poner al día las tarjetas cargadas."""
 
     # Lo de 'set_library': 'id' -> (biblioteca nueva o None, 1 si es manual)
     libraries: dict[int, tuple[str | None, int]]
-    # El tipo de la obra de esos mismos vídeos, ya puestas al día las obras (None = sin obra)
-    work_kinds: dict[int, str | None]
+    # La obra de esos mismos vídeos, ya puestas al día las obras (None = sin obra)
+    works: dict[int, FileWork | None]
 
 
 @dataclass(frozen=True, slots=True)
@@ -446,9 +483,9 @@ def set_library_and_link(
     quizá no llegue. No hace 'commit'.
 
     Returns:
-        Lo que ha cambiado: la biblioteca (lo de 'set_library') y el tipo de la obra de esos
-        vídeos, que también cambia (entran en una obra o salen de ella): las tarjetas
-        cargadas lo necesitan para el menú «Tipo de vídeo».
+        Lo que ha cambiado: la biblioteca (lo de 'set_library') y la obra de esos vídeos,
+        que también cambia (entran en una obra o salen de ella): las tarjetas cargadas la
+        necesitan (el menú «Tipo de vídeo»).
     """
     changed = set_library(conn, media_ids, library)
     if not changed:
@@ -456,23 +493,32 @@ def set_library_and_link(
     update = refresh_video_works(conn)
     if update:
         logger.info(f"Obras de Vídeo (biblioteca cambiada a mano): {update.summary()}")
-    return LibraryChange(changed, _work_kinds(conn, list(changed)))
+    ids = list(changed)
+    works = fetch_file_works(conn, ids)
+    return LibraryChange(changed, {media_id: works.get(media_id) for media_id in ids})
 
 
-def _work_kinds(conn: sqlite3.Connection, media_ids: Sequence[int]) -> dict[int, str | None]:
-    """El tipo de la obra de cada uno de esos archivos (None = sin obra)."""
-    kinds: dict[int, str | None] = dict.fromkeys(media_ids)
-    for start in range(0, len(media_ids), _CHUNK):
-        chunk = media_ids[start : start + _CHUNK]
+def fetch_file_works(conn: sqlite3.Connection, media_ids: Sequence[int]) -> dict[int, FileWork]:
+    """La obra de cada uno de esos archivos ('FileWork'); los que no tienen, no salen.
+
+    Por lotes de 'id' y solo de esos archivos: 'media_queries.fetch_grid_rows' se la pide para
+    los vídeos de la cuadrícula que tienen obra (más rápido que unir las tablas en cada fila).
+    """
+    ids = [int(media_id) for media_id in media_ids]
+    works: dict[int, FileWork] = {}
+    for start in range(0, len(ids), _CHUNK):
+        chunk = ids[start : start + _CHUNK]
         marks = ",".join("?" * len(chunk))
-        for media_id, kind in conn.execute(
-            f"""SELECT d.media_id, w.kind FROM video_details AS d
-                  JOIN video_works AS w ON w.id = d.work_id
+        for media_id, *columns in conn.execute(
+            f"""SELECT d.media_id, w.id, w.kind, w.title, w.year, d.season_number,
+                       d.episode_number, d.episode_end, d.episode_title, d.part_number,
+                       d.edition
+                  FROM video_details AS d JOIN video_works AS w ON w.id = d.work_id
                  WHERE d.media_id IN ({marks})""",
             chunk,
         ):
-            kinds[media_id] = kind
-    return kinds
+            works[media_id] = FileWork(*columns)
+    return works
 
 
 def set_work_kind(
@@ -843,8 +889,8 @@ if __name__ == "__main__":
     print("Obras sin archivos: se borran, con sus créditos; las personas sin obras, también")
 
     # El menú «Biblioteca» (VID 2.2b): suelta o enlaza en el momento, sin esperar a leer los
-    # metadatos; devuelve lo de 'set_library' y el tipo de la obra de cada uno (None = sin
-    # obra), para las tarjetas cargadas
+    # metadatos; devuelve lo de 'set_library' y la obra de cada uno (None = sin obra), para
+    # las tarjetas cargadas
     changed = set_library_and_link(db, [movie, version], "image")
     assert changed == LibraryChange(
         {movie: ("image", 1), version: ("image", 1)}, {movie: None, version: None}
@@ -852,7 +898,11 @@ if __name__ == "__main__":
     assert work_of(movie) is None and work_of(version) is None
     assert count("video_works") == 0 and count("video_people") == 0  # El Padrino, con su B
     changed = set_library_and_link(db, [movie], "video")
-    assert changed == LibraryChange({movie: ("video", 1)}, {movie: MOVIE}), changed
+    (padrino,) = db.execute("SELECT work_id FROM video_details WHERE media_id = ?",
+                            (movie,)).fetchone()  # fmt: skip
+    assert changed == LibraryChange(
+        {movie: ("video", 1)}, {movie: FileWork(padrino, MOVIE, "El Padrino 1")}
+    ), changed
     assert work_of(movie) == ("movie", "El Padrino 1", None, None, None, None)
     # Ya estaba: nada que hacer
     assert set_library_and_link(db, [movie], "video") == LibraryChange({}, {})
@@ -896,7 +946,23 @@ if __name__ == "__main__":
         pass
     else:
         raise AssertionError("debía rechazar un tipo que no está en la lista")
-    db.close()
     print("El tipo, a mano: de toda la obra, en muchas a la vez, y fijado")
+
+    # La obra de cada archivo, para la cuadrícula (VID 3.4a): con lo suyo en ella; los que
+    # no tienen obra (una foto, un 'id' que no existe) no salen
+    double = add("Series/Alonso/Alonso 1x04-05.mkv")
+    refresh_video_works(db)
+    works = fetch_file_works(db, [first, double, joker, photo, 9999])
+    assert set(works) == {first, double, joker}, works
+    alonso = works[first]
+    assert (alonso.kind, alonso.title, alonso.year) == (SPORTS, "Alonso", None)
+    assert (alonso.season, alonso.episode, alonso.episode_end) == (1, 1, None)
+    assert (works[double].work_id, works[double].episode, works[double].episode_end) == (
+        alonso.work_id, 4, 5
+    )  # fmt: skip
+    assert works[joker] == FileWork(works[joker].work_id, MOVIE, "Joker")
+    assert fetch_file_works(db, []) == {}
+    db.close()
+    print("La obra de cada archivo, para la cuadrícula")
 
     print("Autoprueba finalizada correctamente.")

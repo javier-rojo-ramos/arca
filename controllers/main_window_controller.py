@@ -632,15 +632,15 @@ class MainWindowController(QMainWindow, Ui_MainWindow, WindowSnapMixin):
     def _on_library_changed(self, changes: LibraryChange, library: str | None) -> None:
         """La biblioteca ya está guardada: se informa y se actualiza lo que se ve.
 
-        Las tarjetas cargadas reciben su biblioteca nueva y el tipo de su obra, que también
-        cambia (para que los submenús «Biblioteca» y «Tipo de vídeo» acierten sin recargar).
+        Las tarjetas cargadas reciben su biblioteca nueva y su obra, que también cambia (para
+        que los submenús «Biblioteca» y «Tipo de vídeo» acierten sin recargar).
         Si la cuadrícula muestra una colección inteligente (p. ej. «Sin clasificar», o una con
         la regla «Biblioteca»), se vuelve a leer para que salgan o entren los vídeos; si
         muestra otra cosa (una carpeta...), solo cambian los contadores.
 
         Args:
             changes: Lo que ha cambiado, de 'set_library_and_link': la biblioteca ('id' ->
-                (biblioteca, manual)) y el tipo de la obra de esos vídeos.
+                (biblioteca, manual)) y la obra de esos vídeos.
             library: Lo elegido en el menú (None = "Detectar automáticamente").
         """
         if self.db is None:
@@ -650,7 +650,7 @@ class MainWindowController(QMainWindow, Ui_MainWindow, WindowSnapMixin):
             message_bar(self, "No había nada que cambiar.", AppIcons.INFO)
             return
         self.mosaico_model.set_library_values(changes.libraries)
-        self.mosaico_model.set_work_kind_values(changes.work_kinds)
+        self.mosaico_model.set_work_values(changes.works)
         if library is None:
             text = f"{count} vídeos vuelven a la detección automática."
         else:

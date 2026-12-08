@@ -30,6 +30,9 @@ Sustituye al 'QStandardItemModel' del prototipo. Qué hace:
 Reglas de hilos: todo lo de este módulo se usa desde el hilo principal, salvo
 '_LoadTask.run', que solo lee un archivo y devuelve una QImage por señal.
 
+1.20.0 Las filas traen la obra de cada vídeo ('work', un 'FileWork') en lugar de su tipo
+       ('work_kind'): 'set_work_values' (la obra entera, al cambiar la biblioteca) y
+       'set_work_kind_values' (solo el tipo, de nuevo sin None). Nada cambia (VID 3.4a).
 1.19.1 'set_work_kind_values' admite None (sin obra: tras sacar un vídeo de Vídeos).
 1.19.0 'set_work_kind_values': el tipo de la obra de las tarjetas cargadas (no se pinta: lo
        usa el submenú «Tipo de vídeo», VID 2.3).
@@ -77,12 +80,13 @@ Reglas de hilos: todo lo de este módulo se usa desde el hilo principal, salvo
       lateral del catálogo decide qué filas se cargan.
 """
 
-__version__ = "1.19.1"
+__version__ = "1.20.0"
 __all__ = ["QUICK_SELECTION_FIELD", "MediaGridModel"]
 
 # Librerías estándar
 from collections import OrderedDict
 from collections.abc import Callable, Iterable
+from dataclasses import replace
 from functools import partial
 from typing import Any
 
@@ -115,6 +119,7 @@ from core.catalog.media_queries import (
     fetch_media_file,
 )
 from core.catalog.smart_rules import RuleSet
+from core.catalog.video_works import FileWork
 from core.thumbnails.cache import ThumbnailCache
 from core.thumbnails.sizes import ThumbnailSize, smallest_covering
 from ui_helpers.helpers.track_outline import outline_from_overview
@@ -566,20 +571,34 @@ class MediaGridModel(QAbstractListModel):
                 self._rows[row]["library"] = library
                 self._rows[row]["library_manual"] = manual
 
-    def set_work_kind_values(self, changes: dict[int, str | None]) -> None:
-        """Actualiza el tipo de la obra de las tarjetas cargadas (tras cambiarlo en el catálogo).
+    def set_work_values(self, changes: dict[int, FileWork | None]) -> None:
+        """Actualiza la obra de las tarjetas cargadas (tras cambiar su biblioteca: entran en
+        una obra o salen de ella), sin recargar la lista.
 
-        Como la biblioteca, no se pinta: solo se guarda para que el submenú «Tipo de vídeo»
-        marque el actual (y solo salga con los vídeos que tienen obra) sin recargar la lista.
+        Hoy no se pinta: el submenú «Tipo de vídeo» mira la obra para salir o no y para
+        marcar el tipo actual.
 
         Args:
-            changes: 'media_items.id' -> clave del tipo nuevo ('core/video/kinds.py'), o
-                None si ya no tiene obra (al cambiar la biblioteca).
+            changes: 'media_items.id' -> su obra ('FileWork'), o None si ya no tiene.
+        """
+        for media_id, work in changes.items():
+            row = self._row_of_id.get(media_id)
+            if row is not None:
+                self._rows[row]["work"] = work
+
+    def set_work_kind_values(self, changes: dict[int, str]) -> None:
+        """Actualiza el tipo de la obra de las tarjetas cargadas (tras cambiarlo en el
+        catálogo), sin recargar la lista: el submenú «Tipo de vídeo» marca el actual.
+
+        Args:
+            changes: 'media_items.id' -> clave del tipo nuevo ('core/video/kinds.py'). Una
+                tarjeta sin obra no cambia (no debería llegar).
         """
         for media_id, kind in changes.items():
             row = self._row_of_id.get(media_id)
-            if row is not None:
-                self._rows[row]["work_kind"] = kind
+            work = self._rows[row].get("work") if row is not None else None
+            if work is not None:
+                self._rows[row]["work"] = replace(work, kind=kind)
 
     def media_ids_in_rows(self, first: int, last: int) -> list[int]:
         """'id' de las filas entre 'first' y 'last' (ambas incluidas; se recortan al rango)."""
