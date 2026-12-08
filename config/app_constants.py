@@ -84,6 +84,8 @@ class AppIcons:
     VIEW_MAP = ":/img/view_map.svg"
     # Propio (no es de Material): un disco, la vista de álbumes de Música (MUS 5.3)
     VIEW_ALBUMS = ":/img/view_albums.svg"
+    # Una claqueta (Material «movie»): la vista «Títulos» de Vídeo (VID 3.5)
+    VIEW_WORKS = ":/img/view_works.svg"
     FILMSTRIP_SHOW = ":/img/filmstrip_show.svg"
     FILMSTRIP_HIDE = ":/img/filmstrip_hide.svg"
     # Propios (el marco de los de la tira con la línea de un perfil): la banda del perfil

@@ -2,22 +2,26 @@
 
 Es el tercer módulo (botón 'btn_video'). Por ahora, con la barra común de los módulos de
 una biblioteca ('LibraryModule': «Biblioteca - Vídeos», «Carpetas» y «Fechas»); su
-navegación propia (películas con cartel, directores y actores) llegará con el paso A.6 de
-docs/PENDIENTE.md. Los vídeos del móvil no están aquí: son de la biblioteca Imágenes y se
+navegación propia (tipos, series, géneros, directores y reparto) llegará con VID 5
+(docs/MOD_VIDEO.md). Los vídeos del móvil no están aquí: son de la biblioteca Imágenes y se
 ven en el módulo Imagen.
 
 Decidido por el autor el 15/11/2026:
     - Vistas: cuadrícula y vista individual (sin mapa: las películas no tienen ubicación).
+      Desde el 08/12/2026, también «Títulos», una tarjeta por obra, la de partida
+      (VID 3.5).
     - Orden: los campos de siempre más «Duración»; de partida, por nombre.
     - Filtros: el tipo «vídeo» en «Atributos»; en «Metadatos», fecha y palabras clave.
     - Textos de la barra, provisionales hasta que se decidan los nombres ('_TEXTS').
 
+1.1.0 La vista «Títulos» (una tarjeta por obra), entre la cuadrícula y la individual, y
+      la de partida (VID 3.5b). La cabecera, con VID 5 en lugar del «paso A.6».
 1.0.1 Su clave, título, icono y biblioteca, de 'config/app_modules.py' (docs/PENDIENTE.md,
       GEN 12).
 1.0.0 Primera versión (15/11/2026): sustituye al módulo provisional.
 """
 
-__version__ = "1.0.1"
+__version__ = "1.1.0"
 __all__ = ["VideoModule"]
 
 # Módulos del proyecto
@@ -51,8 +55,12 @@ class VideoModule(LibraryModule):
     texts = _TEXTS
 
     def views(self) -> tuple[CenterView, ...]:
-        """Cuadrícula y vista individual."""
-        return (CenterView.GRID, CenterView.SINGLE)
+        """Cuadrícula, «Títulos» (una tarjeta por obra, VID 3.5) y vista individual."""
+        return (CenterView.GRID, CenterView.WORKS, CenterView.SINGLE)
+
+    def default_view(self) -> CenterView:
+        """«Títulos» (el autor, 08/12/2026)."""
+        return CenterView.WORKS
 
     def filter_media_types(self) -> tuple[str, ...]:
         """Solo hay vídeos."""

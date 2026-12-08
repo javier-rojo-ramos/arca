@@ -10,6 +10,10 @@ textos. Lo usa el modelo de la cuadrícula ('MediaGridModel'), en todos los mód
                         «Alonso · S01E04-E05»
     episode_span(row)   dónde está el episodio en ese texto («Lucky · S01E01»: (5, 14),
                         « · S01E01»): lo que el delegado no recorta nunca
+    card_name(row, with_series=False), episode_span(row, with_series=False)
+                        lo mismo dentro de su obra (al entrar en ella desde la vista
+                        «Títulos»): el episodio, sin el nombre de la serie
+                        («S01E01 · Pilot»); lo demás, igual («Ben-Hur · Parte 1»)
     card_tooltip(row)   el texto emergente, en dos líneas: el título completo, con el año si
                         lo tiene, y el nombre del archivo:
                         «El Faro (2020)» / «El Faro (2020) [BluRay RIP].avi»
@@ -20,11 +24,13 @@ devuelven None: la tarjeta sigue con el nombre del archivo y sin texto emergente
 Decidido por el autor el 08/12/2026 (docs/MOD_VIDEO.md §10.2, V27): sin el año en la
 tarjeta (está en el texto emergente); la versión sin nombre (el archivo sin marca de una obra
 que tiene varios), solo con el título; un episodio, con el nombre de su serie delante, porque
-suelto no se sabe de qué es. Dentro de su serie, sin él: llegará con la vista de obras
-(VID 3.5). El delegado lo recorta por el final y sin la extensión ('ROLE_IS_TITLE'), sin
+suelto no se sabe de qué es. Dentro de su serie, sin él ('with_series=False'; VID 3.5).
+El delegado lo recorta por el final y sin la extensión ('ROLE_IS_TITLE'), sin
 cortar nunca el episodio ('ROLE_TITLE_KEEP'): con la serie delante, cortar por el final
 lo tapaba («Fernando Alonso - Alonso · …»; visto por el autor el 08/12/2026).
 
+1.2.0 'with_series=False': el texto de un episodio dentro de su obra, sin el nombre de
+      la serie («S01E01 · Pilot»; la vista «Títulos», VID 3.5b).
 1.1.0 'episode_span': dónde está el episodio en el texto de la tarjeta, para no
       recortarlo (VID 3.4c).
 1.0.0 Primera versión (08/12/2026; docs/MOD_VIDEO.md, paso VID 3.4b).
@@ -33,7 +39,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m ui_helpers.models.video_cards
 """
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 __all__ = ["card_name", "card_tooltip", "episode_span"]
 
 # Librerías estándar
@@ -48,23 +54,24 @@ _SEPARATOR = " · "
 _PART_TEXT = "Parte {}"
 
 
-def card_name(row: Mapping[str, Any]) -> str | None:
+def card_name(row: Mapping[str, Any], *, with_series: bool = True) -> str | None:
     """El texto de la tarjeta: el título de la obra y, detrás, lo que distingue al archivo
-    (el episodio, la parte, la versión); None si el vídeo no tiene obra."""
+    (el episodio, la parte, la versión); None si el vídeo no tiene obra. Con
+    'with_series=False' (dentro de su obra), un episodio sin el nombre de la serie."""
     work = _work_of(row)
-    return "".join(_parts(work, work.title)) if work is not None else None
+    return "".join(_parts(work, work.title, with_series)) if work is not None else None
 
 
-def episode_span(row: Mapping[str, Any]) -> tuple[int, int] | None:
+def episode_span(row: Mapping[str, Any], *, with_series: bool = True) -> tuple[int, int] | None:
     """Dónde está el episodio en el texto de la tarjeta ('card_name'): del separador de
     delante al final del código («Lucky · S01E01»: (5, 14), « · S01E01»). El delegado
     no lo recorta nunca: primero recorta lo de detrás (el título del episodio) y, si no
     basta, lo de delante (el nombre de la serie). None si no es un episodio o no tiene
-    obra."""
+    obra. Con 'with_series=False', el del texto sin la serie («S01E01 · Pilot»: (0, 6))."""
     work = _work_of(row)
     if work is None:
         return None
-    title, code, _rest = _parts(work, work.title)
+    title, code, _rest = _parts(work, work.title, with_series)
     return (len(title), len(title) + len(code)) if code else None
 
 
@@ -87,10 +94,12 @@ def _work_of(row: Mapping[str, Any]) -> FileWork | None:
     return work if work is not None and work.title else None
 
 
-def _parts(work: FileWork, title: str) -> tuple[str, str, str]:
+def _parts(work: FileWork, title: str, with_series: bool = True) -> tuple[str, str, str]:
     """El texto de la tarjeta, en tres trozos que, juntos, lo forman: el título; el
     episodio con su separador delante (« · S01E01»; vacío si no es un episodio), y lo de
-    detrás (el título del episodio, la parte y la versión, cada uno con su separador)."""
+    detrás (el título del episodio, la parte y la versión, cada uno con su separador).
+    Sin la serie ('with_series=False'), un episodio va sin el título ni su separador:
+    ('', 'S01E01', ' · Pilot')."""
     code = ""
     rest = []
     if work.season is not None and work.episode is not None:
@@ -101,6 +110,8 @@ def _parts(work: FileWork, title: str) -> tuple[str, str, str]:
         rest.append(_PART_TEXT.format(work.part))
     if work.edition:
         rest.append(work.edition)
+    if code and not with_series:
+        title, code = "", code.removeprefix(_SEPARATOR)
     return title, code, "".join(_SEPARATOR + part for part in rest)
 
 
@@ -162,6 +173,17 @@ if __name__ == "__main__":
     assert card_name(special) == "Alonso · S00E01", card_name(special)
     big = row("a.mkv", FileWork(7, SERIES, "One Piece", None, 21, 1071))
     assert card_name(big) == "One Piece · S21E1071", card_name(big)
+
+    # Dentro de su obra (la vista «Títulos»): un episodio, sin la serie; lo demás, igual
+    inside = row("Breaking_Bad_1x01_Pilot.mkv", pilot)
+    assert card_name(inside, with_series=False) == "S01E01 · Pilot"
+    assert episode_span(inside, with_series=False) == (0, 6)
+    assert card_name(double, with_series=False) == "S01E04-E05"
+    assert episode_span(double, with_series=False) == (0, 10)
+    assert card_name(uhd, with_series=False) == "El Padrino 1 · 4K HDR"
+    assert card_name(ben_hur, with_series=False) == "Ben-Hur · Parte 1"
+    assert episode_span(faro, with_series=False) is None
+    assert card_tooltip(inside) == card_tooltip(titled)  # el texto emergente, completo
 
     # Sin obra (o sin título, o sin la clave: una fila de álbum): None, el nombre del archivo
     assert card_name(row("IMG_0001.mp4", None)) is None

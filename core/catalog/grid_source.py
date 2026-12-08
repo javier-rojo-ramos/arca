@@ -19,9 +19,12 @@ Tipos de origen:
     COLLECTION  colección estática del usuario (user_collections.py)       (paso 1d)
     QUICK       la "Selección rápida": los archivos marcados con el círculo de la tarjeta
     KEYWORD     una palabra clave Y SUS HIJAS, dentro de una biblioteca (módulo Imagen)
+    WORK        los archivos de una obra de Vídeo: al entrar en ella desde la vista
+                «Títulos» (VID 3.5); no tiene fila en la barra lateral
 Cada tipo nuevo necesita: un valor en 'SourceKind', sus campos aquí (con un constructor
 como 'folder_source') y su caso en 'media_queries._source_condition'.
 
+1.11.0 Origen WORK ('work_source'): los archivos de una obra de Vídeo (VID 3.5b).
 1.10.0 La selección rápida también puede limitarse a una biblioteca ('quick_source'): la
        del módulo Imagen solo muestra lo de la biblioteca Imagen. Sigue siendo UNA sola
        selección rápida para todo el catálogo; solo cambia lo que se ve.
@@ -38,7 +41,7 @@ como 'folder_source') y su caso en 'media_queries._source_condition'.
 1.1.0 Origen FOLDER ('folder_source').
 """
 
-__version__ = "1.10.0"
+__version__ = "1.11.0"
 __all__ = [
     "ALL_ITEMS",
     "QUICK_SELECTION",
@@ -54,6 +57,7 @@ __all__ = [
     "smart_source",
     "source_from_dict",
     "source_to_dict",
+    "work_source",
 ]
 
 # Librerías estándar
@@ -74,6 +78,7 @@ class SourceKind(StrEnum):
     COLLECTION = "collection"  # colección estática del usuario
     QUICK = "quick"  # selección rápida ('media_items.in_quick_selection = 1')
     KEYWORD = "keyword"  # una palabra clave y sus hijas (tablas 'keywords' y 'media_keywords')
+    WORK = "work"  # los archivos de una obra de Vídeo ('video_details.work_id')
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,6 +102,7 @@ class GridSource:
             y permite encontrar la fila de la barra lateral aunque se editen sus reglas.
         keyword_id: KEYWORD: 'keywords.id' de la palabra (se incluyen sus hijas).
         library: KEYWORD: biblioteca a la que se limita ('image'...; None = todas).
+        work_id: WORK: 'video_works.id' de la obra.
     """
 
     kind: SourceKind = SourceKind.ALL
@@ -107,6 +113,7 @@ class GridSource:
     collection_id: int | None = None
     keyword_id: int | None = None
     library: str | None = None
+    work_id: int | None = None
 
 
 def folder_source(
@@ -174,6 +181,12 @@ def collection_source(collection_id: int) -> GridSource:
     return GridSource(kind=SourceKind.COLLECTION, collection_id=int(collection_id))
 
 
+def work_source(work_id: int) -> GridSource:
+    """Origen de los archivos de una obra de Vídeo ('video_works.id'): al entrar en ella
+    desde la vista «Títulos» (VID 3.5)."""
+    return GridSource(kind=SourceKind.WORK, work_id=int(work_id))
+
+
 # Origen por defecto: todo el catálogo ("Todos los archivos" en la barra lateral)
 ALL_ITEMS = GridSource()
 
@@ -200,6 +213,7 @@ def source_to_dict(source: GridSource) -> dict[str, Any]:
                                       decide la opción actual al recuperarlo)
         COLLECTION                 -> su id
         KEYWORD                    -> id de la palabra y biblioteca
+        WORK                       -> id de la obra
         SMART del usuario          -> su id (sus reglas se leen de la base de datos)
         SMART del sistema          -> sus reglas (no tienen id)
     """
@@ -217,6 +231,8 @@ def source_to_dict(source: GridSource) -> dict[str, Any]:
         case SourceKind.KEYWORD:
             data["keyword_id"] = source.keyword_id
             data["library"] = source.library
+        case SourceKind.WORK:
+            data["work_id"] = source.work_id
         case SourceKind.SMART if source.collection_id is not None:
             data["collection_id"] = source.collection_id
         case SourceKind.SMART if source.rules is not None:
@@ -267,6 +283,10 @@ def source_from_dict(data: object, *, include_subfolders: bool = True) -> GridSo
         ):
             return keyword_source(keyword_id, library)
         return None
+    if kind == SourceKind.WORK:
+        work_id = data.get("work_id")
+        valid_work = isinstance(work_id, int) and not isinstance(work_id, bool)
+        return work_source(work_id) if valid_work else None
     if kind == SourceKind.SMART:
         if valid_id:
             return GridSource(kind=SourceKind.SMART, collection_id=collection_id)
@@ -297,6 +317,7 @@ if __name__ == "__main__":
         smart_collection_source,
         source_from_dict,
         source_to_dict,
+        work_source,
     )
     from core.catalog.system_collections import all_sources
 
@@ -309,6 +330,7 @@ if __name__ == "__main__":
         keyword_source(5, "image"),
         keyword_source(5),
         library_source("image"),
+        work_source(4),
         *all_sources(),  # colecciones del sistema: se recuperan por sus reglas
     ]
     for original in samples:
@@ -333,6 +355,8 @@ if __name__ == "__main__":
     # Datos que no se entienden: None (nunca una excepción)
     for bad in (None, [], {}, {"kind": "nope"}, {"kind": "folder", "location_id": "1"},
                 {"kind": "collection", "collection_id": True}, {"kind": "smart", "rules": "{"},
-                {"kind": "keyword", "keyword_id": "5"}, {"kind": "keyword", "keyword_id": 5, "library": 3}):  # fmt: skip
+                {"kind": "keyword", "keyword_id": "5"},
+                {"kind": "keyword", "keyword_id": 5, "library": 3},
+                {"kind": "work"}, {"kind": "work", "work_id": "4"}):  # fmt: skip
         assert source_from_dict(bad) is None, bad
     print("Autoprueba finalizada correctamente.")

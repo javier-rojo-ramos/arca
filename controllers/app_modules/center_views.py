@@ -11,12 +11,17 @@ recuerda por módulo y por catálogo ('ModuleViewState'); la pone en pantalla el
     MAP     mapa                              (el Catálogo, desde el 13/11/2026; docs/MOD_TRACKS.md)
     ALBUMS  álbumes: la cuadrícula, una       (Música, desde MUS 5.3; docs/MOD_MUSICA.md §7.5)
             tarjeta por álbum
+    WORKS   «Títulos»: la cuadrícula, una     (Vídeo, desde VID 3.5; docs/MOD_VIDEO.md §10.2)
+            tarjeta por obra
 
 Cada vista dice cómo se agrupan las filas de la cuadrícula ('grouping'): la de álbumes, una
-por álbum ('core/catalog/album_rows.py'); las demás, una por archivo (None).
+por álbum ('core/catalog/album_rows.py'); «Títulos», una por obra
+('core/catalog/work_rows.py'); las demás, una por archivo (None).
 
 Decidido por el autor el 08/11/2026 (ver docs/DECISIONES.md, «Vistas del centro»).
 
+1.5.0 'WORKS', la vista «Títulos» de Vídeo: una tarjeta por obra (VID 3.5b; acordado con
+      el autor el 08/12/2026: «Títulos», con una claqueta por icono y sin atajo).
 1.4.0 'ALBUMS', la vista de álbumes de Música, y 'CenterView.grouping' (MUS 5.3; acordado
       con el autor el 26/11/2026: «Álbumes», con un disco por icono y sin atajo).
 1.3.0 'MapOptions.show_profile' (la banda del perfil, en Tracks) y
@@ -30,7 +35,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m controllers.app_modules.center_views
 """
 
-__version__ = "1.4.0"
+__version__ = "1.5.0"
 __all__ = ["CenterView", "MapOptions"]
 
 # Librerías estándar
@@ -39,6 +44,7 @@ from enum import Enum
 
 # Módulos del proyecto
 from core.catalog.album_rows import ALBUM_GROUPING
+from core.catalog.work_rows import WORK_GROUPING
 
 
 class CenterView(Enum):
@@ -55,6 +61,7 @@ class CenterView(Enum):
     LIST = "list"
     MAP = "map"
     ALBUMS = "albums"
+    WORKS = "works"
 
     @property
     def tooltip(self) -> str:
@@ -105,6 +112,7 @@ _TOOLTIPS: dict[CenterView, str] = {
     CenterView.LIST: "Lista",
     CenterView.MAP: "Mapa (M)",
     CenterView.ALBUMS: "Álbumes",
+    CenterView.WORKS: "Títulos",
 }
 
 # Iconos (constantes de AppIcons); la lista aún no tiene
@@ -114,17 +122,23 @@ _ICON_NAMES: dict[CenterView, str] = {
     CenterView.LIST: "",
     CenterView.MAP: "VIEW_MAP",
     CenterView.ALBUMS: "VIEW_ALBUMS",
+    CenterView.WORKS: "VIEW_WORKS",
 }
 
 # Las vistas que agrupan las filas de la cuadrícula (las demás, una por archivo)
-_GROUPINGS: dict[CenterView, str] = {CenterView.ALBUMS: ALBUM_GROUPING}
+_GROUPINGS: dict[CenterView, str] = {
+    CenterView.ALBUMS: ALBUM_GROUPING,
+    CenterView.WORKS: WORK_GROUPING,
+}
 
 
 if __name__ == "__main__":
     # Autoprueba (sin Qt).
     # Ejecutar desde la raíz del proyecto:  python -m controllers.app_modules.center_views
-    assert {view.value for view in CenterView} == {"grid", "single", "list", "map", "albums"}
+    values = {view.value for view in CenterView}
+    assert values == {"grid", "single", "list", "map", "albums", "works"}, values
     assert CenterView.ALBUMS.grouping == ALBUM_GROUPING and CenterView.GRID.grouping is None
+    assert CenterView.WORKS.grouping == WORK_GROUPING and CenterView.WORKS.tooltip == "Títulos"
     assert all(view.tooltip for view in CenterView)
     assert CenterView.GRID.tooltip == "Cuadrícula (G)"
     assert CenterView.from_key("single") is CenterView.SINGLE

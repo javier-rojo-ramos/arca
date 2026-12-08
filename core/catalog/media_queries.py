@@ -29,6 +29,7 @@ solo la mitad del trabajo: 'update_user_field' deja además el elemento PENDIENT
 archivo, en su sidecar XMP o en el archivo de carpeta, para que sobreviva a recrear el
 catálogo.
 
+2.11.0 Origen WORK: los archivos de una obra de Vídeo (la vista «Títulos», VID 3.5b).
 2.10.0 'fetch_grid_rows' trae 'work', la obra de los vídeos que tienen una (un
        'video_works.FileWork'), en lugar de 'work_kind' (VID 3.4a): la consulta solo
        busca su 'id' y, después, otra lee esas obras.
@@ -75,7 +76,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.media_queries
 """
 
-__version__ = "2.10.0"
+__version__ = "2.11.0"
 # ruff: noqa: RUF022
 __all__ = [
     "AVAILABLE",
@@ -190,6 +191,12 @@ def _source_condition(source: GridSource) -> tuple[str, tuple[Any, ...]]:
             return (
                 "m.id IN (SELECT media_id FROM collection_items WHERE collection_id = ?)",
                 (source.collection_id,),
+            )
+        case SourceKind.WORK if source.work_id is not None:
+            # Usa el índice 'idx_video_details_work'
+            return (
+                "m.id IN (SELECT media_id FROM video_details WHERE work_id = ?)",
+                (source.work_id,),
             )
         case _:
             raise ValueError(f"Origen de la cuadrícula desconocido: {source!r}")

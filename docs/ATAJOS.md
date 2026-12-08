@@ -41,14 +41,14 @@ Código: `ui_helpers/helpers/grid_actions.py`.
 
 ## Cuadrícula
 
-También la vista de álbumes de Música.
+También la vista de álbumes de Música y la de «Títulos» de Vídeo.
 
 | Tecla o ratón | Qué hace | Notas |
 |---|---|---|
-| Intro o doble clic | La vista individual de ese archivo | En Tracks, ese track en el mapa; en «Álbumes», entra en el álbum (sus canciones) |
+| Intro o doble clic | La vista individual de ese archivo | En Tracks, ese track en el mapa; en «Álbumes», entra en el álbum (sus canciones); en «Títulos», en la obra (sus archivos; con uno solo, su vista individual) |
 | M | El mapa | Si el módulo lo tiene |
-| G | La cuadrícula de las canciones | Desde «Álbumes» |
-| Esc | Vuelve a los álbumes, con ese álbum seleccionado | En la cuadrícula de un álbum al que se entró desde «Álbumes» |
+| G | La cuadrícula de todos los archivos (las canciones, los vídeos) | Desde «Álbumes» y «Títulos» |
+| Esc | Vuelve a los álbumes, con ese álbum seleccionado (o a «Títulos», con esa obra) | En la cuadrícula de un álbum al que se entró desde «Álbumes» (o de una obra, desde «Títulos») |
 | Flechas, Inicio, Fin, RePág, AvPág | Moverse por las tarjetas | |
 | Mayús + flechas o clic | Ampliar la selección | |
 | Ctrl + clic | Añadir o quitar de la selección | Sobre las estrellas o la marca, solo selecciona |
@@ -67,7 +67,7 @@ Código: `controllers/center_view_controller.py`, `ui_helpers/widgets/media_grid
 | Tecla o ratón | Qué hace | Notas |
 |---|---|---|
 | G | La cuadrícula, con este archivo seleccionado y a la vista | |
-| Esc | Vuelve a donde se estaba: la cuadrícula, el mapa o los álbumes | |
+| Esc | Vuelve a donde se estaba: la cuadrícula, el mapa, los álbumes o «Títulos» | |
 | M | El mapa | Si el módulo lo tiene |
 | ← o ↑ · → o ↓ | Anterior · siguiente | En el orden de la cuadrícula |
 | Inicio · Fin | El primero · el último | |
@@ -144,8 +144,8 @@ Al soltarlos, desde cualquier punto de la vista; no seleccionan nada.
 
 | Botón | Qué hace |
 |---|---|
-| «Atrás» | En la vista individual, como Esc; en el mapa, la cuadrícula (como G); en la cuadrícula de un álbum, los álbumes |
-| «Adelante» | En la cuadrícula y el mapa, la vista individual del archivo actual (como Intro); en Tracks, el mapa; en «Álbumes», entra en el álbum |
+| «Atrás» | En la vista individual, como Esc; en el mapa, la cuadrícula (como G); en la cuadrícula de un álbum o de una obra, los álbumes o «Títulos» |
+| «Adelante» | En la cuadrícula y el mapa, la vista individual del archivo actual (como Intro); en Tracks, el mapa; en «Álbumes» y «Títulos», entra en el álbum o la obra |
 
 Código: `controllers/center_view_controller.py` (los recibe de la cuadrícula, la tira y la vista web del mapa).
 
@@ -158,7 +158,7 @@ Para ver si una tecla está libre (y dónde ya se usa).
 | 0 – 5 | Clasificar: valoración |
 | 6 – 9 | Clasificar: etiqueta de color |
 | B | Clasificar: selección rápida |
-| G | Vista individual, mapa y álbumes: a la cuadrícula |
+| G | Vista individual, mapa, álbumes y «Títulos»: a la cuadrícula |
 | M | Cuadrícula y vista individual: al mapa |
 | P · U · X | Clasificar: marcar · quitar la marca · rechazar |
 | Z | Vista individual: 1:1 |
@@ -166,9 +166,9 @@ Para ver si una tecla está libre (y dónde ya se usa).
 | F4 | Inspector, caja «Género»: abre la lista |
 | F7 · F8 | Barra izquierda · derecha |
 | F9 · F10 | Tira de fotos · perfil de elevación (con el mapa) |
-| Intro | Cuadrícula y mapa: a la vista individual (o entrar en el álbum); inspector: aplicar; buscar un lugar |
+| Intro | Cuadrícula y mapa: a la vista individual (o entrar en el álbum o la obra); inspector: aplicar; buscar un lugar |
 | Mayús+Intro · Ctrl+Intro | Inspector: salto de línea |
-| Esc | Vista individual: volver; cuadrícula de un álbum: a los álbumes; mapa: quitar el tramo; inspector: deshacer o cerrar la lista; buscar un lugar: el teclado al mapa |
+| Esc | Vista individual: volver; cuadrícula de un álbum o una obra: a los álbumes o a «Títulos»; mapa: quitar el tramo; inspector: deshacer o cerrar la lista; buscar un lugar: el teclado al mapa |
 | Tab · Mayús+Tab | Las dos barras laterales; en una caja, la siguiente · la anterior |
 | Supr · Retroceso | Clasificar: quitar de la colección o eliminar |
 | ← ↑ → ↓ | Vista individual: anterior y siguiente; cuadrícula: moverse; caja «Género» y buscar un lugar (↓): abrir la lista |

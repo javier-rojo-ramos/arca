@@ -25,14 +25,22 @@ Sustituye al 'QStandardItemModel' del prototipo. Qué hace:
       la selección, el inspector, arrastrar y eliminar van a todos), 'set_field' los cambia
       todos y 'row_of_id' encuentra la fila de cualquiera de ellos. Su miniatura es la de
       su 'id' (la canción de la carátula); su nombre, su insignia y su texto emergente, los
-      de 'album_cards.py' ('ROLE_GROUP_LABEL', 'ToolTipRole').
+      de 'album_cards.py' ('ROLE_GROUP_LABEL', 'ToolTipRole'). La vista «Títulos» de
+      Vídeo, igual: una fila por obra ('core/catalog/work_rows.py'), con los textos de
+      'work_cards.py' (y, como un título, recortado por el final: 'ROLE_IS_TITLE').
     - El nombre de la tarjeta de un vídeo con obra es el título de su obra, en todos los
       módulos («Lucky · S01E01»), con su texto emergente (el título con el año y el nombre
       del archivo): los de 'video_cards.py' ('ROLE_IS_TITLE', 'ToolTipRole'; VID 3.4).
+      Dentro de una obra (el origen WORK), un episodio sin el nombre de su serie.
 
 Reglas de hilos: todo lo de este módulo se usa desde el hilo principal, salvo
 '_LoadTask.run', que solo lee un archivo y devuelve una QImage por señal.
 
+1.23.0 La agrupación por obra (WORK_GROUPING: la vista «Títulos» de Vídeo), con los
+       textos de 'work_cards.py'; dentro de una obra, los episodios sin la serie.
+       Los textos de las filas agrupadas y de dentro de una obra se deciden con las
+       filas que llegan, no con lo pedido después. 'set_work_values', agrupado por
+       obra, recarga (VID 3.5b).
 1.22.0 'ROLE_TITLE_KEEP': dónde está el episodio en el título, para no recortarlo
        ('video_cards.episode_span'; VID 3.4c).
 1.21.0 La tarjeta de un vídeo con obra, con el título de su obra y su texto emergente
@@ -87,7 +95,7 @@ Reglas de hilos: todo lo de este módulo se usa desde el hilo principal, salvo
       lateral del catálogo decide qué filas se cargan.
 """
 
-__version__ = "1.22.0"
+__version__ = "1.23.0"
 __all__ = ["QUICK_SELECTION_FIELD", "MediaGridModel"]
 
 # Librerías estándar
@@ -115,7 +123,7 @@ from core.catalog.album_rows import ALBUM_GROUPING, fetch_album_rows
 from core.catalog.color_labels import is_valid_color_label, normalize_color_label
 from core.catalog.grid_filter import NO_FILTER, GridFilter
 from core.catalog.grid_orders import NAME_ORDER, GridOrder
-from core.catalog.grid_source import ALL_ITEMS, GridSource
+from core.catalog.grid_source import ALL_ITEMS, GridSource, SourceKind
 from core.catalog.media_queries import (
     AVAILABLE,
     FLAG_NONE,
@@ -127,10 +135,11 @@ from core.catalog.media_queries import (
 )
 from core.catalog.smart_rules import RuleSet
 from core.catalog.video_works import FileWork
+from core.catalog.work_rows import WORK_GROUPING, fetch_work_rows
 from core.thumbnails.cache import ThumbnailCache
 from core.thumbnails.sizes import ThumbnailSize, smallest_covering
 from ui_helpers.helpers.track_outline import outline_from_overview
-from ui_helpers.models import album_cards, video_cards
+from ui_helpers.models import album_cards, video_cards, work_cards
 from ui_helpers.models.full_image_loader import read_cache_image
 from ui_helpers.models.media_mime import MEDIA_IDS_MIME, encode_media_ids
 from ui_helpers.models.media_roles import (
@@ -162,7 +171,10 @@ _TOOLTIP = Qt.ItemDataRole.ToolTipRole
 _ROW_FETCHERS: dict[str | None, Callable[..., list[dict[str, Any]]]] = {
     None: fetch_grid_rows,
     ALBUM_GROUPING: fetch_album_rows,
+    WORK_GROUPING: fetch_work_rows,
 }
+# Los textos de la tarjeta de un grupo, por agrupación (la de un álbum, la de una obra)
+_GROUP_CARDS: dict[str, Any] = {ALBUM_GROUPING: album_cards, WORK_GROUPING: work_cards}
 # Para 'set_view': la agrupación no cambia
 _KEEP = object()
 
@@ -266,6 +278,11 @@ class MediaGridModel(QAbstractListModel):
         self._filter_rules: tuple[RuleSet, ...] = ()
         # Cómo se agrupan las filas (None: una por archivo; 'album': una por álbum)
         self._grouping: str | None = None
+        # Lo que dicen las filas cargadas (no lo pedido después, que aún no ha llegado):
+        # los textos de sus grupos ('album_cards' o 'work_cards') y si son los archivos
+        # de una obra (el origen WORK: los episodios, sin el nombre de la serie)
+        self._group_cards: Any = album_cards
+        self._in_work = False
         self._wanted: ThumbnailSize = ThumbnailSize.THUMBNAIL
 
         # Las lecturas de una generación anterior (otra carga o un cierre) se descartan
@@ -448,19 +465,24 @@ class MediaGridModel(QAbstractListModel):
         token = self._query_token
         # 'fetch_grid_rows(conn, order, source, filters)' (o la de su agrupación, con los
         # mismos argumentos): la conexión la pone el gestor
+        in_work = self._source.kind == SourceKind.WORK
         self._db.execute_async(
             _ROW_FETCHERS[self._grouping],
             self._order,
             self._source,
             self._filter_rules,
-            on_result=partial(self._on_rows, token),
+            on_result=partial(self._on_rows, token, self._grouping, in_work),
             on_error=partial(self._on_rows_error, token),
         )
 
-    def _on_rows(self, token: int, rows: list[dict[str, Any]]) -> None:
+    def _on_rows(
+        self, token: int, grouping: str | None, in_work: bool, rows: list[dict[str, Any]]
+    ) -> None:
         if token != self._query_token:
             return  # llegó tarde: se pidió otra carga o se cerró el catálogo
         self._invalidate_loads()
+        self._group_cards = _GROUP_CARDS.get(grouping, album_cards)
+        self._in_work = in_work
         self._set_rows(rows)
         self.rows_loaded.emit(len(rows))
 
@@ -587,9 +609,16 @@ class MediaGridModel(QAbstractListModel):
         La obra da el nombre de la tarjeta y su texto emergente ('video_cards.py'); el
         submenú «Tipo de vídeo» la mira para salir o no y para marcar el tipo actual.
 
+        Agrupadas por obra (la vista «Títulos»), las tarjetas son las obras: si cambia la
+        de alguna cargada, se recarga la lista.
+
         Args:
             changes: 'media_items.id' -> su obra ('FileWork'), o None si ya no tiene.
         """
+        if self._grouping == WORK_GROUPING:
+            if any(media_id in self._row_of_id for media_id in changes):
+                self.reload()
+            return
         rows: list[int] = []
         for media_id, work in changes.items():
             row = self._row_of_id.get(media_id)
@@ -606,7 +635,8 @@ class MediaGridModel(QAbstractListModel):
     def set_work_kind_values(self, changes: dict[int, str]) -> None:
         """Actualiza el tipo de la obra de las tarjetas cargadas (tras cambiarlo en el
         catálogo), sin recargar la lista: el submenú «Tipo de vídeo» marca el actual. No
-        se repinta: el tipo no sale en la tarjeta.
+        se repinta: el tipo no sale en la tarjeta (en la de una obra, solo en su texto
+        emergente, que se pide al pasar el ratón).
 
         Args:
             changes: 'media_items.id' -> clave del tipo nuevo ('core/video/kinds.py'). Una
@@ -722,20 +752,27 @@ class MediaGridModel(QAbstractListModel):
         if not index.isValid() or not 0 <= index.row() < len(self._rows):
             return None
         row = self._rows[index.row()]
-        grouped = "group_ids" in row
+        # Los textos de un grupo (un álbum, una obra): los de su agrupación
+        cards = self._group_cards if "group_ids" in row else None
         if role == _DISPLAY:
-            # Un álbum, su nombre; un vídeo con obra, el título de su obra; si no, el archivo
-            if grouped:
-                return album_cards.card_name(row)
-            return video_cards.card_name(row) or row["file_name"]
+            # Un grupo, su nombre; un vídeo con obra, el título de su obra (dentro de ella,
+            # un episodio sin la serie); si no, el archivo
+            if cards is not None:
+                return cards.card_name(row)
+            return video_cards.card_name(row, with_series=not self._in_work) or row["file_name"]
         if role == ROLE_GROUP_LABEL:
-            return album_cards.card_label(row) if grouped else None
+            return cards.card_label(row) if cards is not None else None
         if role == ROLE_IS_TITLE:
-            return not grouped and video_cards.card_name(row) is not None
+            # Una obra o un vídeo con obra: un título (recortado por el final)
+            if cards is not None:
+                return cards is work_cards
+            return video_cards.card_name(row) is not None
         if role == ROLE_TITLE_KEEP:
-            return None if grouped else video_cards.episode_span(row)
+            if cards is not None:
+                return None
+            return video_cards.episode_span(row, with_series=not self._in_work)
         if role == _TOOLTIP:
-            return album_cards.card_tooltip(row) if grouped else video_cards.card_tooltip(row)
+            return cards.card_tooltip(row) if cards is not None else video_cards.card_tooltip(row)
         if role == _DECORATION:
             return self._thumbnail_for(row)
         if role == ROLE_RATING:
