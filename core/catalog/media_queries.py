@@ -29,6 +29,8 @@ solo la mitad del trabajo: 'update_user_field' deja además el elemento PENDIENT
 archivo, en su sidecar XMP o en el archivo de carpeta, para que sobreviva a recrear el
 catálogo.
 
+2.9.0 'fetch_grid_rows' trae 'work_kind': el tipo de la obra de los vídeos que tienen una
+      (submenú «Tipo de vídeo», VID 2.3). Solo se busca en las filas de tipo vídeo.
 2.8.1 Fuera 'USER_FIELDS', sin uso (docs/AUDITORIA.md, AUD 6.1).
 2.8.0 'update_metadata_fields': un campo de 'media_items' que es solo de algunos tipos (el
       año de las canciones, MUS 7.1a) se guarda solo en ellos, con las columnas que van
@@ -70,7 +72,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.media_queries
 """
 
-__version__ = "2.8.1"
+__version__ = "2.9.0"
 # ruff: noqa: RUF022
 __all__ = [
     "AVAILABLE",
@@ -296,6 +298,12 @@ def fetch_grid_rows(
                    -- El contorno del recorrido, solo de los tracks (los demás ni lo buscan)
                    CASE WHEN m.media_type = '{MediaType.TRACK.value}'
                         THEN (SELECT d.overview FROM track_details AS d WHERE d.media_id = m.id)
+                   END,
+                   -- El tipo de la obra, solo de los vídeos (NULL = sin obra)
+                   CASE WHEN m.media_type = '{MediaType.VIDEO.value}'
+                        THEN (SELECT w.kind FROM video_details AS d
+                                JOIN video_works AS w ON w.id = d.work_id
+                               WHERE d.media_id = m.id)
                    END
               FROM media_items AS m
               JOIN storage_locations AS l ON l.id = m.storage_location_id
@@ -306,7 +314,7 @@ def fetch_grid_rows(
     keys = (
         "id", "media_type", "file_name", "rating", "flag", "color_label",
         "thumbnail_status", "in_quick_selection", "library", "library_manual", "duration",
-        "has_location", "availability", "track_overview",
+        "has_location", "availability", "track_overview", "work_kind",
     )  # fmt: skip
     return [dict(zip(keys, row, strict=True)) for row in rows]
 
@@ -656,7 +664,7 @@ if __name__ == "__main__":
     assert set(rows[0]) == {
         "id", "media_type", "file_name", "rating", "flag", "color_label", "thumbnail_status",
         "in_quick_selection", "library", "library_manual", "duration", "has_location",
-        "availability", "track_overview",
+        "availability", "track_overview", "work_kind",
     }  # fmt: skip
     # Sin coordenadas (las filas de prueba no tienen): sin ubicación
     assert {r["has_location"] for r in rows} == {0}
@@ -670,6 +678,17 @@ if __name__ == "__main__":
     assert with_outline[probe] == "abc" and set(with_outline.values()) == {"abc", None}
     db.execute("UPDATE media_items SET media_type = ? WHERE id = ?", (rows[0]["media_type"], probe))
     db.execute("DELETE FROM track_details WHERE media_id = ?", (probe,))
+    # El tipo de la obra, solo en los vídeos que tienen una (VID 2.3)
+    assert {r["work_kind"] for r in rows} == {None}
+    work = db.execute("INSERT INTO video_works(kind, title) VALUES ('documentary', 'x')").lastrowid
+    db.execute("INSERT INTO video_details(media_id, work_id) VALUES (?, ?)", (probe, work))
+    assert {r["work_kind"] for r in fetch_grid_rows(db)} == {None}  # no es un vídeo
+    db.execute("UPDATE media_items SET media_type = 'video' WHERE id = ?", (probe,))
+    with_kind = {r["id"]: r["work_kind"] for r in fetch_grid_rows(db)}
+    assert with_kind[probe] == "documentary" and set(with_kind.values()) == {"documentary", None}
+    db.execute("UPDATE media_items SET media_type = ? WHERE id = ?", (rows[0]["media_type"], probe))
+    db.execute("DELETE FROM video_details WHERE media_id = ?", (probe,))
+    db.execute("DELETE FROM video_works")
     # Hora de captura (EXIF): el orden cambia; sin ella, al final (desempate por nombre)
     by_content = [r["file_name"] for r in fetch_grid_rows(db, CAPTURE_TIME_ORDER)]
     assert by_content == ["c.jpg", "a.jpg", "b.jpg", "B2.jpg", "gone.jpg"], by_content

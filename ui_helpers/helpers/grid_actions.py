@@ -25,6 +25,10 @@ seleccionado y la actual marcada; en los vídeos sirve para clasificarlos a mano
 personal o película) o devolverlos a la detección automática. Solo emite
 'library_change_requested'; lo guarda el controlador ('core/catalog/libraries.set_library').
 
+Tipo de vídeo (VID 2.3): submenú "Tipo de vídeo", justo debajo, con los tipos de obra
+('core/video/kinds.py') y el actual marcado; solo si todo lo seleccionado es un vídeo con
+obra. Solo emite 'work_kind_change_requested'; lo atiende 'controllers/video_work_actions.py'.
+
 Eliminar: "Eliminar..." al final del menú y la tecla Supr fuera de las colecciones
 estáticas. Solo emite 'remove_requested' con los 'id'; la ventana (quitar del catálogo o
 enviar a la papelera) y el trabajo los pone el controlador.
@@ -34,6 +38,7 @@ disco) y la tecla F2. Solo emite 'rename_requested' con los 'id'; con más de un
 la ofrece desactivada (el renombrado múltiple llegará después) y quien la atiende
 ('controllers/file_actions.py') avisa.
 
+1.8.0 Submenú "Tipo de vídeo" ('work_kind_change_requested', VID 2.3).
 1.7.1 Las filas elegidas, con 'grid_selection.selected_rows' (por tramos: más rápido
       con miles elegidas). Nada cambia (AUD 4.1).
 1.7.0 'selected_ids': los 'id' de lo elegido (para «Nueva carpeta…» con lo elegido, CAT 4.4a).
@@ -47,7 +52,7 @@ la ofrece desactivada (el renombrado múltiple llegará después) y quien la ati
 1.1.0 Colecciones: añadir a una colección, quitar de la colección (menú y tecla Supr).
 """
 
-__version__ = "1.7.1"
+__version__ = "1.8.0"
 __all__ = ["GridActions"]
 
 # Librerías de terceros (Qt)
@@ -63,6 +68,7 @@ from core.catalog.libraries import (
     Library,
 )
 from core.catalog.media_queries import FLAG_NONE, FLAG_PICKED, FLAG_REJECTED
+from core.video.kinds import KINDS
 from ui_helpers.dialogs.folder_content_dialog import FOLDER_CONTENT_TEXTS, qt_text
 from ui_helpers.helpers.grid_selection import selected_rows
 from ui_helpers.helpers.ui_color_labels import LABEL_TEXTS, label_icon
@@ -91,6 +97,8 @@ class GridActions(QObject):
         new_collection_requested(): "Nueva colección..." (con la selección dentro).
         library_change_requested(list, object): poner esos 'id' en una biblioteca
             ('image', 'video'...) o, con None, volver a la detección automática.
+        work_kind_change_requested(list, str): poner a las obras de esos 'id' un tipo
+            ('movie', 'documentary'...).
         remove_requested(list): "Eliminar..." esos 'id' (quitar del catálogo o papelera).
         rename_requested(list): "Cambiar nombre..." de esos 'id' (uno, si se ofrece en el
             menú; con F2 puede llegar más de uno y quien la atiende avisa).
@@ -98,6 +106,7 @@ class GridActions(QObject):
 
     regenerate_requested = Signal(list)
     library_change_requested = Signal(list, object)
+    work_kind_change_requested = Signal(list, str)
     add_to_collection_requested = Signal(int, list)
     remove_from_collection_requested = Signal(int, list)
     new_collection_requested = Signal()
@@ -270,8 +279,9 @@ class GridActions(QObject):
         color_menu.addSeparator()
         color_menu.addAction("Ninguna", lambda: self._model.set_field("color_label", None, rows))
 
-        # --- Biblioteca (vídeos: clip personal o película) ---
+        # --- Biblioteca (vídeos: clip personal o película) y tipo de vídeo ---
         self._add_library_actions(menu, rows)
+        self._add_work_kind_actions(menu, rows)
 
         # --- Colecciones ---
         menu.addSeparator()
@@ -340,6 +350,25 @@ class GridActions(QObject):
                 qt_text(FOLDER_CONTENT_TEXTS[FOLDER_AUTO][0]),
                 lambda: self.library_change_requested.emit(self._model.media_ids(rows), None),
             )
+
+    def _add_work_kind_actions(self, menu: QMenu, rows: list[int]) -> None:
+        """Submenú "Tipo de vídeo": el tipo de la obra, con el actual marcado (✓) si todo lo
+        seleccionado tiene el mismo. Solo si todo lo seleccionado es un vídeo con obra: el
+        tipo es de la obra (cambiarlo en un episodio cambia su serie entera)."""
+        kinds = set(self._model.field_values("work_kind", rows))
+        if not kinds or None in kinds:
+            return
+        current = next(iter(kinds)) if len(kinds) == 1 else None
+        kind_menu = menu.addMenu("Tipo de vídeo")
+        for kind in KINDS:
+            action = kind_menu.addAction(
+                qt_text(kind.label),
+                lambda key=kind.key: self.work_kind_change_requested.emit(
+                    self._model.media_ids(rows), key
+                ),
+            )
+            action.setCheckable(True)
+            action.setChecked(kind.key == current)
 
     def _add_collection_actions(self, menu: QMenu, rows: list[int]) -> None:
         """Submenú "Añadir a la colección" y, si se está viendo una colección, "Quitar de ella"."""

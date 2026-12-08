@@ -150,7 +150,7 @@ Los datos técnicos y la carátula los da mutagen en todos los formatos (`core/a
 |---|---|---|---|---|
 | Título de la obra | `video_works.title` | El nombre (en un episodio, el de la serie, de su carpeta) | El diagnóstico (`python -m core.catalog.video_works catalogo.db`); la tarjeta, `VID 3.4`; la ficha, `VID 3.1` | ⁴ |
 | Año de la obra | `video_works.year` | El nombre, entre paréntesis o corchetes (o en los nombres con puntos) | Ídem | ⁴ |
-| Tipo | `video_works.kind` (`movie`, `series`) | Con episodios, serie; si no, película (V16) | Ídem | ⁴ (`VID 2.3`) |
+| Tipo | `video_works.kind` (`movie`, `series`, `documentary`, `sports`, `other`: `core/video/kinds.py`) | Al crear la obra, con episodios, serie; si no, película (V16) | El menú «Tipo de vídeo» de la cuadrícula (✓) y el diagnóstico; la ficha, `VID 3.1` | Sí, en el menú «Tipo de vídeo» (`VID 2.3`), también en muchas a la vez; queda fijado (`edited_mask`). Solo en el catálogo hasta `VID 6.6` (el `.arca.json`) |
 | Temporada, episodios y título del episodio | `video_details.season_number`, `episode_number`, `episode_end` (el último, si son varios) y `episode_title` | El nombre (`S01E02`, `1x02`) | Ídem | ⁴ |
 | Parte y versión | `video_details.part_number` y `edition` | El nombre («CD1», « - 4K HDR») | Ídem | ⁴ |
 

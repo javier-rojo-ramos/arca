@@ -84,7 +84,7 @@ python -m core.catalog.album_rows                             (vista de álbumes
 python -m core.catalog.music_browse                            (Artistas y Años: agrupar, ordenar, recopilatorios; cada fila muestra lo que cuenta)
 python -m core.catalog.timeline                                (cada fila muestra lo que cuenta)
 python -m core.catalog.user_collections
-python -m core.catalog.video_works                             (las obras de Vídeo: las reglas, sin BD, y en un catálogo en memoria: enlazar, un episodio nuevo a su serie, salir de Vídeos, las obras sin archivos, cambiar la biblioteca a mano)
+python -m core.catalog.video_works                             (las obras de Vídeo: las reglas, sin BD, y en un catálogo en memoria: enlazar, un episodio nuevo a su serie, salir de Vídeos, las obras sin archivos, cambiar la biblioteca a mano, el tipo a mano)
 python -m core.catalog.video_works carpeta_o_catalogo.db       (diagnóstico, solo lee: cómo se agruparían en obras los vídeos de una carpeta, o las obras de un catálogo)
 
 # core.file_ops
@@ -124,6 +124,7 @@ python -m core.thumbnails.sources.video_frame_source          (el fotograma: el 
 
 # core.video
 python -m core.video.ffmpeg_runner                            (la salida de ffprobe, los filtros, dónde se buscan; con ffmpeg, vídeos de prueba creados con él: tamaño, HDR, píxeles de la tele, girado, más allá del final, dañado y plazo, y las pistas de un MKV con audio y subtítulos forzados; sin él, solo lo demás)
+python -m core.video.kinds                                    (los tipos de obra: la lista, el tipo de una obra nueva y los textos)
 python -m core.video.languages                                (los códigos de idioma: dos y tres letras, IETF, sin idioma y desconocidos)
 python -m core.video.name_parser                              (nombres de la colección del autor y de las convenciones habituales: películas, versiones, partes, descargas y episodios)
 python -m core.video.name_parser carpeta                      (diagnóstico: lo que se lee del nombre de cada vídeo de la carpeta; solo los nombres, no abre los archivos)
@@ -183,6 +184,7 @@ python -m controllers.map_search_controller                    (la caja de búsq
 python -m controllers.map_framing                              (el encuadre del mapa de cada módulo: recordar, otro origen, JSON; sin Qt)
 python -m controllers.folder_import                            (añadir: elegir, «¿Qué contiene?», añadir, leer, recargar y resumen; cancelar al elegir; sincronizar con ausentes y quitarlos o mantenerlos; una importación a la vez; errores; recorrido cancelado; quitar ausentes desde el menú; con base de datos, mensajes y diálogos de mentira; sin ventana)
 python -m controllers.cover_actions                            (cambiar o borrar la carátula: los textos, una canción sin preguntar, varias con su aviso, borrar siempre, lo que no es una imagen, algo en marcha, una imagen no cuadrada, los avisos al terminar; copiar y extraer: tal cual, en «folder.jpg», sin extensión, lo que no se puede leer o guardar; sin ventana)
+python -m controllers.video_work_actions                       (el menú «Tipo de vídeo»: el mensaje, en singular y plural, nada que cambiar, un error y el catálogo cerrado; base de datos de verdad, menú y modelo de mentira; sin ventana)
 python -m controllers.file_actions                             (cambiar nombre: la ventana, el plan y el trabajo; una carpeta (se mira, ventana, plan, trabajo y, al terminar, los módulos antes que la cuadrícula); mover a una carpeta (textos, confirmación, trabajo; otro catálogo, no); mover una carpeta (las variantes de la confirmación, el motivo, el trabajo, la de destino desplegada, cancelar y algo en marcha); nueva carpeta (la ventana con lo elegido, el motivo y otra vez, el trabajo y la de encima desplegada; sin nada elegido, el aviso y sin ventana); nombre ocupado, el motivo y la ventana otra vez; varios, algo en marcha o ausente; al terminar o fallar; con coordinador, base de datos, mensajes y ventana de mentira; sin ventana)
 python -m controllers.remove_actions                           (el aviso de la papelera; eliminar del catálogo y del disco; cancelar; con algo en marcha; quitar una carpeta; al terminar o fallar; con coordinador, base de datos y mensajes de mentira; sin ventana)
 python -m controllers.job_coordinator                          (las reglas del encadenado de los trabajos: lectura → miniaturas → escritura, lectura y escritura por turnos, cancelada, archivos cambiados fuera, otra pasada de miniaturas, eliminar espera lo demás y lo relanza tras la ventana, cambiar la carátula (y la relectura de las cambiadas), fallos, barras, la pregunta de los pendientes y la opción, regenerar, cerrar; con gestor, base de datos y mensajes de mentira; sin ventana)

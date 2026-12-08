@@ -56,6 +56,7 @@ from controllers.metadata_filter_controller import MetadataFilterController
 from controllers.remove_actions import RemoveActions
 from controllers.sidebar_visibility import SidebarVisibility
 from controllers.undo_history import UndoHistory
+from controllers.video_work_actions import VideoWorkActions
 from core.catalog.availability import AvailabilityCheck, check_availability
 from core.catalog.catalog_builder import CatalogBuilder, CatalogError
 from core.catalog.catalog_opener import is_same_catalog, open_catalog
@@ -504,6 +505,14 @@ class MainWindowController(QMainWindow, Ui_MainWindow, WindowSnapMixin):
         self.grid_actions.regenerate_requested.connect(self.job_coordinator.regenerate_thumbnails)
         # Menú "Biblioteca": clasificar vídeos a mano (clip personal o película)
         self.grid_actions.library_change_requested.connect(self._on_library_change_requested)
+        # Menú "Tipo de vídeo" (VID 2.3): lo atiende 'controllers/video_work_actions.py'
+        self._video_work_actions = VideoWorkActions(
+            self,
+            self.grid_actions,
+            self.mosaico_model,
+            get_db=lambda: self.db,
+            on_error=self._on_grid_save_error,
+        )
         # "Eliminar..." (menú de la tarjeta y Supr fuera de las colecciones estáticas)
         self.grid_actions.remove_requested.connect(self.remove_actions.request_remove)
         # "Cambiar nombre..." (menú de la tarjeta y F2)

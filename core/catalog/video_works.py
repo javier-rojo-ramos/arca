@@ -40,16 +40,22 @@ y, al terminar, se enlaza). Y 'set_library_and_link', al cambiar la biblioteca a
 ('media_removal.py', que usa también 'folder_removal.py', y 'missing_items.py') llaman a
 'delete_orphan_works' al borrar las filas (VID 2.2b).
 
+El tipo de la obra ('core/video/kinds.py'; V16) se deduce al crearla y se cambia a mano con
+'set_work_kind' (menú «Tipo de vídeo» de la cuadrícula, VID 2.3): es de la obra, así que
+cambiarlo en un episodio lo cambia en toda su serie. Lo cambiado a mano queda marcado en
+'edited_mask' ('EDITED_KIND'), para que la descarga de la ficha (VID 7) no lo pise.
+
 Lo que cada archivo guarda de su nombre al enlazarlo (en 'video_details'): la temporada, el
 primer y el último episodio (el último, solo si son varios: 'S01E01E02'), el título del episodio,
 la parte y la versión. La obra nueva, el título y el año del nombre y el tipo: serie si tiene
-episodios; si no, película (V16; se cambiará a mano en VID 2.3). El extractor nunca escribe estas
+episodios; si no, película ('kinds.default_kind'; V16). El extractor nunca escribe estas
 columnas: el procesador solo actualiza las que devuelve él.
 
 Uso:
     result = classify_and_link_videos(conn)      # al abrir y tras leer los metadatos
     result.classified, result.works.summary()
     changes = set_library_and_link(conn, ids, "image")   # menú «Biblioteca» (como 'set_library')
+    changes = set_work_kind(conn, ids, "documentary")    # menú «Tipo de vídeo»
     delete_orphan_works(conn)                    # tras quitar archivos del catálogo
     plan_links(pending, linked)                  # solo las reglas, sin base de datos
 
@@ -57,6 +63,9 @@ Diagnóstico (solo lee: los nombres de una carpeta o un catálogo, en solo lectu
     python -m core.catalog.video_works "D:\\VIDEOS"            # cómo se agruparían sus vídeos
     python -m core.catalog.video_works "...\\catalogo.db"      # las obras de un catálogo
 
+1.2.0 'set_work_kind': el tipo, a mano, con su bit en 'edited_mask' ('EDITED_KIND'); los
+      tipos, de 'core/video/kinds.py' (fuera 'KIND_MOVIE' y 'KIND_SERIES'); el diagnóstico,
+      con el tipo en español (08/12/2026; paso VID 2.3).
 1.1.0 'set_library_and_link': cambiar la biblioteca a mano suelta o enlaza los archivos en
       el momento (08/12/2026; paso VID 2.2b).
 1.0.0 Primera versión (08/12/2026; docs/MOD_VIDEO.md, paso VID 2.2a).
@@ -65,10 +74,9 @@ Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.video_works
 """
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 __all__ = [
-    "KIND_MOVIE",
-    "KIND_SERIES",
+    "EDITED_KIND",
     "LinkedFile",
     "PlannedWork",
     "VideoFile",
@@ -79,6 +87,7 @@ __all__ = [
     "plan_links",
     "refresh_video_works",
     "set_library_and_link",
+    "set_work_kind",
 ]
 
 # Librerías estándar
@@ -93,12 +102,16 @@ from loguru import logger
 # Módulos del proyecto
 from core.catalog.catalog_schema import fold_text
 from core.catalog.libraries import Library, classify_pending_videos, set_library
+from core.video.kinds import default_kind, is_known_kind, kind_label
 from core.video.name_parser import VideoName, parse_video_path
 
-# Los tipos que se ponen al crear una obra (V16): con episodios, serie; si no, película. Hasta
-# VID 2.3, que los llevará a 'core/video/kinds.py', con los demás y su texto en español
-KIND_MOVIE = "movie"
-KIND_SERIES = "series"
+# Los bits de 'video_works.edited_mask': los campos de la ficha cambiados a mano, que una
+# descarga (VID 7) no pisa. Uno por campo; un campo nuevo, un bit más, sin migración (los de
+# la ficha llegarán con su edición, en VID 6.2). Nunca se cambia el de uno que ya existe
+EDITED_KIND = 1 << 0
+
+# Cuántos 'id' van en cada consulta (por debajo del límite de parámetros de SQLite)
+_CHUNK = 500
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,7 +141,8 @@ class PlannedWork:
         work_id: La obra del catálogo; None = una obra nueva.
         title: El título de la obra nueva (el del nombre de su primer archivo).
         year: Su año, si el nombre lo dice.
-        kind: Su tipo ('KIND_SERIES' o 'KIND_MOVIE').
+        kind: Su tipo, el deducido ('kinds.default_kind'): el de una obra del catálogo puede
+            ser otro (cambiado a mano), pero de una que ya existe no se usa.
         files: Los archivos que se le enlazan ahora, con lo leído de su nombre.
         has_unmarked: Si alguno de sus archivos (también de los ya enlazados) no lleva marca de
             versión: un archivo sin marca solo se junta con una obra que no tenga ninguno.
@@ -254,7 +268,7 @@ def plan_links(
         name = parse_video_path(file.path)
         work = existing.get(file.work_id)
         if work is None:
-            kind = KIND_SERIES if name.is_episode else KIND_MOVIE
+            kind = default_kind(name.is_episode)
             work = existing[file.work_id] = PlannedWork(file.work_id, name.title, name.year, kind)
         index.add(work, name, file.path)
 
@@ -270,7 +284,7 @@ def plan_links(
         work = index.find(name, file.path)
         if work is None:
             title = name.title or file.path.replace("\\", "/").rpartition("/")[2]
-            kind = KIND_SERIES if name.is_episode else KIND_MOVIE
+            kind = default_kind(name.is_episode)
             work = PlannedWork(None, title, name.year, kind)
         if not work.files:
             planned.append(work)
@@ -428,6 +442,66 @@ def set_library_and_link(
     return changed
 
 
+def set_work_kind(
+    conn: sqlite3.Connection, media_ids: Sequence[int], kind: str
+) -> dict[int, str]:
+    """Cambia a mano el tipo de las obras de esos archivos (menú «Tipo de vídeo», VID 2.3).
+
+    El tipo es de la obra (V16): cambiarlo en un episodio lo cambia en toda su serie. Cambian
+    las obras con otro tipo y las que lo tenían deducido, que quedan con él fijado (como la
+    biblioteca elegida a mano, aunque sea la misma: 'libraries.set_library'): con su bit en
+    'edited_mask', una descarga (VID 7) no lo pisa. Los archivos sin obra no cuentan. No hace
+    'commit'.
+
+    Returns:
+        Los archivos de las obras cambiadas (también los no elegidos: los otros episodios),
+        cada uno con su tipo nuevo: para poner al día las tarjetas cargadas sin recargar.
+
+    Raises:
+        ValueError: Si 'kind' no es un tipo de la lista ('core/video/kinds.py').
+    """
+    if not is_known_kind(kind):
+        raise ValueError(f"Tipo de obra desconocido: {kind!r}")
+    ids = [int(media_id) for media_id in media_ids]
+    works: set[int] = set()
+    for start in range(0, len(ids), _CHUNK):
+        chunk = ids[start : start + _CHUNK]
+        marks = ",".join("?" * len(chunk))
+        works.update(
+            row[0]
+            for row in conn.execute(
+                f"""SELECT DISTINCT work_id FROM video_details
+                     WHERE work_id IS NOT NULL AND media_id IN ({marks})""",
+                chunk,
+            )
+        )
+    changed: dict[int, str] = {}
+    work_ids = sorted(works)
+    for start in range(0, len(work_ids), _CHUNK):
+        chunk = work_ids[start : start + _CHUNK]
+        marks = ",".join("?" * len(chunk))
+        # RETURNING (SQLite 3.35+) dice qué obras han cambiado, sin otra consulta
+        updated = [
+            row[0]
+            for row in conn.execute(
+                f"""UPDATE video_works SET kind = ?, edited_mask = edited_mask | ?
+                     WHERE id IN ({marks})
+                       AND (kind IS NOT ? OR edited_mask & ? = 0)
+                 RETURNING id""",
+                (kind, EDITED_KIND, *chunk, kind, EDITED_KIND),
+            ).fetchall()
+        ]
+        if updated:
+            marks = ",".join("?" * len(updated))
+            changed.update(
+                (row[0], kind)
+                for row in conn.execute(
+                    f"SELECT media_id FROM video_details WHERE work_id IN ({marks})", updated
+                )
+            )
+    return changed
+
+
 # -------------------------------------------------------------------------------------------------
 # Diagnóstico
 # -------------------------------------------------------------------------------------------------
@@ -465,8 +539,9 @@ def _diagnose_folder(folder: str) -> None:
     paths = sorted(path.as_posix() for path in Path(folder).rglob("*") if path.is_file()
                    and is_video(path))  # fmt: skip
     works = plan_links([VideoFile(number, path) for number, path in enumerate(paths)])
-    series = [work for work in works if work.kind == KIND_SERIES]
-    several = [work for work in works if work.kind != KIND_SERIES and len(work.files) > 1]
+    # Con episodios o sin ellos (el tipo no lo dice: V16)
+    series = [work for work in works if any(name.is_episode for _id, name in work.files)]
+    several = [work for work in works if work not in series and len(work.files) > 1]
     print(f"{len(paths)} vídeos -> {len(works)} obras: {len(series)} con episodios y "
           f"{len(works) - len(series)} sin ellos ({len(several)} con varios archivos)")  # fmt: skip
     for work in series:
@@ -490,7 +565,7 @@ def _diagnose_catalog(path: str) -> None:
     conn = sqlite3.connect(f"file:{Path(path).as_posix()}?mode=ro", uri=True)
     try:
         rows = conn.execute(
-            """SELECT w.id, w.kind, w.title, w.year, m.file_name, d.season_number,
+            """SELECT w.id, w.kind, w.edited_mask, w.title, w.year, m.file_name, d.season_number,
                       d.episode_number, d.episode_end, d.part_number, d.edition
                  FROM video_works AS w
                  JOIN video_details AS d ON d.work_id = w.id
@@ -511,8 +586,9 @@ def _diagnose_catalog(path: str) -> None:
         works[row[0]].append(row)
     print(f"{len(works)} obras con {len(rows)} archivos; {without} vídeos de Vídeos sin obra")
     for files in works.values():
-        _work_id, kind, title, year = files[0][:4]
-        print(f"«{title}» ({kind}, {year or 'sin año'}): {len(files)} archivo(s)")
+        _work_id, kind, edited, title, year = files[0][:5]
+        kind_text = kind_label(kind) + (", a mano" if edited & EDITED_KIND else "")
+        print(f"«{title}» ({kind_text}, {year or 'sin año'}): {len(files)} archivo(s)")
         if len(files) > 1:
             for *_, file_name, season, episode, last, part, edition in files:
                 bits = []
@@ -544,6 +620,7 @@ if __name__ == "__main__":
 
     # Módulos del proyecto
     from core.catalog.catalog_schema import apply_migrations, configure_connection
+    from core.video.kinds import DOCUMENTARY, MOVIE, SERIES, SPORTS
 
     def plan(*paths: str, linked: Sequence[LinkedFile] = ()) -> list[list[str]]:
         """Las obras que salen de unas rutas: en cada una, los nombres de sus archivos."""
@@ -567,7 +644,7 @@ if __name__ == "__main__":
         VideoFile(2, "D:/Películas/El Padrino 1.mkv"),
     ])  # fmt: skip
     assert [(w.title, w.year, w.kind, [i for i, _n in w.files]) for w in works] == [
-        ("El Padrino 1", None, KIND_MOVIE, [2, 1])
+        ("El Padrino 1", None, MOVIE, [2, 1])
     ], works
     # ...pero no si hay varias obras con ese título: se hará a mano
     assert len(plan("D:/A/El Reino.mkv", "D:/B/El Reino.mkv", "D:/C/El Reino - 4K HDR.mkv")) == 3
@@ -594,8 +671,8 @@ if __name__ == "__main__":
         "D:/Series/Doctor Who (2005)/Doctor Who S01E01.mkv",
     ))])  # fmt: skip
     assert [(w.title, w.year, w.kind, len(w.files)) for w in works] == [
-        ("Breaking Bad", None, KIND_SERIES, 2), ("Doctor Who", 1963, KIND_SERIES, 1),
-        ("Doctor Who", 2005, KIND_SERIES, 1), ("Lucky", None, KIND_SERIES, 3),
+        ("Breaking Bad", None, SERIES, 2), ("Doctor Who", 1963, SERIES, 1),
+        ("Doctor Who", 2005, SERIES, 1), ("Lucky", None, SERIES, 3),
     ], [(w.title, w.year, w.kind, len(w.files)) for w in works]  # fmt: skip
     # La serie puede ser la carpeta añadida al catálogo (se mira la ruta completa)
     assert plan_links([VideoFile(1, "D:/Series/Lucky/S01E02.mkv")])[0].title == "Lucky"
@@ -741,7 +818,47 @@ if __name__ == "__main__":
     assert set_library_and_link(db, [movie], "video") == {movie: ("video", 1)}
     assert work_of(movie) == ("movie", "El Padrino 1", None, None, None, None)
     assert set_library_and_link(db, [movie], "video") == {}  # ya estaba: nada que hacer
-    db.close()
     print("Cambiar la biblioteca a mano: se suelta o se enlaza en el momento")
+
+    # El tipo, a mano (VID 2.3): es de la obra, así que un episodio cambia su serie entera;
+    # vale para muchas obras a la vez y queda marcado en 'edited_mask'
+    first = add("Series/Alonso/Alonso 1x01.mkv")
+    second = add("Series/Alonso/Alonso 1x02.mkv")
+    race = add("F1/F1 2003 03 Brasil.mp4")
+    photo = add("DCIM/IMG_0002.JPG", library="image", media_type="photo")  # sin obra
+    assert refresh_video_works(db) == WorksUpdate(linked=3, created=2)
+
+    def kind_of(media_id: int) -> tuple[object, ...]:
+        """El tipo de la obra de un archivo y su 'edited_mask'."""
+        return db.execute(
+            """SELECT w.kind, w.edited_mask FROM video_details AS d
+                 JOIN video_works AS w ON w.id = d.work_id WHERE d.media_id = ?""",
+            (media_id,),
+        ).fetchone()
+
+    assert kind_of(first) == (SERIES, 0) and kind_of(race) == (MOVIE, 0)
+    changed = set_work_kind(db, [first, photo], DOCUMENTARY)
+    assert changed == {first: DOCUMENTARY, second: DOCUMENTARY}, changed
+    assert kind_of(second) == (DOCUMENTARY, EDITED_KIND)
+    # Varias obras a la vez; la que ya lo tenía fijado no cuenta
+    changed = set_work_kind(db, [first, second, race, movie], SPORTS)
+    assert changed == {first: SPORTS, second: SPORTS, race: SPORTS, movie: SPORTS}, changed
+    assert set_work_kind(db, [race], SPORTS) == {} and set_work_kind(db, [photo], MOVIE) == {}
+    # Elegir el tipo que ya tenía deducido lo fija (como la biblioteca elegida a mano); un
+    # episodio nuevo entra en su serie sin tocar su tipo
+    joker = add("Películas/Joker.mkv")
+    third = add("Series/Alonso/Alonso 1x03.mkv")
+    assert refresh_video_works(db) == WorksUpdate(linked=2, created=1)
+    assert set_work_kind(db, [joker], MOVIE) == {joker: MOVIE}
+    assert kind_of(joker) == (MOVIE, EDITED_KIND)
+    assert kind_of(third) == (SPORTS, EDITED_KIND)
+    try:
+        set_work_kind(db, [race], "Documental")  # el texto, no la clave
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("debía rechazar un tipo que no está en la lista")
+    db.close()
+    print("El tipo, a mano: de toda la obra, en muchas a la vez, y fijado")
 
     print("Autoprueba finalizada correctamente.")
