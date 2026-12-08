@@ -24,6 +24,8 @@ Música (sección «Audio»):
     calidad       'VBR · 277 kbps · 44,1 kHz · Estéreo', '883 kbps · 44,1 kHz · 16 bits · Estéreo'
     carátula      'JPEG · 600 × 600 · 24,4 KB' (sección «Carátula»)
 
+1.11.0 'format_codec', con los nombres de ffprobe ('hevc', 'h264', 'av1', 'mpeg4'...): el
+       códec de los vídeos sale de él desde VID 1.1.
 1.10.0 'format_songs': «1 canción», «1.204 canciones» (los avisos de las carátulas, su
        sección del inspector y las tarjetas de los álbumes; antes, cada uno el suyo, y
        los avisos sin el punto de los miles; AUD 6.3).
@@ -54,7 +56,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m ui_helpers.inspector.formatting
 """
 
-__version__ = "1.10.0"
+__version__ = "1.11.0"
 __all__ = [
     "DATE_SOURCE_TEXTS",
     "EXPOSURE_PROGRAMS",
@@ -178,17 +180,22 @@ METERING_MODES: dict[int, str] = {
 # Flash: 'photo_details.flash_fired' (bit 0 del código EXIF 'Flash') -> texto
 FLASH_STATES: dict[int, str] = {0: "No disparado", 1: "Disparado"}
 
-# Códecs de vídeo: identificador del contenedor -> nombre conocido
+# Códecs de vídeo: el nombre de ffprobe ('video_details.video_codec', desde VID 1.1) ->
+# nombre conocido
 _CODECS: dict[str, str] = {
-    "avc1": "H.264",
-    "avc3": "H.264",
-    "hvc1": "HEVC (H.265)",
-    "hev1": "HEVC (H.265)",
-    "av01": "AV1",
-    "vp09": "VP9",
-    "apcn": "ProRes 422",
-    "apch": "ProRes 422 HQ",
-    "ap4h": "ProRes 4444",
+    "h264": "H.264",
+    "hevc": "HEVC (H.265)",
+    "av1": "AV1",
+    "vp9": "VP9",
+    "vp8": "VP8",
+    "mpeg4": "MPEG-4 Visual",
+    "mpeg2video": "MPEG-2",
+    "mpeg1video": "MPEG-1",
+    "vc1": "VC-1",
+    "wmv3": "WMV 9",
+    "prores": "ProRes",
+    "mjpeg": "Motion JPEG",
+    "dvvideo": "DV",
 }
 
 # Modo de la tasa de bits de un MP3 ('audio_details.bitrate_mode'): constante, variable o
@@ -526,7 +533,7 @@ def format_frame_rate(fps: float | None) -> str:
 
 
 def format_codec(codec: str | None) -> str:
-    """Nombre conocido del códec ('hvc1' -> 'HEVC (H.265)'); si no se conoce, tal cual."""
+    """Nombre conocido del códec ('hevc' -> 'HEVC (H.265)'); si no se conoce, tal cual."""
     if not codec:
         return ""
     return _CODECS.get(codec.strip().lower(), codec.strip())
@@ -718,7 +725,8 @@ if __name__ == "__main__":
     assert format_altitude_range(-12.3, 40) == "−12 – 40 m" and format_altitude_range(5, 5.2) == "5 m"
     assert format_altitude_range(None, 5) == ""
     assert format_speed(2.61) == "2,6 km/h" and format_speed(None) == ""
-    assert format_codec("hvc1") == "HEVC (H.265)" and format_codec("xyz") == "xyz"
+    assert format_codec("hevc") == "HEVC (H.265)" and format_codec("xyz") == "xyz"
+    assert format_codec("mpeg4") == "MPEG-4 Visual" and format_codec(" AV1 ") == "AV1"
     # Música
     assert format_audio_format("mp3") == "MP3" and format_audio_format("vorbis") == "Ogg Vorbis"
     assert format_audio_format("aac", "AAC LC") == "AAC LC" and format_audio_format("wma") == "WMA"

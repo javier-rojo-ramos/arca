@@ -24,7 +24,7 @@ Cómo trabaja, por lotes de archivos (100 por defecto):
 
 Qué escribe (y qué no): columnas de 'media_items' que NO estén en
 'PROTECTED_COLUMNS' (es decir, metadatos extraídos), la tabla de detalles del
-tipo, 'scan_version', 'last_scanned_at' y los errores de la fase 'metadata' en
+tipo, sus tablas 1:N (las pistas de un vídeo: las de cada archivo, enteras), 'scan_version', 'last_scanned_at' y los errores de la fase 'metadata' en
 'scan_errors'. Los extractores nunca escriben datos del usuario; la valoración, la
 marca y el color que traiga el XMP del archivo los aplica aparte
 'core.userdata.sync.apply_file_user_data' (manda el archivo, salvo que el elemento
@@ -43,6 +43,8 @@ extractor, o el archivo cambiado: también al escribirle la valoración) se cons
 guardada, porque la de modificación ya es otra. Si ahora trae una fecha de verdad, manda
 esa (docs/DECISIONES.md, 21/11/2026).
 
+2.9.0 Las tablas 1:N del tipo ('MetadataExtractor.child_tables'): las filas leídas de un
+      archivo sustituyen a las que tuviera (las pistas de un vídeo, VID 1.1).
 2.8.0 El año de las canciones, editable (MUS 7.1a): un campo de 'media_items' que es solo
       de algunos tipos se aplica desde el '.arca.json' (o se conserva si está dañado)
       solo en ellos, con las columnas que van con él (su precisión); y mientras está
@@ -77,7 +79,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m core.metadata.processor
 """
 
-__version__ = "2.8.0"
+__version__ = "2.9.0"
 __all__ = [
     "DEFAULT_BATCH_SIZE",
     "SCAN_STAGE_METADATA",
@@ -670,6 +672,32 @@ def _write_success(
             (outcome.media_id, *details.values()),
         )
 
+    # Tablas 1:N del tipo (las pistas de un vídeo): las filas leídas sustituyen a las que
+    # tuviera el archivo. Solo las que declara el extractor (lista cerrada: los nombres de
+    # tabla y de columna nunca vienen de fuera, así que no hay inyección SQL)
+    undeclared = set(result.child_rows) - set(extractor.child_tables)
+    if undeclared:
+        raise ValueError(
+            f"{extractor_name} devolvió filas de tablas que no declara: {sorted(undeclared)}"
+        )
+    for table, child_rows in result.child_rows.items():
+        allowed = _columns_of(conn, table, table_columns) - {"media_id"}
+        if not allowed:
+            raise ValueError(f"La tabla '{table}' no existe: ¿falta una migración?")
+        conn.execute(f"DELETE FROM {table} WHERE media_id = ?", (outcome.media_id,))
+        for row in child_rows:
+            unknown = set(row) - allowed
+            if unknown:
+                raise ValueError(
+                    f"{extractor_name} devolvió columnas que no existen en '{table}': "
+                    f"{sorted(unknown)} (¿falta la migración?)"
+                )
+            conn.execute(
+                f"INSERT INTO {table} (media_id, {', '.join(row)}) "
+                f"VALUES (?, {', '.join('?' * len(row))})",
+                (outcome.media_id, *row.values()),
+            )
+
     _clear_error(conn, outcome)
 
 
@@ -1183,5 +1211,69 @@ sys.stdout.buffer.write(json.dumps(out, ensure_ascii=False).encode("utf-8"))
             assert process_pending_metadata(conn, registry=track_registry).processed == 2
             assert route("editada.gpx")[0] == "Pendiente" and route("sin_editar.gpx")[0] == "Otro"
             print("Metadatos editados (.arca.json): mandan siempre, salvo lo pendiente")
+
+    # ---------- Tablas 1:N del tipo (las pistas de un vídeo): se sustituyen enteras ----------
+    from core.catalog.media_types import MediaType
+
+    def tracks_registry(
+        extractor_version: int, rows_read: dict, tables: tuple[str, ...] = ("video_tracks",)
+    ) -> ExtractorRegistry:
+        """Un registro con un extractor de vídeo que devuelve las filas indicadas."""
+
+        class TracksExtractor(MetadataExtractor):
+            media_type = MediaType.VIDEO
+            version = extractor_version
+            details_table = "video_details"
+            child_tables = tables
+
+            def extract(self, path: Path) -> ExtractionResult:
+                return ExtractionResult(details={"container": "matroska"}, child_rows=rows_read)
+
+        registry = ExtractorRegistry()
+        registry.register(TracksExtractor())
+        return registry
+
+    audio = {"kind": "audio", "position": 1, "language": "es", "codec": "ac3", "channels": 6}
+    subtitle = {"kind": "subtitle", "position": 1, "language": "es", "is_forced": 1}
+    with tempfile.TemporaryDirectory() as tmp:
+        base = Path(tmp)
+        movies = base / "Películas"
+        movies.mkdir()
+        (movies / "Joker.mkv").write_bytes(b"x" * 50)
+        db_path = CatalogBuilder(base / "Cat").build()
+        with closing(sqlite3.connect(db_path)) as conn:
+            configure_connection(conn)
+            add_folder(conn, movies)
+
+            def tracks() -> list:
+                return rows(
+                    conn, "SELECT kind, position, language, codec, is_forced FROM video_tracks "
+                    "ORDER BY kind, position",
+                )  # fmt: skip
+
+            # La primera lectura guarda sus pistas
+            first = tracks_registry(1, {"video_tracks": [audio, subtitle]})
+            assert process_pending_metadata(conn, registry=first).processed == 1
+            assert tracks() == [("audio", 1, "es", "ac3", 0), ("subtitle", 1, "es", None, 1)]
+            assert rows(conn, "SELECT container FROM video_details") == [("matroska",)]
+            # Al releerlo, las leídas sustituyen a las que tenía; sin la tabla en el
+            # resultado no se tocan, y con una lista vacía se quedan sin ninguna
+            process_pending_metadata(conn, registry=tracks_registry(2, {"video_tracks": [audio]}))
+            assert tracks() == [("audio", 1, "es", "ac3", 0)], tracks()
+            process_pending_metadata(conn, registry=tracks_registry(3, {}))
+            assert tracks() == [("audio", 1, "es", "ac3", 0)], tracks()
+            process_pending_metadata(conn, registry=tracks_registry(4, {"video_tracks": []}))
+            assert tracks() == []
+            # Una tabla que el extractor no declara es un error de programación: no se
+            # escribe nada del lote
+            undeclared = tracks_registry(5, {"video_tracks": [audio]}, tables=())
+            try:
+                process_pending_metadata(conn, registry=undeclared)
+            except ValueError as error:
+                assert "no declara" in str(error), error
+            else:
+                raise AssertionError("Debería rechazar una tabla que el extractor no declara")
+            assert tracks() == [] and rows(conn, "SELECT scan_version FROM media_items") == [(4,)]
+            print("Tablas 1:N: las filas leídas sustituyen a las del archivo; sin ellas, igual")
 
     print("Autoprueba finalizada correctamente.")

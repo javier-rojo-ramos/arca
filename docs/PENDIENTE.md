@@ -23,7 +23,7 @@ Una línea por categoría: lo último hecho y lo siguiente. El detalle, en cada 
 - **CATÁLOGO**: hechas `CAT 3` a `CAT 5` y casi toda `CAT 6` (19 y 20/11/2026), y el resumen de `CAT 7` (01/12/2026). Quedan `CAT 4.5` (mover entre discos) y `4.6` (renombrado múltiple); en espera, `CAT 6.4`; aparcado, el mantenimiento de `CAT 7` (el autor lo planificará).
 - **IMAGEN**: nada en marcha (`IMG 2`, terminada el 21/11/2026); quedan `IMG 1` (con `GEN 16`) e `IMG 3`.
 - **MÚSICA**: hechas `MUS 1`, `2`, `6` y `9`, y lo principal de `3`, `4`, `5` y `7` (del 25 al 29/11/2026). Lo siguiente, por decidir con el autor (lo más grande que queda, `MUS 8`, las herramientas por lotes).
-- **VÍDEO**: el módulo muestra su biblioteca, con la barra de Tracks (15/11/2026). Plan cerrado con el autor el 07/12/2026: [MOD_VIDEO.md](MOD_VIDEO.md) es la guía para desarrollarlo (el orden y, en cada paso, lo que hay que decidir antes y su aceptación, en su parte II). En curso, el hito 1 (películas, sin internet): hecho y verificado `VID 4.1` (el fotograma de los vídeos, 07/12/2026); siguiente, `VID 1.1`.
+- **VÍDEO**: el módulo muestra su biblioteca, con la barra de Tracks (15/11/2026). Plan cerrado con el autor el 07/12/2026: [MOD_VIDEO.md](MOD_VIDEO.md) es la guía para desarrollarlo (el orden y, en cada paso, lo que hay que decidir antes y su aceptación, en su parte II). En curso, el hito 1 (películas, sin internet): hecho y verificado `VID 4.1` (el fotograma de los vídeos, 07/12/2026); hecho y verificado `VID 1.1` (los datos técnicos, con `ffprobe`, 08/12/2026); siguiente, `VID 1.2`.
 - **EBOOKS**: definido ([MOD_EBOOKS.md](MOD_EBOOKS.md)); el módulo aún no existe. Lo primero, `EBK 1`; antes de `EBK 2`, una carpeta de prueba con libros reales.
 - **TRACKS**: terminadas las fases 4 y 5 (verificadas el 22/11/2026) y, en el mapa, `GEN 8.4` (buscar un lugar, 23/11/2026). Lo siguiente, `TRK 6` (edición), empezando por `TRK 6.1`.
 
@@ -270,14 +270,13 @@ Definido con el autor el 16/11/2026 y perfilándose desde el 06/12/2026. La arqu
 
 **Orden** (acordado el 07/12/2026; el detalle y lo que hay que decidir antes de cada paso, en [MOD_VIDEO.md](MOD_VIDEO.md), parte II, «Orden de implementación»):
 
-1. **Películas, sin internet**: ~~`VID 4.1`~~, `1.1`, `1.2`, `2.1`, `2.2`, `2.3`, `3.4`, `3.1`, `3.2`, `3.3`, `5.1`, `8.1`, `6.6`, `6.1`, `6.2` a `6.5`, `6.7`, `4.2` y `5.2`.
+1. **Películas, sin internet**: ~~`VID 4.1`~~, ~~`1.1`~~, `1.2`, `2.1`, `2.2`, `2.3`, `3.4`, `3.1`, `3.2`, `3.3`, `5.1`, `8.1`, `6.6`, `6.1`, `6.2` a `6.5`, `6.7`, `4.2` y `5.2`.
 2. **Internet**: `GEN 19`, `GEN 15.4` (si hace falta), `VID 7.1` a `7.6` y `8.3`.
 3. **Series**: `VID 5.3`, `9.1`, `9.2` y `5.4`.
 4. **Extras**: `VID 5.5`, `10`, `11` y `12`. Hasta `VID 6` no hace falta internet.
 
 ### Fase VID 1 — Datos técnicos y nombre
 
-- **VID 1.1** Datos técnicos de película: contenedor, audio, subtítulos, tasa de bits, HDR (la siguiente `VIDEO_FIELDS_VERSION`). Se decide si basta ExifTool o hace falta `ffprobe` (o MediaInfo). Se compara con el `Listado.xlsx` del autor, sacado con MediaInfo ([MOD_VIDEO.md](MOD_VIDEO.md) §5).
 - **VID 1.2** Leer el nombre (`core/video/name_parser.py`): título, año, temporada, episodio, parte y versión, con las reglas acordadas el 07/12/2026 ([MOD_VIDEO.md](MOD_VIDEO.md) §10.1, V17: el esquema del autor y los estándares), escritas como datos para ampliarlas con facilidad; se prueba con los nombres de la colección del autor.
 
 ### Fase VID 2 — Obras

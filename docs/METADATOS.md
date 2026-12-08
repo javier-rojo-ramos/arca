@@ -56,8 +56,8 @@ En el orden de la sección «Metadatos» del inspector. Los vídeos de Imagen so
 | Programa | `photo_details.exposure_program` (código EXIF) | `ExifIFD:ExposureProgram` → `XMP-exif:ExposureProgram` | — | Insp. «Programa» | — |
 | Medición | `photo_details.metering_mode` (código EXIF) | `ExifIFD:MeteringMode` → `XMP-exif:MeteringMode` | — | Insp. «Medición» | — |
 | Duración | `duration` | — | `QuickTime:Duration` → `Composite:Duration` → `Duration` | Insp. «Duración» (EXIF); la tarjeta | — |
-| Fotogramas | `video_details.frame_rate` | — | `VideoFrameRate` → `FrameRate` | Insp. «Fotogramas» (EXIF) | — |
-| Códec | `video_details.video_codec` | — | `CompressorID` → `VideoCodec` → `CompressorName` | Insp. «Códec» (EXIF) | — |
+| Fotogramas | `video_details.frame_rate` | — | `ffprobe`, desde el 08/12/2026 ([Vídeo](#vídeo-películas-y-ebooks)) | Insp. «Fotogramas» (EXIF) | — |
+| Códec | `video_details.video_codec` (el nombre de `ffprobe`: `hevc`, `h264`...) | — | `ffprobe`, desde el 08/12/2026 ([Vídeo](#vídeo-películas-y-ebooks)) | Insp. «Códec» (EXIF) | — |
 | Título | `title` (sin título, el nombre del archivo) | `XMP-dc:Title` → `IPTC:ObjectName` | `XMP-dc:Title` → `ItemList:Title` → `UserData:Title` → `QuickTime:Title` | Insp. «Título» (Por defecto, Ubicación; en blanco si es el nombre del archivo); filtro de texto; Colección «Título» | Sí ¹ |
 | Pie | `description` | `XMP-dc:Description` → `IPTC:Caption-Abstract` → `IFD0:ImageDescription` | `XMP-dc:Description` → `ItemList:Description` → `UserData:Description` → `QuickTime:Description` | Insp. «Pie»; Colección «Descripción»; filtro de texto | Sí ¹ |
 | Creador | `creator` | `XMP-dc:Creator` → `IPTC:By-line` → `IFD0:Artist` | `XMP-dc:Creator` → `ItemList:Artist` → `UserData:Artist` → `QuickTime:Author` | Insp. «Creador»; Colección y Filtro «Autor»; filtro de texto | Sí ¹ |
@@ -128,7 +128,21 @@ Los datos técnicos y la carátula los da mutagen en todos los formatos (`core/a
 
 ### Vídeo (películas) y Ebooks
 
-Sin datos propios todavía. Hoy una película tiene los comunes y los de vídeo de Imagen (el extractor es el mismo); su tabla llegará con `VID 1` y `VID 2` ([MOD_VIDEO.md](MOD_VIDEO.md)). La de los libros, con `EBK 2` ([MOD_EBOOKS.md](MOD_EBOOKS.md)).
+**Estado (08/12/2026)**: una película tiene los comunes y los de vídeo de Imagen (el extractor es el mismo, `core/metadata/video/`) y, desde `VID 1.1`, sus **datos técnicos**, que tienen también los vídeos de Imagen. Los lee `ffprobe` (`tools/ffmpeg/`), no ExifTool: una sola fuente por dato; sin `ffprobe`, o si no entiende el archivo, quedan vacíos («No disponible»). Los convierte `core/metadata/video/technical.py`, con los valores normalizados para poder filtrar ([DECISIONES.md](DECISIONES.md), «Vídeo y Ebooks»). La ficha de la obra llegará con `VID 2` ([MOD_VIDEO.md](MOD_VIDEO.md)); la tabla de los libros, con `EBK 2` ([MOD_EBOOKS.md](MOD_EBOOKS.md)).
+
+| Dato | Dónde se guarda | De dónde sale (`ffprobe`) | Dónde se ve | ¿Se cambia? |
+|---|---|---|---|---|
+| Contenedor | `video_details.container` (`matroska`, `mp4`, `mov`, `avi`, `webm`...) | `format_name`; MP4 o QuickTime, por la marca del archivo (`major_brand`); WebM, por la extensión | `inspect_cli --campos` | ³ |
+| Códec del vídeo | `video_details.video_codec` (`hevc`, `h264`, `av1`, `mpeg4`...) | `codec_name` de la pista de vídeo principal (la primera que no es una carátula) | Insp. «Códec», solo en los vídeos de Imagen (sección «Metadatos», vista «EXIF»: «HEVC (H.265)», «Motion JPEG»...) | ³ |
+| Fotogramas por segundo | `video_details.frame_rate` (con tres decimales: 23,976) | `avg_frame_rate` (o `r_frame_rate`) | Insp. «Fotogramas», solo en los vídeos de Imagen (ídem) | ³ |
+| Profundidad de color | `video_details.bit_depth` (8, 10...) | `bits_per_raw_sample` o el formato de los píxeles (`yuv420p10le`) | `inspect_cli --campos` | ³ |
+| HDR | `video_details.hdr` («Dolby Vision; HDR10+; HDR10», «HDR10», «HLG»; vacío = SDR) | La transferencia de color (`smpte2084`, `arib-std-b67`), el registro de Dolby Vision y, en los PQ, los datos del primer fotograma (HDR10+) | `inspect_cli --campos` | ³ |
+| Tasa del vídeo | `video_details.video_bitrate` (bit/s; vacía si el archivo no la dice) | `bit_rate` de la pista o, en un MKV, sus estadísticas (`BPS`, de mkvmerge) | `inspect_cli --campos` | ³ |
+| Tasa total | `video_details.overall_bitrate` (bit/s) | `bit_rate` del archivo | `inspect_cli --campos` | ³ |
+| Pistas de audio | `video_tracks` (`kind` = `audio`): posición, idioma (dos letras), códec (`ac3`, `eac3`, `aac`, `truehd`, `dts`...), variante (`profile`: Atmos, DTS-HD MA), canales, frecuencia, tasa, predeterminada y nombre | Cada pista de audio | `inspect_cli --campos` | ³ |
+| Pistas de subtítulos | `video_tracks` (`kind` = `subtitle`): posición, idioma, formato (`subrip`, `hdmv_pgs_subtitle`...), forzados, predeterminada y nombre | Cada pista de subtítulos; los forzados, por la marca de la pista, no por su nombre | `inspect_cli --campos` | ³ |
+
+³ No, de momento: son datos del archivo (V15). Qué se edita y cómo, con `VID 6.2` ([MOD_VIDEO.md](MOD_VIDEO.md)). Se verán en la sección «Técnico» del inspector (`VID 3.1`), se filtrarán con `VID 3.3` y estarán en la ficha (`VID 8.1`).
 
 ## Imagen: cómo se lee
 

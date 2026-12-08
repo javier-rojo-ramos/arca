@@ -31,6 +31,9 @@ de una canción...) van en tablas 1:1 con 'media_items' (photo_details,
 video_details, audio_details...), no en la tabla general. Las que falten se
 añadirán como migraciones nuevas, una por una.
 
+2.8.0 Migración 8: los datos técnicos de los vídeos (VID 1.1): columnas nuevas en
+      'video_details' (contenedor, profundidad de color, HDR y tasas de bits) y la tabla
+      'video_tracks', con las pistas de audio y de subtítulos.
 2.7.1 'apply_migrations', con las claves foráneas desactivadas mientras migra y su
       comprobación antes de confirmar cada migración (AUD 2.3): rehacer una tabla ya no
       borraría en cascada lo que cuelga de ella.
@@ -69,7 +72,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.catalog_schema
 """
 
-__version__ = "2.7.1"
+__version__ = "2.8.0"
 __all__ = [
     "APPLICATION_ID",
     "BUSY_TIMEOUT_SECONDS",
@@ -671,6 +674,43 @@ CREATE TABLE audio_details (
 );
 """
 
+# Migración 8 (08/12/2026): los datos técnicos de los vídeos (docs/MOD_VIDEO.md §4 y §5, paso
+# VID 1.1). Los lee ffprobe, y solo él (una fuente por dato): el extractor de vídeo
+# ('core/metadata/video/technical.py'). Desde esta versión, 'video_codec' y 'frame_rate' (de la
+# migración 1) también salen de ffprobe: el códec, con su nombre ('hevc', 'h264', 'av1'...).
+# Valores normalizados para poder filtrar: el texto en español se pone al mostrarlos.
+_MIGRATION_008_VIDEO_TECHNICAL = """
+-- Lo de la pista de vídeo principal y del contenedor (1:1 con el archivo)
+ALTER TABLE video_details ADD COLUMN container TEXT;        -- 'matroska', 'mp4', 'mov', 'avi'...
+ALTER TABLE video_details ADD COLUMN bit_depth INTEGER CHECK(bit_depth > 0);  -- 8, 10, 12
+-- Las marcas HDR, de la más concreta a la más general, unidas con «; » ('Dolby Vision; HDR10+;
+-- HDR10', 'HDR10', 'HLG'); NULL si no es HDR
+ALTER TABLE video_details ADD COLUMN hdr TEXT;
+-- Bits por segundo: el del vídeo, si el archivo lo dice; el total, el del archivo entero
+ALTER TABLE video_details ADD COLUMN video_bitrate INTEGER CHECK(video_bitrate > 0);
+ALTER TABLE video_details ADD COLUMN overall_bitrate INTEGER CHECK(overall_bitrate > 0);
+
+-- Las pistas de audio y de subtítulos (1:N): una fila por pista, en el orden del archivo. Las
+-- escribe solo el extractor, que sustituye todas las de un archivo cada vez que lo lee
+CREATE TABLE video_tracks (
+    media_id     INTEGER NOT NULL,
+    kind         TEXT    NOT NULL CHECK(kind IN ('audio', 'subtitle')),
+    position     INTEGER NOT NULL CHECK(position > 0),  -- 1, 2... dentro de su clase
+    language     TEXT,              -- ISO 639-1 ('es', 'en'); NULL si no lo dice
+    codec        TEXT,              -- el nombre de ffprobe ('ac3', 'eac3', 'aac', 'subrip'...)
+    profile      TEXT,              -- la variante ('Dolby Digital Plus + Dolby Atmos', 'DTS-HD MA')
+    channels     INTEGER CHECK(channels > 0),
+    sample_rate  INTEGER CHECK(sample_rate > 0),       -- Hz
+    bitrate      INTEGER CHECK(bitrate > 0),           -- bits por segundo
+    is_forced    INTEGER NOT NULL DEFAULT 0 CHECK(is_forced IN (0, 1)),
+    is_default   INTEGER NOT NULL DEFAULT 0 CHECK(is_default IN (0, 1)),
+    title        TEXT,              -- el nombre de la pista ('Forzados', 'Inglés PGS')
+
+    PRIMARY KEY (media_id, kind, position),
+    FOREIGN KEY (media_id) REFERENCES media_items(id) ON DELETE CASCADE
+) WITHOUT ROWID;
+"""
+
 # Lista ORDENADA de migraciones: la posición (empezando en 1) es la versión a la
 # que lleva cada una. Para evolucionar el esquema, añadir elementos AL FINAL.
 MIGRATIONS: tuple[str, ...] = (
@@ -681,6 +721,7 @@ MIGRATIONS: tuple[str, ...] = (
     _MIGRATION_005_FILE_OPERATIONS,
     _MIGRATION_006_FOLDERS,
     _MIGRATION_007_AUDIO_DETAILS,
+    _MIGRATION_008_VIDEO_TECHNICAL,
 )
 
 # Versión actual del esquema: se deduce sola del número de migraciones, así no
@@ -872,7 +913,7 @@ if __name__ == "__main__":
 
     # 1. Un catálogo vacío pasa de la versión 0 a la actual, con la marca de la aplicación
     assert db.execute("PRAGMA user_version").fetchone()[0] == 0
-    assert apply_migrations(db) == SCHEMA_VERSION == 7
+    assert apply_migrations(db) == SCHEMA_VERSION == 8
     assert db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
     assert db.execute("PRAGMA application_id").fetchone()[0] == APPLICATION_ID
     print(f"Esquema creado: v{SCHEMA_VERSION}, application_id = {APPLICATION_ID:#x}")
@@ -897,6 +938,7 @@ if __name__ == "__main__":
         "storage_locations", "media_items", "scan_errors", "folder_libraries",
         "photo_details", "video_details", "track_details", "audio_details", "keywords",
         "media_keywords", "collections", "collection_items", "file_operations", "folders",
+        "video_tracks",
     }  # fmt: skip
     assert tables_of(db) == expected_tables, tables_of(db) ^ expected_tables
     print("Tablas:", ", ".join(sorted(expected_tables)))
@@ -978,6 +1020,23 @@ if __name__ == "__main__":
         "UPDATE audio_details SET track_number = 2, track_total = 13, bitrate_mode = 'vbr', "
         "lossless = 1, picture_count = 3, cover_width = 600, cover_bytes = 0"
     )
+    # Los datos técnicos de los vídeos (migración 8): las columnas y las pistas
+    assert {"container", "bit_depth", "hdr", "video_bitrate", "overall_bitrate"} <= columns_of(
+        db, "video_details"
+    )
+    for column, value in (("bit_depth", 0), ("video_bitrate", 0), ("overall_bitrate", -1)):
+        assert rejected(db, f"UPDATE video_details SET {column} = ?", (value,)), column
+    db.execute("INSERT INTO video_tracks(media_id, kind, position, language, codec, channels) "
+               "VALUES (1, 'audio', 1, 'es', 'ac3', 6)")  # fmt: skip
+    assert db.execute("SELECT is_forced, is_default FROM video_tracks").fetchone() == (0, 0)
+    for column, value in (
+        ("kind", "video"), ("position", 0), ("channels", 0), ("sample_rate", 0), ("bitrate", 0),
+        ("is_forced", 2), ("is_forced", None), ("is_default", 2),
+    ):  # fmt: skip
+        assert rejected(db, f"UPDATE video_tracks SET {column} = ?", (value,)), (column, value)
+    # Una pista por clase y posición
+    assert rejected(db, "INSERT INTO video_tracks(media_id, kind, position) VALUES (1, 'audio', 1)")
+    db.execute("INSERT INTO video_tracks(media_id, kind, position) VALUES (1, 'subtitle', 1)")
     db.execute("INSERT INTO folder_libraries(storage_location_id, folder, content) "
                "VALUES (1, 'Musica', 'audio')")  # fmt: skip
     assert rejected(db, "INSERT INTO folder_libraries(storage_location_id, folder, content) "
@@ -1006,7 +1065,7 @@ if __name__ == "__main__":
     db.execute("INSERT INTO media_keywords(media_id, keyword_id) VALUES (1, last_insert_rowid())")
     db.execute("DELETE FROM media_items WHERE id = 1")
     for table in ("photo_details", "video_details", "track_details", "audio_details",
-                  "collection_items", "media_keywords"):  # fmt: skip
+                  "video_tracks", "collection_items", "media_keywords"):  # fmt: skip
         assert db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0, table
     db.execute("DELETE FROM collections WHERE id = 1")
     assert db.execute("SELECT COUNT(*) FROM collections").fetchone()[0] == 0
@@ -1172,7 +1231,7 @@ if __name__ == "__main__":
     )
     old.commit()
     assert "audio_details" not in tables_of(old)
-    assert apply_migrations(old) == SCHEMA_VERSION == 7
+    assert apply_migrations(old) == SCHEMA_VERSION
     assert old.execute("SELECT COUNT(*) FROM audio_details").fetchone()[0] == 0
     assert old.execute("SELECT title, rating FROM media_items").fetchone() == ("vino", 5)
     old.execute("INSERT INTO audio_details(media_id, album) VALUES (1, 'Destrangis')")
@@ -1181,12 +1240,39 @@ if __name__ == "__main__":
     old.close()
     print("Migración 7: catálogo v6 al día, con la tabla de las canciones (vacía)")
 
+    # 18b. Un catálogo v7 pasa a la v8: los datos técnicos de los vídeos, vacíos (los llena
+    #      el extractor de vídeo al releerlos); lo que ya había, igual
+    old = sqlite3.connect(":memory:")
+    configure_connection(old)
+    for number, script in enumerate(MIGRATIONS[:7], start=1):
+        mark = f"PRAGMA application_id = {APPLICATION_ID};\n" if number == 1 else ""
+        old.executescript(f"BEGIN;\n{script}\n{mark}PRAGMA user_version = {number};\nCOMMIT;")
+    old.execute("INSERT INTO storage_locations(name, absolute_path) VALUES ('P', '/p')")
+    old.execute(
+        """INSERT INTO media_items(storage_location_id, relative_path, file_name, media_type,
+               mime_type, file_size, file_mtime_ns, title, rating)
+           VALUES (1, 'Joker.mkv', 'Joker.mkv', 'video', 'video/x-matroska', 1, 0, 'Joker', 4)"""
+    )
+    old.execute("INSERT INTO video_details(media_id, video_codec) VALUES (1, 'hvc1')")
+    old.commit()
+    assert "video_tracks" not in tables_of(old)
+    assert apply_migrations(old) == SCHEMA_VERSION
+    assert old.execute("SELECT video_codec, container, hdr FROM video_details").fetchone() == (
+        "hvc1", None, None
+    )
+    assert old.execute("SELECT title, rating FROM media_items").fetchone() == ("Joker", 4)
+    old.execute("INSERT INTO video_tracks(media_id, kind, position) VALUES (1, 'audio', 1)")
+    old.execute("DELETE FROM media_items WHERE id = 1")
+    assert old.execute("SELECT COUNT(*) FROM video_tracks").fetchone()[0] == 0
+    old.close()
+    print("Migración 8: catálogo v7 al día, con los datos técnicos de los vídeos (vacíos)")
+
     # 19. Una migración que rehace una tabla (AUD 2.3): mientras se migra, las claves
     #     foráneas están desactivadas y lo que cuelga de la tabla se conserva; después se
     #     vuelven a activar. Una migración que deja referencias rotas se deshace entera, y
     #     las que ya había no impiden migrar
     def migrate_with(conn: sqlite3.Connection, extra: str) -> int:
-        """'apply_migrations' con una migración más, de prueba (la 8)."""
+        """'apply_migrations' con una migración más, de prueba (detrás de las de verdad)."""
         global MIGRATIONS, SCHEMA_VERSION
         real = MIGRATIONS
         MIGRATIONS, SCHEMA_VERSION = (*real, extra), len(real) + 1
@@ -1235,7 +1321,7 @@ if __name__ == "__main__":
 
     # Rehacer la ubicación conserva la foto, sus detalles y la colección; la cascada sigue
     old = catalog_with_photo()
-    assert migrate_with(old, rebuild(old, "storage_locations")) == 8
+    assert migrate_with(old, rebuild(old, "storage_locations")) == SCHEMA_VERSION + 1
     assert counts(old) == (1, 1, 1, 1), counts(old)
     assert foreign_keys_on(old) and not old.in_transaction
     old.execute("DELETE FROM storage_locations WHERE id = 1")
@@ -1251,7 +1337,7 @@ if __name__ == "__main__":
         assert "media_items" in str(error), error
     else:
         raise AssertionError("debía deshacer una migración que deja referencias rotas")
-    assert old.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 7
+    assert old.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
     assert counts(old) == (1, 1, 1, 1), counts(old)
     assert foreign_keys_on(old) and not old.in_transaction
     old.close()
@@ -1262,7 +1348,7 @@ if __name__ == "__main__":
     old.execute("INSERT INTO photo_details(media_id) VALUES (99)")
     old.commit()
     old.execute("PRAGMA foreign_keys = ON")
-    assert migrate_with(old, rebuild(old, "storage_locations")) == 8
+    assert migrate_with(old, rebuild(old, "storage_locations")) == SCHEMA_VERSION + 1
     assert counts(old) == (1, 1, 2, 1), counts(old)
     old.close()
     print("Migración que rehace una tabla: sin borrar en cascada; si rompe algo, se deshace")

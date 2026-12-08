@@ -10,6 +10,8 @@ El procesador siempre llama a 'extract_batch'.
 
 Cómo ampliar un extractor con campos nuevos: ver 'LEEME.md'.
 
+2.2.0 Tablas 1:N del tipo: 'MetadataExtractor.child_tables' y 'ExtractionResult.child_rows'
+      (las pistas de audio y de subtítulos de un vídeo, VID 1.1).
 2.1.0 'library', 'library_manual' e 'in_quick_selection' en 'PROTECTED_COLUMNS': la biblioteca
       la deciden el escáner y el usuario, y la selección rápida es del usuario.
 2.0.2 'metadata_edit_pending' (migración 2) en 'PROTECTED_COLUMNS'.
@@ -17,7 +19,7 @@ Cómo ampliar un extractor con campos nuevos: ver 'LEEME.md'.
       procesador pone el nombre del archivo sin extensión).
 """
 
-__version__ = "2.1.0"
+__version__ = "2.2.0"
 __all__ = [
     "PROTECTED_COLUMNS",
     "ExtractionResult",
@@ -125,11 +127,16 @@ class ExtractionResult:
             El extractor NUNCA escribe el BLOQUE C: solo transporta estos valores y
             es el procesador quien decide si los aplica (ver
             'core.userdata.sync.apply_file_user_data').
+        child_rows: Filas de las tablas 1:N del tipo que declara el extractor en
+            'child_tables' (tabla -> filas; cada fila, columna -> valor, sin 'media_id'):
+            las pistas de un vídeo. Una tabla presente sustituye todas las filas que
+            tuviera el archivo, también con una lista vacía; una ausente no se toca.
     """
 
     common: dict[str, Any] = field(default_factory=dict)
     details: dict[str, Any] = field(default_factory=dict)
     user_data: dict[str, Any] = field(default_factory=dict)
+    child_rows: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
 
 
 class MetadataExtractor(ABC):
@@ -142,11 +149,16 @@ class MetadataExtractor(ABC):
             campos nuevos: los archivos con una versión menor se reprocesan.
         details_table: Tabla 1:1 con 'media_items' donde van los campos
             específicos del tipo ('photo_details'...), o None si no tiene.
+        child_tables: Tablas 1:N con 'media_items' (con su columna 'media_id') que el
+            extractor rellena enteras en cada lectura, con 'ExtractionResult.child_rows'
+            ('video_tracks': las pistas de un vídeo). Lista cerrada: el procesador
+            rechaza cualquier otra.
     """
 
     media_type: ClassVar[MediaType]
     version: ClassVar[int]
     details_table: ClassVar[str | None] = None
+    child_tables: ClassVar[tuple[str, ...]] = ()
 
     @abstractmethod
     def extract(self, path: Path) -> ExtractionResult:

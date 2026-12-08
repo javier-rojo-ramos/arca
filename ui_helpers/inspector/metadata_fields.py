@@ -35,6 +35,7 @@ Cómo añadir:
     - La vista personalizada (más adelante): una lista de claves guardada en
       'settings.json'; 'preset_rows' ya acepta cualquier lista de claves.
 
+1.7.2 Autoprueba: el códec del vídeo, con el nombre de ffprobe ('hevc', VID 1.1).
 1.7.1 La comprobación de que todo lo editable se edita aquí mira solo los campos con
       etiqueta XMP (los de otro tipo de archivo los edita su sección).
 1.7.0 GPS, altitud y dirección editables ('EDITABLE_KEYS'): sus cajas muestran lo mismo que
@@ -56,7 +57,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m ui_helpers.inspector.metadata_fields
 """
 
-__version__ = "1.7.1"
+__version__ = "1.7.2"
 __all__ = [
     "COMMON_HEAD",
     "DEFAULT_PRESET",
@@ -458,7 +459,7 @@ if __name__ == "__main__":
     db.execute(
         """INSERT INTO video_details(media_id, camera_make, camera_model, video_codec,
                frame_rate, lens_model, focal_length_35mm)
-           VALUES (?, 'Apple', 'iPhone 17 Pro', 'hvc1', 30, 'iPhone 17 Pro back camera', 24)""",
+           VALUES (?, 'Apple', 'iPhone 17 Pro', 'hevc', 30, 'iPhone 17 Pro back camera', 24)""",
         (video,),
     )
 

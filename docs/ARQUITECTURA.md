@@ -19,7 +19,7 @@ Principios:
 | Python 3.14 + PySide6 (a través de `qtpy`) | Aplicación y interfaz |
 | SQLite (`sqlite3`) | Catálogo; esquema versionado con migraciones |
 | ExifTool 13.x (programa externo) | Lectura de EXIF, XMP e IPTC de fotos, RAW y HEIC (y vídeo/audio más adelante); vista previa incrustada de los RAW para las miniaturas |
-| ffmpeg y ffprobe (programas externos, en `tools/ffmpeg`) | El fotograma de los vídeos para las miniaturas (desde `VID 4.1`); quizá, los datos técnicos de las películas (`VID 1.1`) |
+| ffmpeg y ffprobe (programas externos, en `tools/ffmpeg`) | El fotograma de los vídeos para las miniaturas (desde `VID 4.1`) y sus datos técnicos (contenedor, códec, HDR, tasas y pistas; desde `VID 1.1`) |
 | Pillow (+ `defusedxml`) | Miniaturas de las imágenes (decodificar, girar, convertir a sRGB, reducir); también alternativa a ExifTool para metadatos (solo JPEG, PNG, TIFF, WebP, GIF y BMP) |
 | `pillow-heif` (o su versión ligera `pi-heif`) | Decodificar HEIC en las miniaturas (sin ella, los HEIC no tienen miniatura) |
 | `puremagic` | Detección del tipo de archivo por contenido |
@@ -264,8 +264,8 @@ core/
     job_manager.py                   JobManager: lanza/cancela trabajos con progreso (sobre db_manager)
   metadata/                          ── Leer metadatos de los archivos ── (ver core/metadata/LEEME.md)
     registry.py                      ► qué extractor lee cada tipo de medio
-    processor.py                       process_pending_metadata: recorre los pendientes
-    base.py                            Contrato de extractor, ExtractionResult, PROTECTED_COLUMNS
+    processor.py                       process_pending_metadata: recorre los pendientes (y escribe las tablas 1:N de los extractores: las pistas de los vídeos)
+    base.py                            Contrato de extractor (con child_tables, sus tablas 1:N), ExtractionResult (con child_rows), PROTECTED_COLUMNS
     exiftool_runner.py                 Ejecuta ExifTool por lotes; find_exiftool, find_sidecars
     exiftool_extractor.py              Extractor genérico (lotes, sidecars, lista de campos, reglas)
     field_spec.py                      FieldSpec, common()/detail(), conversores, parse_datetime
@@ -277,7 +277,8 @@ core/
     image/pillow_extractor.py          Alternativa sin ExifTool
     video/fields.py                  ► LISTA de campos de vídeo (etiquetas sin grupo = cualquier grupo) + VIDEO_FIELDS_VERSION
     video/rules.py                     Reglas: fecha de captura (hora local de Keys/XML/H264/XMP, o QuickTime en UTC -> local), tamaño con rotación, GPS
-    video/extractor.py                 VideoExtractor (ExifTool; tabla video_details)
+    video/technical.py                 Datos técnicos de un vídeo, de la salida de ffprobe (sin Qt ni BD): read_technical -> TechnicalData (las columnas de video_details y las filas de video_tracks, normalizadas)
+    video/extractor.py                 VideoExtractor (ExifTool y, para los datos técnicos, ffprobe; tablas video_details y video_tracks)
     image/_fixtures.py                 Datos reales de ExifTool para las autopruebas
     track/gpx_reader.py                read_gpx -> GpxSummary (distancia 2D haversine, desnivel con umbral, fechas, caja, actividad; con collect_points, los puntos por segmentos en arrays compactos)
     track/extractor.py                 TrackExtractor (GPX -> track_details, también su contorno 'overview'; TRACK_EXTRACTOR_VERSION = 3)
@@ -334,7 +335,8 @@ core/
     profile.py                         Perfil de elevación (sin Qt): build_profile (de un TrackPath: distancia acumulada, altitud tal cual y suavizada, pendiente y hora de cada punto; los totales, los del catálogo), range_stats (un tramo), index_at_distance (el cursor) y drawing_runs (lo que se dibuja, por trozos y reducido por columna de píxeles)
     activities.py                      Actividades de un track (sin Qt): ACTIVITIES (clave en inglés, texto en español), normalize_activity (el traductor de lo que traen los GPX), activity_label
   video/                             ── Películas y series (sin Qt ni base de datos; docs/MOD_VIDEO.md) ──
-    ffmpeg_runner.py                   FFmpegRunner: busca ffmpeg y ffprobe (FFMPEG_DIR, tools/ffmpeg y, fuera de Windows, el PATH) y los lanza con su ruta completa y un plazo: probe -> VideoProbe (duración, tamaño, proporción del píxel, giro, si es HDR) y extract_frame (un fotograma en PPM: girado, con píxeles cuadrados, reducido y, si es HDR, con el ajuste de tono)
+    ffmpeg_runner.py                   FFmpegRunner: busca ffmpeg y ffprobe (FFMPEG_DIR, tools/ffmpeg y, fuera de Windows, el PATH) y los lanza con su ruta completa y un plazo: probe -> VideoProbe (duración, tamaño, proporción del píxel, giro, si es HDR) y extract_frame (un fotograma en PPM: girado, con píxeles cuadrados, reducido y, si es HDR, con el ajuste de tono); para los datos técnicos, probe_streams (el contenedor y todas las pistas, en JSON) y first_frame_side_data (los datos del primer fotograma: HDR10+)
+    languages.py                       normalize_language: el idioma de una pista, con dos letras (ISO 639-1: 'spa' -> 'es'; 'und' -> None)
 tools/exiftool/                      ExifTool (no se versiona; ver tools/exiftool/LEEME.txt)
 tools/ffmpeg/                        ffmpeg y ffprobe (no se versionan; hoy, la compilación «full» de gyan.dev)
 scripts/build_ui.py                  Compila ui/*.ui con pyside6-uic y resources/recursos.qrc con pyside6-rcc (genera resources/recursos_rc.py)

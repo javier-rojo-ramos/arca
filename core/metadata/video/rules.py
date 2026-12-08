@@ -30,6 +30,8 @@ local, cuando aparezca un vídeo suyo ('inspect_cli').
 
 Si cambias algo aquí, sube 'VIDEO_FIELDS_VERSION' (en 'fields.py').
 
+1.2.1 La autoprueba, sin el códec ni los fotogramas por segundo (los lee ffprobe desde
+      'VIDEO_FIELDS_VERSION' 7, VID 1.1).
 1.2.0 El objetivo de las réflex Nikon, de 'Nikon:Lens' (salían sin objetivo)
       ('VIDEO_FIELDS_VERSION' 5).
 1.1.0 Hora local de la nota del fabricante de las Nikon ('Nikon:DateTimeOriginal'; en
@@ -37,7 +39,7 @@ Si cambias algo aquí, sube 'VIDEO_FIELDS_VERSION' (en 'fields.py').
       ('RIFF:DateTimeOriginal'), que salían con la fecha del archivo ('VIDEO_FIELDS_VERSION' 4).
 """
 
-__version__ = "1.2.0"
+__version__ = "1.2.1"
 __all__ = ["apply_video_rules"]
 
 # Librerías estándar
@@ -243,7 +245,7 @@ if __name__ == "__main__":
         assert (values["width"], values["height"]) == (1080, 1920)  # vertical
         assert values["duration"] == 12.5 and values["latitude"] == 43.3
         assert details == {"camera_make": "Apple", "camera_model": "iPhone 15 Pro",
-                           "software": "17.5", "video_codec": "hvc1", "frame_rate": 29.97,
+                           "software": "17.5",
                            "lens_model": "iPhone 17 Pro back triple camera 6.765mm f/1.78",
                            "focal_length_35mm": 24.0, "f_number": 1.78}
 

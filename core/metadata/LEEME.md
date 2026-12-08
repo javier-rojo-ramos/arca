@@ -25,12 +25,14 @@ core/metadata/
 │   ├── extractor.py         Une lista de campos + reglas en el extractor de imágenes
 │   └── pillow_extractor.py  Alternativa sin ExifTool (solo JPEG/PNG/TIFF/WebP/GIF/BMP y EXIF)
 │
-├── video/                 ► Todo lo de los VÍDEOS (con ExifTool; misma estructura que image/)
+├── video/                 ► Todo lo de los VÍDEOS (con ExifTool y ffprobe; misma estructura que image/)
 │   ├── fields.py          ► AQUÍ se añaden campos de vídeo + VIDEO_FIELDS_VERSION
 │   │                        (y el conversor 'aperture': la apertura «F1.78» de los iPhone)
 │   ├── rules.py             Reglas: fecha (hora local o QuickTime en UTC), tamaño con rotación, GPS,
 │   │                        objetivo de las réflex Nikon
-│   └── extractor.py         VideoExtractor (tabla de detalles: video_details)
+│   ├── technical.py         Datos técnicos, de ffprobe (no de ExifTool): contenedor, códec,
+│   │                        fotogramas, color, HDR, tasas y las pistas (VID 1.1)
+│   └── extractor.py         VideoExtractor (tablas video_details y video_tracks)
 ├── track/                   Tracks GPS (GPX), sin ExifTool
 ├── audio/                   Canciones, con mutagen (sin ExifTool): extractor.py (AudioExtractor y
 │                            AUDIO_FIELDS_VERSION) e inspect_cli.py; la tabla campo ↔ etiqueta y el

@@ -1,7 +1,7 @@
 # Arca Media — Módulo Vídeo: arquitectura y plan
 
 > Documento del módulo Vídeo (`VideoModule`, biblioteca `video`: películas, series, documentales, eventos deportivos...). Tiene dos partes: **I, arquitectura** y **II, planificación** (fases y pasos, con los códigos `VID` de [PENDIENTE.md](PENDIENTE.md)).
-> **Estado (07/12/2026): plan cerrado; en desarrollo, el hito 1 (hecho y verificado `VID 4.1`, el fotograma; siguiente, `VID 1.1`).** Diseño acordado con el autor el 16/11/2026 (propuesta del asistente, aprobada) y perfilado el 06 y el 07/12/2026: la interfaz (§9), las funciones (§12), qué es del archivo y qué de la obra (§2.1), las reglas para leer el nombre (§10.1), dónde se guarda la ficha (§7), las miniaturas (§8) y el orden de los pasos (parte II). Lo que queda por decidir está en su paso (la columna «Antes de empezar» del orden) y, lo de la interfaz que va más allá del hito 1, en §9.1. Todo lo de la parte I que no esté en «Punto de partida» (§1) es lo PREVISTO: cuando un paso se entregue, su parte se corrige aquí (pasa a §1) y a los demás documentos. Las decisiones, al final. Si el código y este documento no coinciden, manda el código.
+> **Estado (08/12/2026): plan cerrado; en desarrollo, el hito 1 (hechos y verificados `VID 4.1`, el fotograma, y `VID 1.1`, los datos técnicos; siguiente, `VID 1.2`).** Diseño acordado con el autor el 16/11/2026 (propuesta del asistente, aprobada) y perfilado el 06 y el 07/12/2026: la interfaz (§9), las funciones (§12), qué es del archivo y qué de la obra (§2.1), las reglas para leer el nombre (§10.1), dónde se guarda la ficha (§7), las miniaturas (§8) y el orden de los pasos (parte II). Lo que queda por decidir está en su paso (la columna «Antes de empezar» del orden) y, lo de la interfaz que va más allá del hito 1, en §9.1. Todo lo de la parte I que no esté en «Punto de partida» (§1) es lo PREVISTO: cuando un paso se entregue, su parte se corrige aquí (pasa a §1) y a los demás documentos. Las decisiones, al final. Si el código y este documento no coinciden, manda el código.
 > Índice: [INDEX.md](INDEX.md). Decisiones: [DECISIONES.md](DECISIONES.md) (16/11/2026).
 
 ## Resumen
@@ -27,7 +27,7 @@
 ## 1. Punto de partida (lo que ya existe)
 
 - **Bibliotecas**: los vídeos personales (móvil, cámara) son de la biblioteca Imágenes; las películas y series, de `video`. La clasificación está hecha (`core/catalog/libraries.py`): por la declaración de la carpeta, por el nombre (`S01E02`, año entre paréntesis, etiquetas de ripeo; un nombre de cámara gana a las etiquetas de ripeo desde el 06/12/2026), por los metadatos (cámara, una fecha que solo escribe una cámara o GPS → Imagen; más de 40 minutos sin cámara → Vídeo) y a mano (menú «Biblioteca»). En una carpeta declarada de vídeo solo se cataloga vídeo: los carteles sueltos no entran.
-- **Extractor**: `core/metadata/video/` (ExifTool, `VIDEO_FIELDS_VERSION` 6), pensado para los clips: fecha, duración, tamaño girado, GPS, cámara, objetivo, `video_codec` y `frame_rate` (`video_details`). Comprobado con vídeos de iPhone, de una Nikon D3100 y AVI de compactas; con una película MKV, el 21/11/2026, solo la lectura básica (su códec, en `VID 1.1`).
+- **Extractor**: `core/metadata/video/` (`VIDEO_FIELDS_VERSION` 7). ExifTool, pensado para los clips: fecha, duración, tamaño girado, GPS, cámara y objetivo; comprobado con vídeos de iPhone, de una Nikon D3100 y AVI de compactas. Y desde `VID 1.1` (08/12/2026), los **datos técnicos**, solo de `ffprobe` (`technical.py`, §5): en `video_details`, el contenedor, el códec, los fotogramas, la profundidad de color, el HDR y las tasas del vídeo y del archivo; en `video_tracks`, una fila por pista de audio y de subtítulos (§4). En todos los vídeos, también los de Imagen. En la interfaz, de momento, solo el códec y los fotogramas de los vídeos de Imagen (inspector, «Metadatos», vista «EXIF»: la sección es solo de Imagen); en las películas, nada hasta «Técnico» (`VID 3.1`). Mientras, con `inspect_cli --campos`.
 - **Módulo**: `controllers/app_modules/video_module.py` (`VideoModule`, sobre `LibraryModule`), con la barra común (biblioteca, carpetas y fechas), cuadrícula y vista individual; orden `VIDEO_AUDIO_SORT_FIELDS`. Su cabecera aún cita «el paso A.6», la numeración antigua (hoy, `VID 5`): se corrige al tocarlo.
 - **Clasificación**: `classify_pending_videos` (`core/catalog/libraries.py`) se lanza desde `main_window_controller.py` al abrir el catálogo y tras leer los metadatos. Ahí se enganchará la creación de las obras (`VID 2.2`).
 - **Tarjeta**: en la biblioteca Vídeos, el marcador, en proporción de cartel (2:3), mientras no tiene miniatura; con ella, su proporción (el fotograma, 16:9). Con la duración y sin icono encima (no hace falta, el autor, 07/12/2026); su texto, el nombre del archivo (`ui_helpers/models/media_grid_model.py`).
@@ -81,9 +81,9 @@ Cada uno guarda lo suyo, y nadie escribe en lo del otro:
 | Sacar título, año, temporada y episodio del nombre | `core/video/name_parser.py` (nuevo; sin Qt ni BD) | Amplía lo que `guess_video_library` ya reconoce |
 | Tipos de obra y su traducción | `core/video/kinds.py` (nuevo) | Como `core/tracks/activities.py` |
 | Proveedores de fichas | `core/video/providers/` (nuevo; sin Qt): una interfaz (`search`, `fetch`) y un módulo por servicio | Red solo aquí; intercambiable y configurable, como el enrutado de Tracks |
-| Datos técnicos de película | `core/metadata/video/` (ampliar) | Audio, subtítulos, contenedor (§5) |
-| Buscar y lanzar `ffmpeg` y `ffprobe` | `core/video/ffmpeg_runner.py` (hecho, `VID 4.1`; sin Qt) | Como `find_exiftool`: `FFMPEG_DIR`, `tools/ffmpeg` y, fuera de Windows, el PATH. Con su ruta completa, sin consola y con un plazo (30 s `ffprobe`, 60 s `ffmpeg`; lecciones de [AUDITORIA.md](AUDITORIA.md), «8. Cierre»); el trabajo de miniaturas se cancela entre un vídeo y otro. Su `probe` lee hoy solo la pista de vídeo (§5) |
-| Esquema | `core/catalog/catalog_schema.py`, una migración al final de `MIGRATIONS` (`VID 1.1` y `VID 2.1`, una cada uno) | §4 |
+| Datos técnicos de película | `core/metadata/video/technical.py` (hecho, `VID 1.1`; sin Qt ni BD) y `core/video/languages.py` (el idioma, con dos letras) | De la salida de `ffprobe` a las columnas de `video_details` y las filas de `video_tracks` (§4 y §5) |
+| Buscar y lanzar `ffmpeg` y `ffprobe` | `core/video/ffmpeg_runner.py` (hecho, `VID 4.1`; sin Qt) | Como `find_exiftool`: `FFMPEG_DIR`, `tools/ffmpeg` y, fuera de Windows, el PATH. Con su ruta completa, sin consola y con un plazo (30 s `ffprobe`, 60 s `ffmpeg`; lecciones de [AUDITORIA.md](AUDITORIA.md), «8. Cierre»); el trabajo de miniaturas se cancela entre un vídeo y otro. Su `probe` lee la pista de vídeo, para el fotograma; `probe_streams` y `first_frame_side_data`, todas las pistas y el HDR10+, para los datos técnicos (`VID 1.1`, §5) |
+| Esquema | `core/catalog/catalog_schema.py`, una migración al final de `MIGRATIONS` (la 8, hecha en `VID 1.1`; otra en `VID 2.1`) | §4 |
 | Obras, géneros, personas: consultas y cambios | `core/catalog/video_works.py` (nuevo) | Reciben `conn`, sin `commit`. Crear y enlazar las obras (`VID 2.2`) se lanza justo después de `classify_pending_videos`; en el controlador principal, solo la conexión (CLAUDE.md) |
 | Descarga (trabajo largo) | Un trabajo de `JobManager` | Por lotes, con `cancel_event` |
 | Cartel y fondo de cada obra (los originales) | `media_assets/posters`, `media_assets/backdrops` | Uno de cada por obra; su nombre, en `poster_file` y `backdrop_file` (§8) |
@@ -96,7 +96,7 @@ Cada uno guarda lo suyo, y nadie escribe en lo del otro:
 | Ventana «Identificar…» | `ui_helpers/dialogs/` + un controlador propio | Ventana, por ser por lotes |
 | Exportar e importar las fichas (`.nfo` e imágenes junto a cada vídeo) | `core/video/nfo.py` (nuevo; sin Qt ni BD: leer y escribir el `.nfo`), un trabajo de `JobManager`, las operaciones con archivos (que los llevan con el vídeo) y el escáner (que no cataloga las imágenes exportadas) | `VID 7.6`, V22 |
 
-## 4. Datos (propuesta: las columnas técnicas se cierran en `VID 1.1`; lo demás, en `VID 2.1`)
+## 4. Datos (las columnas técnicas, hechas en `VID 1.1`; lo demás es la propuesta, que se cierra en `VID 2.1`)
 
 **`video_works`** (una fila por obra):
 
@@ -127,7 +127,9 @@ Cada uno guarda lo suyo, y nadie escribe en lo del otro:
 | `work_id` | La obra del archivo |
 | `season_number`, `episode_number`, `episode_title` | Si es un episodio. Datos de la ficha (V15): se editan en «Ficha» y se descargan; `episode_title` no es el título del archivo |
 | `part_number`, `edition` | Parte (CD1, CD2) o versión («Montaje del director») |
-| `container`, `audio_codec`, `audio_channels`, `audio_languages`, `subtitle_languages`, `bitrate`, `hdr` | Datos técnicos (§5). Una película lleva a menudo varias pistas de audio y de subtítulos, cada una con lo suyo (el `Listado.xlsx`, hasta dos y tres): cómo se guardan (columnas con listas, como `audio_languages`, o una tabla de pistas), en `VID 1.1` |
+| `container`, `video_codec`, `frame_rate`, `bit_depth`, `hdr`, `video_bitrate`, `overall_bitrate` | Datos técnicos del archivo (hechos, `VID 1.1`, migración 8; §5 y [MODELO_DE_DATOS.md](MODELO_DE_DATOS.md)) |
+
+**`video_tracks`** (hecha, `VID 1.1`, migración 8; V23): una fila por pista de audio y de subtítulos (`kind`, `position`, `language`, `codec`, `profile`, `channels`, `sample_rate`, `bitrate`, `is_forced`, `is_default` y `title`). Cada dato, en un solo sitio (sin JSON ni columnas de resumen): los filtros preguntarán a esta tabla. Nada se edita todavía (`VID 6.2`).
 
 **Visto / no visto** (V19, 07/12/2026): sin columnas nuevas. Se usan `play_count` (> 0 = visto; «Visto» pone 1 y «No visto», 0) y `last_played_at` (cuándo) de `media_items`, del bloque C de los datos del usuario, que ya existían y nadie usaba. La interfaz de Vídeo solo enseña «Visto / No visto» y la fecha. En Música, la misma columna podrá guardar, si se decide, el contador que escriben algunos reproductores en las etiquetas (Arca no reproduce).
 
@@ -137,9 +139,9 @@ Cada uno guarda lo suyo, y nadie escribe en lo del otro:
 
 ## 5. Lectura (datos técnicos)
 
-El extractor de vídeo se amplía para lo que importa en una película: contenedor, códec y canales de audio, idiomas de audio y de subtítulos, tasa de bits, HDR. Sube `VIDEO_FIELDS_VERSION` (los vídeos se releen solos). A decidir en `VID 1.1` con películas reales (`inspect_cli`): si ExifTool lo da bien en MKV y MP4, o hace falta `ffprobe` (ya en `tools/ffmpeg/`, junto al `ffmpeg` de los fotogramas, V6) o **MediaInfo** (`pymediainfo` y su biblioteca nativa; propuesta del autor el 25/11/2026, que ya la usa en otro programa para los datos técnicos de los vídeos). `ffprobe` ya se lanza desde `core/video/ffmpeg_runner.py` (`VID 4.1`): su `probe` lee hoy solo la pista de vídeo (códec, tamaño, duración, proporción del píxel, giro y transferencia de color); para las pistas de audio y de subtítulos bastaría pedirle más campos, sin nada nuevo que instalar. MediaInfo sí lo sería (`pymediainfo` no está en `requirements.txt`). Si se elige MediaInfo, Música podría usarla de respaldo ([MOD_MUSICA.md](MOD_MUSICA.md) §4). Primera prueba, el 21/11/2026, con una MKV de `mkvmerge`: ExifTool da, por pista, el códec de vídeo (`Track1:VideoCodecID`, «V_MPEGH/ISO/HEVC»), los fotogramas por segundo, la tasa de bits (`BPS`), el audio (códec «A_AC3», canales e idioma) y los subtítulos (formato e idioma); de la MKV, hoy solo se leen los fotogramas por segundo. Los subtítulos sueltos (`.srt` junto al vídeo) se pueden contar sin catalogarlos; en la colección del autor no hace falta: los mete en el MKV con MKVToolNix (los `.srt` son solo una copia, en otra carpeta).
+**Hecho en `VID 1.1`** (08/12/2026; V6 y V23): los datos técnicos los lee **`ffprobe`**, no ExifTool ni MediaInfo. Probados con los 80 vídeos de la muestra: `ffprobe` da los mismos nombres en MKV, MP4 y AVI, el HDR (ExifTool no lo dice) y la tasa, la frecuencia y el idioma de cada pista (ExifTool, de los MP4, no), y ya estaba en `tools/ffmpeg/`; MediaInfo habría sido algo más que instalar y empaquetar. Una fuente por dato: también el códec y los fotogramas, que antes leía ExifTool; sin `ffprobe`, vacíos («No disponible»). Cómo: tras ExifTool, `VideoExtractor` llama a `FFmpegRunner.probe_streams` (el contenedor y todas las pistas) y, solo en los vídeos PQ, a `first_frame_side_data` (HDR10+ va en los fotogramas); `technical.py` lo convierte en las columnas y las filas, con los valores normalizados ([METADATOS.md](METADATOS.md), «Vídeo»). Unas centésimas por vídeo: los 136 del catálogo de prueba se releen en unos 10 s. Los subtítulos sueltos (`.srt` junto al vídeo) no se cuentan; en la colección del autor no hace falta: los mete en el MKV con MKVToolNix (los `.srt` son solo una copia, en otra carpeta).
 
-**Qué datos técnicos importan** (07/12/2026): los que el autor ya lleva en su catálogo actual, `Listado.xlsx` (sacados con un guion suyo de MediaInfo; una hoja por carpeta: películas, películas 4K, documentales y F1): el códec, la tasa de bits y el tamaño del vídeo, si es HDR; por pista de audio (hasta dos), el idioma, el códec, la tasa, la frecuencia y los canales («ES AC-3 640.0 kb/s 48.0 kHz 6 ch»); por pista de subtítulos (hasta tres), el idioma, si son forzados y el formato («ES Forzados», «ES PGS»). Es la referencia de `VID 1.1`: lo que se lea se compara con él. Lleva también columnas propias del autor (el año, «Vista», el ajuste de la codificación, el vídeo y el audio de origen y comentarios), que no salen del archivo.
+**Qué datos técnicos importan** (07/12/2026): los que el autor ya lleva en su catálogo actual, `Listado.xlsx` (sacados con un guion suyo de MediaInfo; una hoja por carpeta: películas, películas 4K, documentales y F1): el códec, la tasa de bits y el tamaño del vídeo, si es HDR; por pista de audio (hasta dos), el idioma, el códec, la tasa, la frecuencia y los canales («ES AC-3 640.0 kb/s 48.0 kHz 6 ch»); por pista de subtítulos (hasta tres), el idioma, si son forzados y el formato («ES Forzados», «ES PGS»). Fue la referencia de `VID 1.1`: comparados 22 vídeos, iguales salvo cinco diferencias explicadas (la tasa nominal de «Free Solo», un idioma que el listado no pone y tres episodios de Alonso con los datos cambiados de fila en el listado; [HISTORIAL.md](HISTORIAL.md), 08/12/2026). Se añadió la profundidad de color, que el listado no lleva (56 de los 80 vídeos son de 10 bits). Lleva también columnas propias del autor (el año, «Vista», el ajuste de la codificación, el vídeo y el audio de origen y comentarios), que no salen del archivo.
 
 **Un extractor nunca escribe datos del usuario** ni la biblioteca; tampoco la obra: la crea y la enlaza un paso aparte, tras la lectura (como `classify_pending_videos`).
 
@@ -287,7 +289,7 @@ Lo básico de un catalogador de películas al estilo de EMDB, Ant Movie Catalog 
 | Función | En Arca |
 |---|---|
 | Añadir carpetas y sacar del nombre el título, el año, la temporada y el episodio | Añadir, hecho; el nombre, `VID 1.2` |
-| Datos técnicos: contenedor, códecs, pistas de audio y de subtítulos con su idioma, HDR | `VID 1.1` |
+| Datos técnicos: contenedor, códecs, pistas de audio y de subtítulos con su idioma, HDR | Leídos, `VID 1.1` (hecho); a la vista, `VID 3.1` |
 | Ficha descargada: sinopsis, director, reparto, géneros, cartel, fondo, puntuación | `VID 7` |
 | Editar a mano, también varias obras a la vez | `VID 6` (en el inspector, §9) |
 | Navegar y agrupar por género, director, actor, año o saga | `VID 5`, la barra de filtros y las colecciones; las sagas, `VID 10` |
@@ -326,7 +328,7 @@ Los números de las fases no fijan el orden (como en [PENDIENTE.md](PENDIENTE.md
 | # | Paso | Antes de empezar |
 |---|---|---|
 | 1 | ~~`VID 4.1` Fotograma como miniatura~~ (**hecho** y verificado el 07/12/2026) | — |
-| 2 | `VID 1.1` Datos técnicos | Con qué se leen: `ffprobe`, ExifTool o MediaInfo (§5, V6), con las películas de la muestra y el `Listado.xlsx` del autor a mano (propuesta: probar primero `ffprobe`, que ya se lanza para el fotograma y no añade nada que instalar). Cómo se guardan las pistas, varias de audio y de subtítulos (§4), y qué valores lleva `hdr` (HDR10, HLG, Dolby Vision...) |
+| 2 | ~~`VID 1.1` Datos técnicos~~ (**hecho** y verificado el 08/12/2026: con `ffprobe`, las pistas en su tabla y nada editable hasta `VID 6.2`; V23) | — |
 | 3 | `VID 1.2` Leer el nombre | Las reglas, acordadas el 07/12/2026 con la colección del autor (§10.1, V17). Falta un caso de la muestra: la serie con el nombre de la descarga («Breaking Bad - Temporada 1 Completa [BluRay Rip 1080p]…/Breaking_Bad_1x01_Pilot.mkv»; propuesta: los guiones bajos, como espacios, y el nombre de la serie, el de la carpeta cortado en la marca de temporada) |
 | 4 | `VID 2.1` El esquema | Cómo se guardan los campos con varios valores (países, idiomas; propuesta: como en Música, un texto con «; », `MULTI_VALUE_SEPARATOR`) y `edited_mask`; si la marca de las obras sin archivo creadas a propósito (V21, `VID 10`) entra ya, para no migrar dos veces. Visto / no visto, sin columnas nuevas (V19) |
 | 5 | `VID 2.2` Crear las obras y enlazar | Qué pasa al renombrar o mover un archivo ya enlazado (propuesta: sigue en su obra; el paso automático solo enlaza los que no tienen). La obra sin archivos se borra (§10.5, V21); las versiones sin año, V20 |
@@ -353,7 +355,7 @@ Los números de las fases no fijan el orden (como en [PENDIENTE.md](PENDIENTE.md
 
 | Paso | Objetivo | Aceptación |
 |---|---|---|
-| **VID 1.1** Datos técnicos de película | Ampliar el extractor (contenedor, audio, subtítulos, tasa de bits, HDR); la siguiente `VIDEO_FIELDS_VERSION`; migración con las columnas | `inspect_cli` con las películas de la muestra (MKV, MP4, AVI), comparado con el `Listado.xlsx` del autor (sacado con MediaInfo); los clips de Imagen, igual |
+| **VID 1.1** Datos técnicos de película | Ampliar el extractor (contenedor, audio, subtítulos, tasa de bits, HDR); la siguiente `VIDEO_FIELDS_VERSION`; migración con las columnas | `inspect_cli` con las películas de la muestra (MKV, MP4, AVI), comparado con el `Listado.xlsx` del autor (sacado con MediaInfo); los clips de Imagen, igual. **Hecho** el 08/12/2026: los 22 vídeos del listado, iguales salvo cinco diferencias explicadas; los 136 del catálogo de prueba, releídos en unos 10 s y sin errores; verificado por el autor el 08/12/2026 («todo parece correcto») |
 | **VID 1.2** Leer el nombre | `core/video/name_parser.py`: título, año, temporada, episodio, parte y versión, con las reglas de §10.1 (V17), escritas como datos para ampliarlas con facilidad | Autoprueba con los nombres de la colección del autor (sin sus rutas) |
 
 ### Fase VID 2 — Obras
@@ -368,7 +370,7 @@ Los números de las fases no fijan el orden (como en [PENDIENTE.md](PENDIENTE.md
 
 | Paso | Objetivo | Aceptación |
 |---|---|---|
-| **VID 3.1** | Secciones «Ficha» y «Técnico» del inspector, de solo lectura: lo de la obra y los datos técnicos del archivo (con `VID 6`, «Ficha» se edita) | Con una película de la muestra, «Ficha» enseña el título y el año de su obra, y «Técnico», sus pistas; con varias, «Varios» |
+| **VID 3.1** | Secciones «Ficha» y «Técnico» del inspector, de solo lectura: lo de la obra y los datos técnicos del archivo (con `VID 6`, «Ficha» se edita) | Con una película de la muestra, «Ficha» enseña el título y el año de su obra, y «Técnico», sus pistas; con varias, «Varios». Propuesta del 08/12/2026 (al preguntar el autor por los desplegables): en «Técnico», una línea por pista, todas a la vista («Audio 1 · Español · AC-3 5.1 · 448 kb/s · 48 kHz»; «Subtítulos 1 · Español · Forzados · SRT»), y sin el dato, «No disponible»; el aspecto, aquí |
 | **VID 3.2** | Orden propio: título (el de ordenar) y año de la obra, duración, resolución | «El Padrino 1» y su versión 4K, juntas al ordenar por título |
 | **VID 3.3** | Campos del grupo «Vídeo» en filtros y colecciones inteligentes | El tipo, el año de la obra y el códec, en la barra de filtros y en una colección inteligente |
 | **VID 3.4** | La tarjeta con el título de la obra (V15): en un episodio, «S01E02 · …»; en una parte o una versión, cuál es. Hoy la tarjeta muestra el nombre del archivo (`media_grid_model.py`); lo mínimo para Vídeo, como el nombre del álbum en Música, sin esperar al perfil de tarjeta (`GEN 16`) (añadido el 07/12/2026) | Las tarjetas de «9 Vídeos», con el título de su obra (las 4K, con su versión detrás); los vídeos de Imagen, como antes |
@@ -445,7 +447,7 @@ Pedida por el autor el 06/12/2026: la ficha o una lista de obras, en PDF o simil
 
 ### Decisiones
 
-Tomadas con el autor el 16/11/2026 (V1 a V11), el 06/12/2026 (V12 a V14) y el 07/12/2026 (V15 a V22); el porqué, en [DECISIONES.md](DECISIONES.md). Lo que queda abierto se cierra en su paso.
+Tomadas con el autor el 16/11/2026 (V1 a V11), el 06/12/2026 (V12 a V14) el 07/12/2026 (V15 a V22) y el 08/12/2026 (V23); el porqué, en [DECISIONES.md](DECISIONES.md). Lo que queda abierto se cierra en su paso.
 
 | | Qué | Decidido |
 |---|---|---|
@@ -454,7 +456,7 @@ Tomadas con el autor el 16/11/2026 (V1 a V11), el 06/12/2026 (V12 a V14) y el 07
 | **V3** | Qué se guarda fuera del catálogo | En el `.arca.json`: identificación, visto y lo editado a mano. El archivo de vídeo no se escribe. La ficha completa, en los `.nfo` exportados (V22, `VID 7.6`) |
 | **V4** | Visto / no visto | Por archivo (cada episodio); desde una tarjeta agrupada, a todos sus archivos |
 | **V5** | Tipos de obra | Película, serie, documental, evento deportivo y otro. Añadir uno es una línea en `kinds.py`. Con episodios o sin ellos, cualquiera (V16) |
-| **V6** | `ffmpeg` / `ffprobe` en `tools/` | Sí para los fotogramas; para los datos técnicos, solo si ExifTool no basta (se ve en `VID 1.1`, junto con MediaInfo). En `tools/ffmpeg/`, el `ffmpeg.exe` y el `ffprobe.exe` del autor (gyan.dev «full»: AV1 y HDR, §8), copiados el 07/12/2026 |
+| **V6** | `ffmpeg` / `ffprobe` en `tools/` | Sí: `ffmpeg` para los fotogramas (`VID 4.1`) y `ffprobe` para los datos técnicos (`VID 1.1`, 08/12/2026: mejor que ExifTool y sin instalar MediaInfo; §5). En `tools/ffmpeg/`, el `ffmpeg.exe` y el `ffprobe.exe` del autor (gyan.dev «full»: AV1 y HDR, §8), copiados el 07/12/2026 |
 | **V7** | Reproducir | Con el reproductor del sistema |
 | **V8** | Secciones de la barra | Las de §9; el orden, en `VID 5` |
 | **V9** | Episodios con ficha propia (título, sinopsis, fecha) | Sí, después de las películas (`VID 9`) |
@@ -470,5 +472,6 @@ Tomadas con el autor el 16/11/2026 (V1 a V11), el 06/12/2026 (V12 a V14) y el 07
 | **V20** | Versiones sin año | Se juntan por el título cuando el nombre lleva la marca de versión («El Padrino 1 - 4K HDR»), aunque estén en otra carpeta u otro disco, si hay una sola obra con ese título (§10.1): una ficha; cada archivo, con lo suyo |
 | **V21** | Una obra sin archivos | Se borra, con su cartel, su fondo y sus créditos (§10.5); salvo las obras sin archivo creadas a propósito (`VID 10`). Las personas sin obras, también; los géneros se conservan |
 | **V22** | Dónde se guarda la ficha completa | En el catálogo, y fuera, en los `.nfo` (con sus imágenes) que se exportan junto a cada vídeo cuando se quiere; al añadir un vídeo con `.nfo`, se importa (§7, `VID 7.6`, con sus ajustes, confirmados: el cartel y el fondo, cuándo se importa, lo que no se conoce, con el vídeo al renombrar, mover y eliminar, y el escáner). El `.arca.json` sigue con lo de V3. Ni toda la ficha en el `.arca.json` (crecería y se reescribiría con cada cambio) ni un archivo propio que se escriba solo (más que mantener) |
+| **V23** | Los datos técnicos: de dónde y cómo se guardan | Solo de `ffprobe`, una fuente por dato (sin él, «No disponible»); lo del vídeo, en `video_details`, y cada pista, en `video_tracks`, sin JSON ni resúmenes; normalizados al leer (los códecs de `ffprobe` con la variante aparte, el idioma con dos letras, números, los forzados por la marca de la pista, el HDR con todas sus marcas); nada editable hasta `VID 6.2` (§4 y §5) |
 
 **Abierto**: **V10**, los textos del módulo («Ficha», «Identificar…», «Visto», «Agrupar en una obra»...): se proponen en cada paso. Lo que hay que decidir antes de cada paso del hito 1, en su fila del orden; lo de la interfaz que va más allá, en §9.1.

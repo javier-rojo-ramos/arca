@@ -1,14 +1,17 @@
 """ffmpeg y ffprobe: buscarlos, preguntar por un vídeo y sacar uno de sus fotogramas.
 
 Este módulo NO depende de Qt ni de la base de datos. Lanza los programas externos ffprobe
-(qué es un vídeo: duración, tamaño, si es HDR) y ffmpeg (un fotograma, ya reducido y en
-RGB de 8 bits) y devuelve el resultado; no decide qué fotograma se usa ni lo guarda (eso es
-del origen de miniaturas, 'core/thumbnails/sources/video_frame_source.py').
+(qué es un vídeo: duración, tamaño, si es HDR; o todas sus pistas) y ffmpeg (un fotograma, ya
+reducido y en RGB de 8 bits) y devuelve el resultado; no decide qué fotograma se usa ni lo
+guarda (eso es del origen de miniaturas, 'core/thumbnails/sources/video_frame_source.py'), ni
+qué datos técnicos se guardan (eso es de 'core/metadata/video/technical.py').
 
 Uso (desde un hilo secundario: cada llamada tarda unas décimas de segundo):
     runner = FFmpegRunner()                       # FFmpegNotFoundError si no están
     probe = runner.probe(ruta)                    # VideoProbe, o None si no tiene imagen
     ppm = runner.extract_frame(ruta, 600.0, max_side=2560, tone_map=probe.is_hdr)
+    data = runner.probe_streams(ruta)             # el JSON de ffprobe: contenedor y pistas
+    side = runner.first_frame_side_data(ruta)     # metadatos del primer fotograma (HDR10+)
 
 Dónde se buscan ('find_ffmpeg_tools'), por orden, como ExifTool ('exiftool_runner.py'):
     1. La carpeta de la variable de entorno FFMPEG_DIR (para probar otra compilación).
@@ -37,6 +40,8 @@ Qué fotograma sale ('extract_frame'):
       el ajuste de tono ('zscale' + 'tonemap', Hable). Sin él, sale apagado y gris. Hace
       falta una compilación de ffmpeg con 'libzimg' (la «full» de gyan.dev la tiene).
 
+1.1.0 'probe_streams' (todas las pistas) y 'first_frame_side_data' (HDR10+), para los datos
+      técnicos de los vídeos (08/12/2026; docs/MOD_VIDEO.md, paso VID 1.1).
 1.0.0 Primera versión (07/12/2026; docs/MOD_VIDEO.md, paso VID 4.1).
 
 Prueba rápida (desde la raíz del proyecto; crea vídeos de prueba con el propio ffmpeg en
@@ -44,7 +49,7 @@ una carpeta temporal; sin ffmpeg, solo prueba lo que no lo necesita):
     python -m core.video.ffmpeg_runner
 """
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 __all__ = [
     "DEFAULT_SEARCH_DIRS",
     "FFmpegError",
@@ -256,6 +261,55 @@ class FFmpegRunner:
             raise FFmpegError("ffprobe devolvió algo que no se entiende") from exc
         return _parse_probe(data)
 
+    def probe_streams(self, path: Path) -> dict[str, Any]:
+        """Todo lo que dice ffprobe de un archivo: el contenedor y cada una de sus pistas.
+
+        Para los datos técnicos ('core/metadata/video/technical.py' lo convierte en lo que se
+        guarda). Solo lee las cabeceras: unas centésimas de segundo, aunque el vídeo sea grande.
+
+        Returns:
+            La salida JSON de ffprobe con '-show_format -show_streams' ('format' y 'streams').
+
+        Raises:
+            FFmpegError: Si ffprobe no lo entiende (archivo dañado...) o no responde.
+        """
+        self._report_version()
+        output = self._run(
+            [
+                str(self.ffprobe), "-v", "error", "-show_format", "-show_streams",
+                "-of", "json", str(path),
+            ],
+            self._probe_timeout,
+        )  # fmt: skip
+        return _json_object(output)
+
+    def first_frame_side_data(self, path: Path) -> list[dict[str, Any]]:
+        """Los metadatos del primer fotograma de la pista de vídeo principal.
+
+        HDR10+ va en cada fotograma, no en la pista: es lo único que se busca aquí. Lee el
+        primer fotograma ('-read_intervals %+#1'), así que tarda algo más que 'probe_streams'.
+
+        Returns:
+            Su 'side_data_list' (vacía si no lleva ninguno o no tiene vídeo).
+
+        Raises:
+            FFmpegError: Si ffprobe no lo entiende (archivo dañado...) o no responde.
+        """
+        self._report_version()
+        output = self._run(
+            [
+                str(self.ffprobe), "-v", "error", "-select_streams", "V:0",
+                "-read_intervals", "%+#1", "-show_frames",
+                "-show_entries", "frame=side_data_list", "-of", "json", str(path),
+            ],
+            self._probe_timeout,
+        )  # fmt: skip
+        frames = _json_object(output).get("frames")
+        if not isinstance(frames, list) or not frames or not isinstance(frames[0], dict):
+            return []
+        side_data = frames[0].get("side_data_list")
+        return [item for item in side_data if isinstance(item, dict)] if isinstance(side_data, list) else []
+
     def extract_frame(
         self, path: Path, seconds: float, *, max_side: int, tone_map: bool = False
     ) -> bytes | None:
@@ -324,6 +378,17 @@ def _first_line(output: bytes) -> str:
     """La primera línea con texto de la salida de un programa."""
     text = output.decode("utf-8", errors="replace")
     return next((line.strip() for line in text.splitlines() if line.strip()), "")
+
+
+def _json_object(output: bytes) -> dict[str, Any]:
+    """La salida JSON de ffprobe como diccionario; FFmpegError si no se entiende."""
+    try:
+        data = json.loads(output.decode("utf-8"))
+    except ValueError as exc:
+        raise FFmpegError("ffprobe devolvió algo que no se entiende") from exc
+    if not isinstance(data, dict):
+        raise FFmpegError("ffprobe devolvió algo que no se entiende")
+    return data
 
 
 def _parse_probe(data: dict[str, Any]) -> VideoProbe | None:
@@ -498,12 +563,38 @@ if __name__ == "__main__":
             assert info is not None and abs(info.rotation) == 90 and info.display_size == (180, 320)
             assert frame_size(rotated, max_side=2560) == (180, 320)  # de pie
             assert runner.extract_frame(sdr, 50.0, max_side=160) is None  # más allá del final
+
+            # Todas las pistas: un MKV con audio en español y un subtítulo forzado
+            subtitles = folder / "subs.srt"
+            subtitles.write_text("1\n00:00:00,000 --> 00:00:01,000\nHola\n", encoding="utf-8")
+            movie = folder / "película.mkv"
+            subprocess.run(  # comando fijo, sin shell
+                [str(runner.ffmpeg), "-v", "error", "-y", "-i", str(sdr),
+                 "-f", "lavfi", "-i", "sine=duration=2", "-i", str(subtitles),
+                 "-map", "0:v", "-map", "1:a", "-map", "2:s", "-c:v", "copy", "-c:a", "aac",
+                 "-c:s", "srt", "-metadata:s:a:0", "language=spa",
+                 "-metadata:s:s:0", "title=Forzados", "-disposition:s:0", "forced",
+                 str(movie)],
+                check=True, capture_output=True, creationflags=_CREATE_NO_WINDOW,
+            )  # fmt: skip
+            streams = runner.probe_streams(movie)
+            assert streams["format"]["format_name"].startswith("matroska"), streams["format"]
+            kinds = [item["codec_type"] for item in streams["streams"]]
+            assert kinds == ["video", "audio", "subtitle"], kinds
+            audio_stream, subtitle_stream = streams["streams"][1:]
+            assert audio_stream["codec_name"] == "aac" and audio_stream["tags"]["language"] == "spa"
+            assert subtitle_stream["disposition"]["forced"] == 1
+            assert subtitle_stream["tags"]["title"] == "Forzados"
+            # Los metadatos del primer fotograma: una lista (vacía, en un vídeo sin HDR10+)
+            assert runner.first_frame_side_data(movie) == []
+            assert isinstance(runner.first_frame_side_data(hdr), list)
             for bad in (broken, folder / "no_existe.mp4"):
-                try:
-                    runner.probe(bad)
-                    raise AssertionError(f"{bad.name}: debería fallar")
-                except FFmpegError as error:
-                    assert str(error).startswith("ffprobe: "), error
+                for ask in (runner.probe, runner.probe_streams, runner.first_frame_side_data):
+                    try:
+                        ask(bad)
+                        raise AssertionError(f"{bad.name}: debería fallar")
+                    except FFmpegError as error:
+                        assert str(error).startswith("ffprobe: "), error
             slow = FFmpegRunner((runner.ffmpeg, runner.ffprobe), frame_timeout=0.001)
             try:
                 slow.extract_frame(sdr, 0.0, max_side=160)
@@ -512,7 +603,7 @@ if __name__ == "__main__":
                 assert "no ha respondido" in str(error), error
         print(
             "4. Con ffmpeg: tamaño, HDR con ajuste de tono, píxeles de la tele, vídeo girado, "
-            "más allá del final, archivo dañado y plazo"
+            "más allá del final, todas las pistas, archivo dañado y plazo"
         )
 
     print("Autoprueba finalizada correctamente.")

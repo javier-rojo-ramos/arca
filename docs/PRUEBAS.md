@@ -105,9 +105,10 @@ python -m core.metadata.track.gpx_reader
 python -m core.metadata.track.inspect_cli ruta.gpx    (diagnóstico de GPX: resumen y desnivel con varios umbrales)
 python -m core.metadata.audio.extractor                       (con mutagen: las fechas, de lo leído a las columnas y, de punta a punta, un catálogo con un MP3 y un FLAC mínimos)
 python -m core.metadata.audio.inspect_cli canción_o_carpeta [--resumen] [--bruto] [--json salida.json]   (diagnóstico de canciones, para comparar con Mp3tag; sin autoprueba)
-python -m core.metadata.video.extractor
+python -m core.metadata.video.extractor                       (con ExifTool y ffprobe simulados: los datos técnicos y las pistas, la cancelación entre vídeos, sin ffprobe y un archivo que no entiende; con ffmpeg, un MKV creado con él, de punta a punta)
 python -m core.metadata.video.fields
 python -m core.metadata.video.rules
+python -m core.metadata.video.technical                       (salidas de ffprobe de la muestra del autor: MKV 4K HDR, Dolby Vision con HDR10+, AVI, MP4 de F1, MKV sin tasa, forzados sin ese nombre; MOV del iPhone con carátula, Dolby Vision perfil 5, WebM y salidas vacías o rotas)
 
 # core.thumbnails
 python -m core.thumbnails.cache
@@ -120,7 +121,8 @@ python -m core.thumbnails.sources.audio_cover_source          (con mutagen: la p
 python -m core.thumbnails.sources.video_frame_source          (el fotograma: el de `FRAME_POSITION`, hoy el 25 %; sin duración o sin fotograma ahí, el primero; HDR con ajuste de tono y, si falla, sin él; sin ffmpeg; con ffmpeg, vídeos de prueba creados con él: los cuatro tamaños, el HDR y uno dañado)
 
 # core.video
-python -m core.video.ffmpeg_runner                            (la salida de ffprobe, los filtros, dónde se buscan; con ffmpeg, vídeos de prueba creados con él: tamaño, HDR, píxeles de la tele, girado, más allá del final, dañado y plazo; sin él, solo lo demás)
+python -m core.video.ffmpeg_runner                            (la salida de ffprobe, los filtros, dónde se buscan; con ffmpeg, vídeos de prueba creados con él: tamaño, HDR, píxeles de la tele, girado, más allá del final, dañado y plazo, y las pistas de un MKV con audio y subtítulos forzados; sin él, solo lo demás)
+python -m core.video.languages                                (los códigos de idioma: dos y tres letras, IETF, sin idioma y desconocidos)
 
 # core.maps
 python -m core.maps.tile_layers                                (capas del mapa: claves, direcciones, teselas válidas; sin red)

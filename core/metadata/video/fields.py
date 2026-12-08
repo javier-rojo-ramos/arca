@@ -18,6 +18,10 @@ un sitio distinto:
 La fecha de captura, el tamaño (con la rotación de los vídeos de móvil) y el GPS son
 reglas especiales (ver 'rules.py').
 
+Los datos técnicos (contenedor, códec, fotogramas por segundo, profundidad de color, HDR, tasas
+y las pistas de audio y de subtítulos) NO salen de aquí: los lee ffprobe ('technical.py'; una
+fuente por dato, VID 1.1).
+
 Cómo añadir un campo: como en las imágenes (ver 'core/metadata/LEEME.md'): columna (con
 una migración, si no existe), una línea aquí y subir 'VIDEO_FIELDS_VERSION'. Para ver las
 etiquetas reales de un vídeo:
@@ -27,6 +31,8 @@ etiquetas reales de un vídeo:
 COMPROBADO con vídeos reales de iPhone 17 Pro (horizontal y vertical, 31/10/2026). Las
 etiquetas de Android, cámaras y películas salen todavía de la documentación de ExifTool.
 
+1.6.0 'VIDEO_FIELDS_VERSION' 7: los datos técnicos, con ffprobe ('technical.py'); 'video_codec'
+      y 'frame_rate' ya no salen de ExifTool (una fuente por dato; VID 1.1).
 1.5.0 'VIDEO_FIELDS_VERSION' 6: la marca de la cámara, con el nombre corto de Lightroom
       ('maker_name', core/metadata/camera_makers.py), como en las fotos.
 1.4.0 'VIDEO_FIELDS_VERSION' 5: el objetivo de las réflex Nikon, compuesto con sus números
@@ -39,7 +45,7 @@ etiquetas de Android, cámaras y películas salen todavía de la documentación 
 1.1.0 Objetivo del vídeo: 'lens_model', 'focal_length_35mm' y 'f_number' (migración 13).
 """
 
-__version__ = "1.5.0"
+__version__ = "1.6.0"
 __all__ = ["VIDEO_FIELDS", "VIDEO_FIELDS_VERSION", "aperture"]
 
 # Módulos del proyecto
@@ -62,7 +68,9 @@ from core.metadata.field_spec import (
 # 4: la hora local de las Nikon y de los AVI de las compactas (regla en 'rules.py').
 # 5: el objetivo de las réflex Nikon con sus números ('rules.py').
 # 6: la marca de la cámara, con su nombre corto ('camera_makers.py').
-VIDEO_FIELDS_VERSION = 6
+# 7: los datos técnicos, con ffprobe ('technical.py': contenedor, códec, fotogramas por
+#    segundo, profundidad de color, HDR, tasas y las pistas de audio y de subtítulos).
+VIDEO_FIELDS_VERSION = 7
 
 
 def aperture(value: object) -> float | None:
@@ -112,9 +120,8 @@ VIDEO_FIELDS: tuple[FieldSpec, ...] = (
                             "Keys:AndroidModel", "Model", "AndroidModel", "DeviceModelName"),
            model_name),
     detail("software", ("Keys:Software", "UserData:Software", "Software", "Encoder"), text),
-    # Códec ('avc1' = H.264, 'hvc1'/'hev1' = H.265) y fotogramas por segundo
-    detail("video_codec", ("CompressorID", "VideoCodec", "CompressorName"), text),
-    detail("frame_rate", ("VideoFrameRate", "FrameRate"), real),
+    # (El códec, los fotogramas por segundo y el resto de los datos técnicos no salen de
+    # aquí: los lee ffprobe, 'technical.py')
     # Objetivo (iPhone: grupo 'VideoKeys'; sin grupo = cualquiera). Mismas columnas que
     # en 'photo_details'. No se leen las variantes con idioma ('LensModel-eng-US'): son
     # copias de las mismas etiquetas.

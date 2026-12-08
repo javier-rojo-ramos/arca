@@ -35,12 +35,14 @@ Los vídeos de cámara o de móvil van a Imagen; las películas y las series, a 
 
 | Formatos | Se cataloga | Miniatura | Metadatos | Datos del usuario |
 |---|---|---|---|---|
-| MP4, M4V, MOV, AVI, MKV, WMV, MPG, MPEG, WebM | Sí | Un fotograma, con la duración | Sí (ExifTool: fecha, duración, medidas, cámara, GPS) | `.arca.json` |
+| MP4, M4V, MOV, AVI, MKV, WMV, MPG, MPEG, WebM | Sí | Un fotograma, con la duración | Sí (ExifTool: fecha, duración, medidas, cámara, GPS; `ffprobe`: los datos técnicos y las pistas) | `.arca.json` |
 | 3GP | Sí, como vídeo en Windows ‡ | Un fotograma, con la duración | Sí | `.arca.json` |
 | MTS, M2TS (videocámara) | Sí (van a Imagen) | Un fotograma, con la duración | Sí | `.arca.json` |
 | FLV, VOB, TS, INSV y LRV (Insta360) | No (Windows toma `.ts` por TypeScript) | — | — | — |
 
 Los vídeos con GPS salen en el mapa. La miniatura es un fotograma, el del 25 % de la duración, sacado con `ffmpeg` (en `tools/ffmpeg`); los HDR, pasados a SDR ([MINIATURAS.md](MINIATURAS.md)). Sin `ffmpeg`, cada vídeo queda con un error que dice cómo instalarlo. El cartel de la película, en `VID 4.2`.
+
+Los datos técnicos (contenedor, códec, fotogramas, profundidad de color, HDR, tasas y las pistas de audio y de subtítulos) los lee `ffprobe`, en todos los vídeos de las dos bibliotecas, desde `VID 1.1` ([METADATOS.md](METADATOS.md), «Vídeo»); sin él, quedan vacíos.
 
 ## Música
 
@@ -108,14 +110,14 @@ Al día el 21/11/2026 (los archivos de prueba, en «3 Fotos/Pruebas de formatos�
 | Vídeo: MOV del iPhone | Sí | Sí (`.arca.json`) | Horizontal y vertical |
 | Vídeo: MOV de una réflex Nikon (D3100) | Sí | Sí (`.arca.json`) | La hora, de su nota del fabricante (la de QuickTime es la local); el objetivo, con sus números, como en las fotos («18.0-55.0 mm f/3.5-5.6») |
 | Vídeo: AVI de compactas (Canon, Ricoh) | Sí | Sí (`.arca.json`) | La fecha, de `RIFF:DateTimeOriginal`; van a Imagen por ella |
-| Vídeo: película MKV | Sí, sin el códec (`VID 1.1`) | Sí (`.arca.json`) | Va a Vídeo; la fecha, la del archivo |
+| Vídeo: películas, series y carreras (MKV, MP4 y AVI) | Sí, con los datos técnicos y las pistas (`VID 1.1`, 08/12/2026) | Sí (`.arca.json`) | Van a Vídeo; la fecha, la del archivo. Los datos técnicos de los 80 vídeos de la muestra, comparados con el `Listado.xlsx` del autor (MediaInfo): iguales, salvo cinco diferencias explicadas ([HISTORIAL.md](HISTORIAL.md), 08/12/2026); los MKV sin las estadísticas de mkvmerge, sin la tasa del vídeo ([TRAMPAS.md](TRAMPAS.md)) |
 | Vídeo: su fotograma (la miniatura) | Sí | — | Los 136 vídeos del catálogo de prueba, sin errores (07/12/2026, `VID 4.1`): MKV 4K HDR en AV1 y de 1080p HDR en HEVC, AVI (MPEG-4 y MJPEG), MP4 de la televisión (píxeles no cuadrados) y MOV y MP4 del iPhone (verticales; HLG con Dolby Vision): con su color, de pie y con su proporción |
 | GPX | Sí | Sí (`.arca.json`) | |
 | Audio: MP3 (CBR y VBR), M4A (AAC LC), FLAC y Ogg Vorbis | Sí (las 75 canciones del autor, comparadas con Mp3tag el 25/11/2026) | Sí (`.arca.json`) | Los títulos, artistas, álbumes, años, pistas, géneros, duraciones y tasas de bits, como Mp3tag; en Ogg Vorbis, la tasa media (mutagen da la nominal: [TRAMPAS.md](TRAMPAS.md)). Sin probar: Opus, WAV, AIFF, ALAC |
 
 **Falta**, por orden de utilidad:
 
-- **Vídeos**: uno de Android y uno de cámara (GoPro, DJI, Sony o Canon sin espejo, una videocámara `.MTS`): sobre todo, si la fecha es la local o la UTC ([ESTADO.md](ESTADO.md), «Comprobaciones sueltas»). Una película MP4, con `VID 1.1`.
+- **Vídeos**: uno de Android y uno de cámara (GoPro, DJI, Sony o Canon sin espejo, una videocámara `.MTS`): sobre todo, si la fecha es la local o la UTC ([ESTADO.md](ESTADO.md), «Comprobaciones sueltas»).
 - **BMP**: la escritura en el `.arca.json` (como el JPEG 2000).
 - Solo si aparece: un `.hif` (HEIF de Canon o Fujifilm). Los formatos poco comunes de las tablas (RAW antiguos o raros, PSB, SVG, ICO, JPEG XL...) no se buscan.
 
@@ -127,5 +129,5 @@ Al cambiar uno de estos sitios, actualizar este documento.
 |---|---|
 | Se cataloga | `core/catalog/media_detector.py` (`DEFAULT_EXTENSION_TO_TYPE`, `DEFAULT_EXTENSION_MIME`) y, la biblioteca, `core/catalog/libraries.py` |
 | Miniatura | `core/thumbnails/registry.py` y sus orígenes en `core/thumbnails/sources/` |
-| Metadatos | `core/metadata/registry.py` (un extractor por tipo de medio: foto, vídeo y track) |
+| Metadatos | `core/metadata/registry.py` (un extractor por tipo de medio: foto, vídeo y track); los datos técnicos de los vídeos, `core/metadata/video/technical.py` |
 | Datos del usuario | `core/userdata/policy.py` (`_EMBEDDED_EXTENSIONS`, `_SIDECAR_EXTENSIONS`; lo demás, `.arca.json`) |

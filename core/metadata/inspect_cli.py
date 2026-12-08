@@ -20,15 +20,18 @@ Para cada archivo muestra:
     - Con '--json', guarda la salida completa en un archivo (para compartirla).
     - Con '--campos', muestra lo que la aplicación guardaría en la base de datos
       (columna por columna), para compararlo con lo que muestra Lightroom. Usa el
-      extractor de cada tipo: imagen (fotos y RAW) o vídeo, según el tipo del archivo.
+      extractor de cada tipo: imagen (fotos y RAW) o vídeo, según el tipo del archivo
+      (en los vídeos, también sus datos técnicos y sus pistas, que lee ffprobe).
 
 No modifica ningún archivo: solo lee.
 
+1.4.0 '--campos' muestra también las pistas de audio y de subtítulos de los vídeos
+      ('child_rows'; VID 1.1).
 1.3.0 '--campos' muestra también los datos del usuario y las palabras clave que se leen.
 1.2.0 '--campos' también para vídeos (extractor según el tipo del archivo).
 """
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 __all__ = ["KEY_TAGS", "build_report", "main"]
 
 # Librerías estándar
@@ -286,6 +289,13 @@ def _print_fields(runner: ExifToolRunner, files: list[Path]) -> None:
             for column, value in values.items():
                 shown = "—" if value is None else _short(value)
                 print(f"  {column:<24} {shown}")
+        # Las tablas 1:N del tipo (las pistas de audio y de subtítulos de un vídeo): una
+        # línea por fila, solo con lo que tiene
+        for table, child_rows in result.child_rows.items():
+            print(f"-- {table} ({len(child_rows)}) --")
+            for row in child_rows:
+                filled = (f"{key}={_short(value)}" for key, value in row.items() if value is not None)
+                print(f"  {' · '.join(filled)}")
         # Datos del usuario (valoración, marca, color) y palabras clave
         user_data = dict(result.user_data)
         keywords = user_data.pop("keywords", None)
