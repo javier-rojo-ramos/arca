@@ -7,7 +7,10 @@ Contenido de una tarjeta, de arriba abajo:
     - Una BANDA INFERIOR gris neutra, siempre igual sea cual sea la etiqueta, con el
       nombre, las estrellas y la marca: así el texto se lee sobre cualquier color.
     - El nombre del archivo SIN extensión (elidido por el centro) y, en la misma línea y
-      alineada a la derecha (encima del recuadro de la marca), su extensión.
+      alineada a la derecha (encima del recuadro de la marca), su extensión. En un vídeo
+      con obra, el título de su obra («Lucky · S01E01»; 'ROLE_IS_TITLE', VID 3.4): sin
+      extensión, recortado por el final (por el medio podría tapar el «S01E01») y con
+      su texto emergente (el título con el año y el nombre del archivo).
     - Las estrellas (solo si hay 1 o más; al pasar el ratón se ven las vacías) y, a la
       derecha, el recuadro de la marca (como en Lightroom):
           marcada    -> recuadro blanco
@@ -56,7 +59,8 @@ inferior y en el inspector). Se conservan, porque no ocupan sitio: el fondo teñ
 la etiqueta, el velo de las rechazadas y de lo no disponible con su indicador y la
 duración. Lleva además, abajo a la derecha de la imagen, una CHINCHETA si el archivo
 tiene ubicación (lo que importa al ubicar fotos en el mapa; el autor, 13/11/2026), que
-es su única zona que se pulsa. El nombre, en un texto emergente.
+es su única zona que se pulsa. El nombre, en un texto emergente (en un vídeo con obra,
+el de la tarjeta normal: el título con el año y el nombre del archivo).
 
 El delegado solo lee del modelo los roles de 'ui_helpers/models/media_roles.py' y solo le
 escribe con 'model.setData(...)': no sabe de bases de datos ni de la caché.
@@ -73,6 +77,9 @@ las seleccionadas (el valor nuevo se decide con la tarjeta pulsada). Si no está
 seleccionada, solo cambia ella. La chincheta no cambia nada: solo avisa. Con Ctrl, Alt o
 Meta, el clic solo selecciona (como en cualquier otro punto de la tarjeta).
 
+2.25.0 La tarjeta de un vídeo con obra ('ROLE_IS_TITLE'): el título de su obra, sin
+       extensión, recortado por el final y con su texto emergente; en la compacta, ese
+       mismo texto emergente (VID 3.4b).
 2.24.2 Solo comentarios: los vídeos ya tienen miniatura (su fotograma, VID 4.1).
 2.24.1 Las filas a las que se aplica un clic en una tarjeta (estrellas, marca, selección
        rápida), con 'grid_selection.selected_rows' (por tramos: más rápido con miles
@@ -131,7 +138,7 @@ Meta, el clic solo selecciona (como en cualquier otro punto de la tarjeta).
       disponible pasa a la esquina superior izquierda.
 """
 
-__version__ = "2.24.2"
+__version__ = "2.25.0"
 __all__ = ["ThumbnailsDelegate"]
 
 # Librerías estándar
@@ -158,6 +165,7 @@ from ui_helpers.models.media_roles import (
     ROLE_FLAGGED,
     ROLE_GROUP_LABEL,
     ROLE_HAS_LOCATION,
+    ROLE_IS_TITLE,
     ROLE_LIBRARY,
     ROLE_MEDIA_TYPE,
     ROLE_QUICK_SELECTION,
@@ -263,15 +271,18 @@ class ThumbnailsDelegate(QStyledItemDelegate):
         return self.item_size
 
     def helpEvent(self, event, view, option, index) -> bool:
-        """Sin textos emergentes, salvo en la tarjeta compacta (su nombre: no se ve en ella)
-        y en la de un grupo (un álbum: su artista, sus años, sus canciones y su duración)."""
+        """Sin textos emergentes, salvo en la tarjeta compacta (su nombre: no se ve en ella),
+        en la de un grupo (un álbum: su artista, sus años, sus canciones y su duración) y en
+        la de un vídeo con obra (su título completo, con el año, y el nombre del archivo)."""
         if not index.isValid():
             return False
-        if self.compact:
-            QToolTip.showText(event.globalPos(), index.data(Qt.ItemDataRole.DisplayRole) or "", view)
-            return True
         tooltip = index.data(Qt.ItemDataRole.ToolTipRole)
-        if index.data(ROLE_GROUP_LABEL) and tooltip:
+        is_title = bool(index.data(ROLE_IS_TITLE))
+        if self.compact:
+            text = tooltip if is_title and tooltip else index.data(Qt.ItemDataRole.DisplayRole)
+            QToolTip.showText(event.globalPos(), text or "", view)
+            return True
+        if tooltip and (is_title or index.data(ROLE_GROUP_LABEL)):
             QToolTip.showText(event.globalPos(), tooltip, view)
             return True
         return False
@@ -587,8 +598,12 @@ class ThumbnailsDelegate(QStyledItemDelegate):
 
         # La extensión va aparte, a la derecha de la misma línea y alineada con el borde
         # derecho del recuadro de la marca; el nombre ocupa el resto (sin extensión). Un
-        # grupo (un álbum) no tiene extensión: «Vol. 2» no es un nombre y su extensión
-        if group_label:
+        # grupo (un álbum) no tiene extensión: «Vol. 2» no es un nombre y su extensión.
+        # Tampoco un título (el de la obra de un vídeo), que se recorta por el final: por
+        # el medio, como los nombres de archivo (que terminan en un número), podría tapar
+        # el «S01E03»
+        is_title = bool(index.data(ROLE_IS_TITLE))
+        if group_label or is_title:
             base_name, extension = text, ""
         else:
             base_name, extension = self._split_name(text)
@@ -599,7 +614,8 @@ class ThumbnailsDelegate(QStyledItemDelegate):
         if extension:
             name_width = max(0, ext_right - ext_width - self.EXT_GAP - text_rect.left())
 
-        elided = metrics.elidedText(base_name, Qt.TextElideMode.ElideMiddle, name_width)
+        elide = Qt.TextElideMode.ElideRight if is_title else Qt.TextElideMode.ElideMiddle
+        elided = metrics.elidedText(base_name, elide, name_width)
         painter.drawText(
             QRect(text_rect.left(), text_rect.top(), name_width, text_rect.height()),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,

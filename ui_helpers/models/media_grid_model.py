@@ -26,10 +26,15 @@ Sustituye al 'QStandardItemModel' del prototipo. Qué hace:
       todos y 'row_of_id' encuentra la fila de cualquiera de ellos. Su miniatura es la de
       su 'id' (la canción de la carátula); su nombre, su insignia y su texto emergente, los
       de 'album_cards.py' ('ROLE_GROUP_LABEL', 'ToolTipRole').
+    - El nombre de la tarjeta de un vídeo con obra es el título de su obra, en todos los
+      módulos («Lucky · S01E01»), con su texto emergente (el título con el año y el nombre
+      del archivo): los de 'video_cards.py' ('ROLE_IS_TITLE', 'ToolTipRole'; VID 3.4).
 
 Reglas de hilos: todo lo de este módulo se usa desde el hilo principal, salvo
 '_LoadTask.run', que solo lee un archivo y devuelve una QImage por señal.
 
+1.21.0 La tarjeta de un vídeo con obra, con el título de su obra y su texto emergente
+       ('video_cards.py', 'ROLE_IS_TITLE'); 'set_work_values' la repinta (VID 3.4b).
 1.20.0 Las filas traen la obra de cada vídeo ('work', un 'FileWork') en lugar de su tipo
        ('work_kind'): 'set_work_values' (la obra entera, al cambiar la biblioteca) y
        'set_work_kind_values' (solo el tipo, de nuevo sin None). Nada cambia (VID 3.4a).
@@ -80,7 +85,7 @@ Reglas de hilos: todo lo de este módulo se usa desde el hilo principal, salvo
       lateral del catálogo decide qué filas se cargan.
 """
 
-__version__ = "1.20.0"
+__version__ = "1.21.0"
 __all__ = ["QUICK_SELECTION_FIELD", "MediaGridModel"]
 
 # Librerías estándar
@@ -123,7 +128,7 @@ from core.catalog.video_works import FileWork
 from core.thumbnails.cache import ThumbnailCache
 from core.thumbnails.sizes import ThumbnailSize, smallest_covering
 from ui_helpers.helpers.track_outline import outline_from_overview
-from ui_helpers.models import album_cards
+from ui_helpers.models import album_cards, video_cards
 from ui_helpers.models.full_image_loader import read_cache_image
 from ui_helpers.models.media_mime import MEDIA_IDS_MIME, encode_media_ids
 from ui_helpers.models.media_roles import (
@@ -134,6 +139,7 @@ from ui_helpers.models.media_roles import (
     ROLE_FLAGGED,
     ROLE_GROUP_LABEL,
     ROLE_HAS_LOCATION,
+    ROLE_IS_TITLE,
     ROLE_LIBRARY,
     ROLE_MEDIA_ID,
     ROLE_MEDIA_TYPE,
@@ -573,22 +579,31 @@ class MediaGridModel(QAbstractListModel):
 
     def set_work_values(self, changes: dict[int, FileWork | None]) -> None:
         """Actualiza la obra de las tarjetas cargadas (tras cambiar su biblioteca: entran en
-        una obra o salen de ella), sin recargar la lista.
+        una obra o salen de ella) y repinta SOLO las que cambian, sin recargar la lista.
 
-        Hoy no se pinta: el submenú «Tipo de vídeo» mira la obra para salir o no y para
-        marcar el tipo actual.
+        La obra da el nombre de la tarjeta y su texto emergente ('video_cards.py'); el
+        submenú «Tipo de vídeo» la mira para salir o no y para marcar el tipo actual.
 
         Args:
             changes: 'media_items.id' -> su obra ('FileWork'), o None si ya no tiene.
         """
+        rows: list[int] = []
         for media_id, work in changes.items():
             row = self._row_of_id.get(media_id)
-            if row is not None:
+            if row is not None and self._rows[row].get("work") != work:
                 self._rows[row]["work"] = work
+                rows.append(row)
+        roles = [_DISPLAY, _TOOLTIP, ROLE_IS_TITLE]
+        if len(rows) > 200:
+            self._notify_all(roles)
+        else:
+            for row in rows:
+                self._notify_row(row, roles)
 
     def set_work_kind_values(self, changes: dict[int, str]) -> None:
         """Actualiza el tipo de la obra de las tarjetas cargadas (tras cambiarlo en el
-        catálogo), sin recargar la lista: el submenú «Tipo de vídeo» marca el actual.
+        catálogo), sin recargar la lista: el submenú «Tipo de vídeo» marca el actual. No
+        se repinta: el tipo no sale en la tarjeta.
 
         Args:
             changes: 'media_items.id' -> clave del tipo nuevo ('core/video/kinds.py'). Una
@@ -706,11 +721,16 @@ class MediaGridModel(QAbstractListModel):
         row = self._rows[index.row()]
         grouped = "group_ids" in row
         if role == _DISPLAY:
-            return album_cards.card_name(row) if grouped else row["file_name"]
+            # Un álbum, su nombre; un vídeo con obra, el título de su obra; si no, el archivo
+            if grouped:
+                return album_cards.card_name(row)
+            return video_cards.card_name(row) or row["file_name"]
         if role == ROLE_GROUP_LABEL:
             return album_cards.card_label(row) if grouped else None
+        if role == ROLE_IS_TITLE:
+            return not grouped and video_cards.card_name(row) is not None
         if role == _TOOLTIP:
-            return album_cards.card_tooltip(row) if grouped else None
+            return album_cards.card_tooltip(row) if grouped else video_cards.card_tooltip(row)
         if role == _DECORATION:
             return self._thumbnail_for(row)
         if role == ROLE_RATING:

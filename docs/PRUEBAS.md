@@ -233,6 +233,7 @@ python -m ui_helpers.sidebars.sections.music_sections          (textos de los á
 python -m ui_helpers.sidebars.sections.date_section            (textos de las fechas, árbol, orígenes y lo desplegado; sin ventana)
 python -m ui_helpers.sidebars.folder_drag                      (arrastrar una carpeta: qué filas se pueden arrastrar, desplegar al pararse encima, desplazar la barra cerca del borde; con la plataforma offscreen, sin ventana)
 python -m ui_helpers.models.album_cards                       (los textos de la tarjeta de un álbum)
+python -m ui_helpers.models.video_cards                       (los textos de la tarjeta de un vídeo con obra: películas, versiones, partes, episodios, sin obra)
 python -m ui_helpers.models.full_image_loader                  (caché temporal: la mayor miniatura, sin miniatura, memoria, otro tamaño ('wanted'); sin ventana)
 python -m ui_helpers.models.original_image_loader              (el original entero y derecho en RGB32, solo el último pedido, cancelar, archivo que no existe; sin ventana)
 python -m ui_helpers.widgets.attribute_filter_row              (clics en marcas, estrellas, colores, selección rápida y tipos; operador; dibujo; sin ventana)
