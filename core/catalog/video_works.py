@@ -35,7 +35,10 @@ Cuándo (decidido con el autor el 08/12/2026, VID 2.2; 'refresh_video_works'):
 Lo lanza 'classify_and_link_videos' al abrir el catálogo y al terminar de leer los metadatos,
 justo después de clasificar los vídeos sin biblioteca: un episodio nuevo que se copia en la
 carpeta de su serie entra en ella al sincronizar la carpeta (la sincronización lee sus metadatos
-y, al terminar, se enlaza).
+y, al terminar, se enlaza). Y 'set_library_and_link', al cambiar la biblioteca a mano (menú
+«Biblioteca»), en la misma transacción. Las operaciones que quitan archivos del catálogo
+('media_removal.py', que usa también 'folder_removal.py', y 'missing_items.py') llaman a
+'delete_orphan_works' al borrar las filas (VID 2.2b).
 
 Lo que cada archivo guarda de su nombre al enlazarlo (en 'video_details'): la temporada, el
 primer y el último episodio (el último, solo si son varios: 'S01E01E02'), el título del episodio,
@@ -46,19 +49,23 @@ columnas: el procesador solo actualiza las que devuelve él.
 Uso:
     result = classify_and_link_videos(conn)      # al abrir y tras leer los metadatos
     result.classified, result.works.summary()
+    changes = set_library_and_link(conn, ids, "image")   # menú «Biblioteca» (como 'set_library')
+    delete_orphan_works(conn)                    # tras quitar archivos del catálogo
     plan_links(pending, linked)                  # solo las reglas, sin base de datos
 
 Diagnóstico (solo lee: los nombres de una carpeta o un catálogo, en solo lectura):
     python -m core.catalog.video_works "D:\\VIDEOS"            # cómo se agruparían sus vídeos
     python -m core.catalog.video_works "...\\catalogo.db"      # las obras de un catálogo
 
+1.1.0 'set_library_and_link': cambiar la biblioteca a mano suelta o enlaza los archivos en
+      el momento (08/12/2026; paso VID 2.2b).
 1.0.0 Primera versión (08/12/2026; docs/MOD_VIDEO.md, paso VID 2.2a).
 
 Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.video_works
 """
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 __all__ = [
     "KIND_MOVIE",
     "KIND_SERIES",
@@ -71,6 +78,7 @@ __all__ = [
     "delete_orphan_works",
     "plan_links",
     "refresh_video_works",
+    "set_library_and_link",
 ]
 
 # Librerías estándar
@@ -79,9 +87,12 @@ from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
+# Librerías de terceros
+from loguru import logger
+
 # Módulos del proyecto
 from core.catalog.catalog_schema import fold_text
-from core.catalog.libraries import Library, classify_pending_videos
+from core.catalog.libraries import Library, classify_pending_videos, set_library
 from core.video.name_parser import VideoName, parse_video_path
 
 # Los tipos que se ponen al crear una obra (V16): con episodios, serie; si no, película. Hasta
@@ -397,6 +408,26 @@ def classify_and_link_videos(conn: sqlite3.Connection) -> VideosRefreshed:
     return VideosRefreshed(classified, refresh_video_works(conn))
 
 
+def set_library_and_link(
+    conn: sqlite3.Connection, media_ids: Sequence[int], library: str | None
+) -> dict[int, tuple[str | None, int]]:
+    """Cambia la biblioteca a mano ('set_library') y pone al día las obras en el momento.
+
+    Un vídeo que sale de Vídeos se suelta de su obra (y la obra que se queda sin archivos se
+    borra); uno que entra se enlaza. Sin esperar a la siguiente lectura de metadatos, que
+    quizá no llegue. No hace 'commit'.
+
+    Returns:
+        Lo mismo que 'set_library': 'id' -> (biblioteca nueva o None, 1 si es manual).
+    """
+    changed = set_library(conn, media_ids, library)
+    if changed:
+        update = refresh_video_works(conn)
+        if update:
+            logger.info(f"Obras de Vídeo (biblioteca cambiada a mano): {update.summary()}")
+    return changed
+
+
 # -------------------------------------------------------------------------------------------------
 # Diagnóstico
 # -------------------------------------------------------------------------------------------------
@@ -699,7 +730,18 @@ if __name__ == "__main__":
     assert count("video_genres") == 1
     assert [row[0] for row in db.execute("SELECT name FROM video_people")] == ["B"]
     assert delete_orphan_works(db) == 0
-    db.close()
     print("Obras sin archivos: se borran, con sus créditos; las personas sin obras, también")
+
+    # El menú «Biblioteca» (VID 2.2b): suelta o enlaza en el momento, sin esperar a leer los
+    # metadatos; devuelve lo mismo que 'set_library'
+    changed = set_library_and_link(db, [movie, version], "image")
+    assert changed == {movie: ("image", 1), version: ("image", 1)}, changed
+    assert work_of(movie) is None and work_of(version) is None
+    assert count("video_works") == 0 and count("video_people") == 0  # El Padrino, con su B
+    assert set_library_and_link(db, [movie], "video") == {movie: ("video", 1)}
+    assert work_of(movie) == ("movie", "El Padrino 1", None, None, None, None)
+    assert set_library_and_link(db, [movie], "video") == {}  # ya estaba: nada que hacer
+    db.close()
+    print("Cambiar la biblioteca a mano: se suelta o se enlaza en el momento")
 
     print("Autoprueba finalizada correctamente.")

@@ -60,14 +60,17 @@ from core.catalog.availability import AvailabilityCheck, check_availability
 from core.catalog.catalog_builder import CatalogBuilder, CatalogError
 from core.catalog.catalog_opener import is_same_catalog, open_catalog
 from core.catalog.grid_source import ALL_ITEMS, SourceKind
-from core.catalog.libraries import set_library
 from core.catalog.media_queries import (
     clear_quick_selection,
     set_quick_selection,
     update_user_field,
 )
 from core.catalog.storage_locations import refresh_location_status
-from core.catalog.video_works import VideosRefreshed, classify_and_link_videos
+from core.catalog.video_works import (
+    VideosRefreshed,
+    classify_and_link_videos,
+    set_library_and_link,
+)
 from core.database.db_manager import CatalogDatabaseManager
 
 # UI generada, helpers, mixins
@@ -603,12 +606,13 @@ class MainWindowController(QMainWindow, Ui_MainWindow, WindowSnapMixin):
     def _on_library_change_requested(self, media_ids: list, library: str | None) -> None:
         """Menú de la cuadrícula > "Biblioteca": guarda la elección en el catálogo.
 
-        'library' None = "Detectar automáticamente" (deshace la corrección manual).
+        'library' None = "Detectar automáticamente" (deshace la corrección manual). Las obras
+        de Vídeo se ponen al día en el momento (VID 2.2b).
         """
         if self.db is None or not media_ids:
             return
         self.db.execute_async(
-            set_library,
+            set_library_and_link,
             media_ids,
             library,
             on_result=lambda changes: self._on_library_changed(changes, library),
@@ -627,7 +631,8 @@ class MainWindowController(QMainWindow, Ui_MainWindow, WindowSnapMixin):
         contadores.
 
         Args:
-            changes: Lo que ha cambiado ('id' -> (biblioteca, manual)), de 'set_library'.
+            changes: Lo que ha cambiado ('id' -> (biblioteca, manual)), de
+                'set_library_and_link' (lo mismo que 'set_library').
             library: Lo elegido en el menú (None = "Detectar automáticamente").
         """
         count = len(changes)

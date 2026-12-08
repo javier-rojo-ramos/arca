@@ -18,6 +18,8 @@ Qué se quita (y qué no):
     - Sus filas de 'media_items'; las tablas de detalles ('photo_details',
       'track_details'...) se borran solas (ON DELETE CASCADE).
     - Sus errores de lectura en 'scan_errors'.
+    - Las obras de Vídeo que se quedan sin archivos ('video_works.delete_orphan_works',
+      VID 2.2b).
     - Sus miniaturas de la caché (si se indica la carpeta del catálogo o se puede deducir).
     - Las carpetas apuntadas en el catálogo (tabla 'folders', CAT 5) dentro de ella, o ella
       misma, que ya no están en el disco, con las de dentro y con las precauciones de
@@ -30,6 +32,7 @@ Qué se quita (y qué no):
 'count_missing' cuenta las dos cosas (para la pregunta); 'count_missing_items', solo los
 archivos (el resumen de sincronizar, que ya pone al día las carpetas).
 
+1.2.0 Las obras de Vídeo que se quedan sin archivos se borran con ellos (VID 2.2b).
 1.1.0 También las carpetas que ya no están en el disco: 'count_missing' ('MissingCount') y
       'RemovedItems.folders' (CAT 6.2c).
 
@@ -37,7 +40,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.missing_items
 """
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 __all__ = [
     "MissingCount",
     "RemovedItems",
@@ -58,6 +61,7 @@ from loguru import logger
 # Módulos del proyecto
 from core.catalog.catalog_folders import folders_under, remove_folders
 from core.catalog.folder_tree import build_folder_tree, find_missing_folders
+from core.catalog.video_works import delete_orphan_works
 
 # SQLite limita las variables de una sentencia (999 en versiones antiguas)
 _CHUNK = 500
@@ -187,7 +191,8 @@ def remove_missing_items(
     if not rows and not missing_folders:
         return RemovedItems()
 
-    # 1. Filas (y en cascada, sus detalles) y sus errores de lectura
+    # 1. Filas (y en cascada, sus detalles) y sus errores de lectura; y las obras de Vídeo
+    #    que se quedan sin archivos
     ids = [row[0] for row in rows]
     for start in range(0, len(ids), _CHUNK):
         chunk = ids[start : start + _CHUNK]
@@ -197,6 +202,7 @@ def remove_missing_items(
         "DELETE FROM scan_errors WHERE storage_location_id = ? AND relative_path = ?",
         ((location_id, row[2]) for row in rows),
     )
+    works_deleted = delete_orphan_works(conn) if rows else 0
 
     # 2. Las carpetas que ya no están en el disco, con las de dentro (sin esto seguirían en
     #    el árbol, con 0; CAT 6.2c)
@@ -221,6 +227,7 @@ def remove_missing_items(
         f"Quitados del catálogo {len(rows)} archivos ausentes y {len(missing_folders)} carpetas "
         f"que ya no están (ubicación {location_id}, carpeta '{relative_folder}'); miniaturas "
         f"borradas: {thumbnails_deleted}"
+        + (f"; obras de Vídeo borradas: {works_deleted}" if works_deleted else "")
     )
     return RemovedItems(
         count=len(rows), thumbnails_deleted=thumbnails_deleted, folders=len(missing_folders)
@@ -312,6 +319,14 @@ if __name__ == "__main__":
 
     assert remove_missing_items(db, 1, "2024") == RemovedItems()  # nada más que quitar
     assert remove_missing_items(db, 2) == RemovedItems()  # desconectada
+
+    # La obra de Vídeo de un archivo ausente, que se queda sin archivos, se borra (VID 2.2b)
+    film = add(1, "Cine/Peli.mkv", 1)
+    db.execute("UPDATE media_items SET media_type = 'video' WHERE id = ?", (film,))
+    db.execute("INSERT INTO video_works(id, kind, title) VALUES (1, 'movie', 'Peli')")
+    db.execute("INSERT INTO video_details(media_id, work_id) VALUES (?, 1)", (film,))
+    assert remove_missing_items(db, 1, "Cine") == RemovedItems(count=1)
+    assert db.execute("SELECT COUNT(*) FROM video_works").fetchone()[0] == 0
 
     # Las carpetas que ya no están en el disco (CAT 6.2c), con carpetas de verdad
     import tempfile

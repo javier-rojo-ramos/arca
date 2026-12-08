@@ -45,6 +45,9 @@ en curso: lo que ya está en la papelera se quita siempre del catálogo, para qu
 fila apunte a un archivo enviado a la papelera. Las miniaturas se borran tras el
 'commit' (si algo fallara antes, no se pierde la miniatura de un elemento que sigue).
 
+Obras de Vídeo: al borrar las filas de un lote, en su misma transacción, se borran las
+obras que se han quedado sin archivos ('video_works.delete_orphan_works', VID 2.2b).
+
 Uso desde la interfaz:
     plan = plan_removal(conn, ids)                # qué se puede enviar a la papelera
     remove_media_items(conn, ids, to_trash=..., trash=move_to_trash, progress=..., ...)
@@ -52,6 +55,8 @@ Uso desde la interfaz:
 Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.media_removal
 
+1.4.0 Las obras de Vídeo que se quedan sin archivos se borran con el lote que les quita
+      el último (VID 2.2b; también al quitar una carpeta, 'folder_removal.py').
 1.3.2 Qué '.xmp' es solo del RAW, con 'policy.is_shared_sidecar' (la misma regla que al
       mover o renombrar; antes, copiada aquí). Nada cambia (AUD 6.2).
 1.3.1 Se borra la entrada del '.arca.json' de los archivos que la tienen
@@ -72,7 +77,7 @@ Prueba rápida (desde la raíz del proyecto):
       la barra de estado.
 """
 
-__version__ = "1.3.2"
+__version__ = "1.4.0"
 __all__ = [
     "CATALOG_ONLY_REASONS",
     "REASON_MISSING",
@@ -102,6 +107,7 @@ from typing import Any
 from loguru import logger
 
 # Módulos del proyecto
+from core.catalog.video_works import delete_orphan_works
 from core.jobs.progress import JobProgress
 from core.metadata.exiftool_runner import find_sidecars
 from core.userdata.folder_file import (
@@ -503,6 +509,7 @@ def remove_media_items(
     folder = Path(catalog_dir) if catalog_dir is not None else _catalog_directory(conn)
     remote_cache: dict[int, bool] = {}
     done = 0
+    works_deleted = 0
     if progress:
         progress(JobProgress(0, total))
 
@@ -519,7 +526,7 @@ def remove_media_items(
             removable = list(batch)
 
         # 2. Base de datos: una transacción corta por lote
-        _delete_rows(conn, removable)
+        works_deleted += _delete_rows(conn, removable)
         conn.commit()
         result.removed += len(removable)
         result.removed_ids.extend(row["id"] for row in removable)
@@ -537,6 +544,7 @@ def remove_media_items(
     logger.info(
         f"Eliminar ({'papelera' if to_trash else 'solo catálogo'}): {result.status_text()}; "
         f"miniaturas borradas: {result.thumbnails_deleted}"
+        + (f"; obras de Vídeo borradas: {works_deleted}" if works_deleted else "")
     )
     for path, message in result.failed:
         logger.warning(f"No se pudo enviar a la papelera {path}: {message}")
@@ -630,10 +638,14 @@ def _clean_folder_files(folder_entries: Mapping[Path, list[str]], result: Remova
             result.warnings.append(f"No se pudo actualizar el archivo de carpeta de {directory}: {exc}")
 
 
-def _delete_rows(conn: sqlite3.Connection, rows: Sequence[sqlite3.Row]) -> None:
-    """Borra las filas (y en cascada detalles y colecciones) y sus errores de lectura."""
+def _delete_rows(conn: sqlite3.Connection, rows: Sequence[sqlite3.Row]) -> int:
+    """Borra las filas (y en cascada detalles y colecciones) y sus errores de lectura.
+
+    Returns:
+        Cuántas obras de Vídeo se han borrado por quedarse sin archivos.
+    """
     if not rows:
-        return
+        return 0
     if not conn.in_transaction:
         conn.execute("BEGIN IMMEDIATE;")
     ids = [row["id"] for row in rows]
@@ -645,6 +657,8 @@ def _delete_rows(conn: sqlite3.Connection, rows: Sequence[sqlite3.Row]) -> None:
         "DELETE FROM scan_errors WHERE storage_location_id = ? AND relative_path = ?",
         ((row["location_id"], row["relative_path"]) for row in rows),
     )
+    # En la misma transacción: ninguna obra queda sin archivos tras el commit del lote
+    return delete_orphan_works(conn)
 
 
 def _delete_thumbnails(folder: Path | None, rows: Sequence[sqlite3.Row]) -> int:
@@ -882,6 +896,26 @@ if __name__ == "__main__":
         left = sorted(path.name for path in (local / "Vacia").iterdir())
         assert left == [], left
         assert result.folders_deleted == [] and "carpetas" not in result.status_text()
-        conn.close()
         print("8. La carpeta que se queda vacía sigue en el disco")
+
+        # 9. La obra de Vídeo que se queda sin archivos se borra en el momento (VID 2.2b);
+        #    la que conserva otro, no
+        film = add(1, "Cine/Peli.mkv", "video")
+        film_copy = add(1, "Cine/Peli (copia).mkv", "video")
+        lone = add(1, "Cine/Otra.mkv", "video")
+        conn.execute(
+            "INSERT INTO video_works(id, kind, title) VALUES (1, 'movie', 'Peli'), "
+            "(2, 'movie', 'Otra')"
+        )
+        conn.executemany(
+            "INSERT INTO video_details(media_id, work_id) VALUES (?, ?)",
+            [(film, 1), (film_copy, 1), (lone, 2)],
+        )
+        conn.commit()
+        result = remove_media_items(conn, [film, lone], batch_size=1)
+        assert result.removed == 2, result
+        works = [row[0] for row in conn.execute("SELECT title FROM video_works")]
+        assert works == ["Peli"], works
+        conn.close()
+        print("9. La obra de Vídeo sin archivos se borra; la que conserva uno, no")
     print("Autoprueba finalizada correctamente.")
