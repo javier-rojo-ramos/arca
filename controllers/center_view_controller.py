@@ -20,16 +20,17 @@ Teclado y ratón (sin Ctrl, Alt ni Mayús; decidido por el autor el 08/11 y el 1
     mapa y su tira     G -> cuadrícula. Intro, o doble clic en una foto -> vista
                        individual (el doble clic lo pide el controlador del mapa con
                        'open_single'). La tira se da con 'watch_map_widget'
-    álbumes (Música)   doble clic o Intro -> entra en el álbum: la cuadrícula con sus
-                       canciones (su fila de «Artistas», elegida en la barra; el filtro
-                       se queda: MUS 5.3)
-                       G -> cuadrícula (todas las canciones de lo que se ve)
-    cuadrícula de un   Esc -> vuelve a los álbumes, con ese álbum seleccionado (también
-    álbum              «atrás» y el botón «Álbumes»). Solo si se entró desde los álbumes
-                       y se sigue viendo ese álbum
+    una vista que      (los álbumes de Música; las que tengan 'CenterView.grouping')
+    agrupa             doble clic o Intro -> entra en el grupo: la cuadrícula con sus
+                       archivos (un álbum: su fila de «Artistas», elegida en la barra;
+                       el filtro se queda: MUS 5.3)
+                       G -> cuadrícula (todos los archivos de lo que se ve)
+    cuadrícula de un   Esc -> vuelve a la vista desde la que se entró, con ese grupo
+    grupo              seleccionado (también «atrás» y el botón de esa vista). Solo si
+                       se entró desde ella y se sigue viendo ese grupo
     vista individual   G -> cuadrícula, con el archivo visto seleccionado y visible
-                       Esc -> la vista de la que se vino (el mapa, los álbumes o la
-                       cuadrícula)
+                       Esc -> la vista de la que se vino (el mapa, una vista que agrupa,
+                       como los álbumes, o la cuadrícula)
                        M -> mapa (si el módulo lo ofrece)
                        ← ↑ anterior, → ↓ siguiente, Inicio el primero, Fin el último
                        (en el orden de la cuadrícula); también la rueda del ratón:
@@ -37,11 +38,11 @@ Teclado y ratón (sin Ctrl, Alt ni Mayús; decidido por el autor el 08/11 y el 1
                        la vista: 'step_requested'; a 1:1 y con Ctrl la usa el zoom)
 Botones laterales del ratón (decidido por el autor el 19/11/2026), al soltarlos:
     «atrás»            vista individual -> como Esc; mapa -> la cuadrícula, como G;
-                       cuadrícula de un álbum -> los álbumes, como Esc
+                       cuadrícula de un grupo -> la vista que agrupa, como Esc
     «adelante»         cuadrícula y mapa -> la vista individual del archivo actual, como
                        Intro (con «atrás» se sale y con «adelante» se vuelve a entrar);
                        en la cuadrícula de Tracks, el mapa con ese archivo, como Intro;
-                       en los álbumes, entra en el álbum actual
+                       en una vista que agrupa, entra en el grupo actual
     Llegan desde cualquier punto de la vista: la cuadrícula y la tira no los usan y los
     dejan subir ('MediaGridView'), y la vista web del mapa los reenvía hacia su página
     ('web_backend._WebView'). La pulsación no selecciona nada.
@@ -78,6 +79,9 @@ Uso (en el controlador principal, que solo lo crea):
         map_page=pagina_del_mapa, parent=window,
     )
 
+1.10.3 Las vistas que agrupan, sin escribir «Álbumes» a mano: cualquiera con
+       'CenterView.grouping' ('_is_grouped'), y al salir de un grupo, la vista desde la
+       que se entró. Nada cambia: prepara la vista de obras de Vídeo (VID 3.5a).
 1.10.2 Las filas elegidas y la que se muestra, con 'grid_selection' ('selected_rows' y
        'current_or_first_row', la misma regla que la vista individual). Nada cambia
        (AUD 4.1).
@@ -110,7 +114,7 @@ Uso (en el controlador principal, que solo lo crea):
 1.0.0 Primera versión (paso A.1, subpaso 3): botones, páginas y deslizador.
 """
 
-__version__ = "1.10.2"
+__version__ = "1.10.3"
 __all__ = ["CenterViewController"]
 
 # Librerías estándar
@@ -161,6 +165,12 @@ _BUTTON_EVENTS = (
     QEvent.Type.MouseButtonRelease,
     QEvent.Type.MouseButtonDblClick,
 )
+
+
+def _is_grouped(view: CenterView | None) -> bool:
+    """Si la vista agrupa las filas de la cuadrícula (los álbumes de Música): usa su
+    página, con el deslizador, y se entra en sus grupos con doble clic."""
+    return view is not None and view.grouping is not None
 
 
 class CenterViewController(QObject):
@@ -214,10 +224,12 @@ class CenterViewController(QObject):
         self._map_widgets: list[QWidget] = []
         # Adónde vuelve Esc desde la vista individual: la vista de la que se vino
         self._single_back = CenterView.GRID
-        # Al entrar en un álbum desde los álbumes: (módulo, lo que se veía, el álbum y su
-        # primera canción), para volver con Esc ('_leave_group'). None si no se entró
-        self._group_back: tuple[str, Any, Any, int | None] | None = None
-        # Al volver a los álbumes: el archivo cuya tarjeta queda seleccionada al recargar
+        # Al entrar en un grupo (un álbum) desde la vista que agrupa: (módulo, esa vista, lo
+        # que se veía, el grupo y su primer archivo), para volver con Esc ('_leave_group').
+        # None si no se entró
+        self._group_back: tuple[str, CenterView, Any, Any, int | None] | None = None
+        # Al volver a la vista que agrupa: el archivo cuya tarjeta queda seleccionada al
+        # recargar
         self._select_id_after_reset: int | None = None
         self._model: Any = grid.model()
         self._shown: CenterView | None = None  # vista que está en pantalla
@@ -276,9 +288,9 @@ class CenterViewController(QObject):
     def _open_from_grid(self, row: int | None = None) -> None:
         """Doble clic, Intro o «adelante» en la cuadrícula: la vista individual con el archivo
         de esa fila (o el actual); en un módulo sin ella pero con mapa (Tracks), ese archivo
-        en el mapa ('map_requested'; decidido por el autor el 19/11/2026). En los álbumes,
-        entra en el álbum."""
-        if self._shown == CenterView.ALBUMS and self._enter_group(row):
+        en el mapa ('map_requested'; decidido por el autor el 19/11/2026). En una vista que
+        agrupa (los álbumes), entra en el grupo."""
+        if _is_grouped(self._shown) and self._enter_group(row):
             return
         views = self._host.active_views()
         if CenterView.SINGLE in views:
@@ -289,8 +301,8 @@ class CenterViewController(QObject):
                 self.map_requested.emit(target)
 
     def _enter_group(self, row: int | None = None) -> bool:
-        """Entra en el grupo de esa fila (o la actual): un álbum, sus canciones en la
-        cuadrícula (MUS 5.3). False si la fila no es de un grupo."""
+        """Entra en el grupo de esa fila (o la actual): sus archivos en la cuadrícula (un
+        álbum, sus canciones: MUS 5.3). False si la fila no es de un grupo."""
         target = self._current_row() if row is None else row
         group_source = getattr(self._model, "group_source", None)
         source = group_source(target) if group_source is not None and target >= 0 else None
@@ -300,25 +312,29 @@ class CenterViewController(QObject):
         if module is None:
             return False
         ids = self._media_ids([target])
-        self._group_back = (module.key, self._model.source, source, ids[0] if ids else None)
+        first_id = ids[0] if ids else None
+        self._group_back = (module.key, self._shown, self._model.source, source, first_id)
         self._host.show_source_in_view(source, CenterView.GRID)
         return True
 
-    def _leave_group(self) -> bool:
-        """Vuelve a los álbumes desde el álbum en el que se entró, con su tarjeta
-        seleccionada (Esc, «atrás» y el botón «Álbumes»). False si no se entró en ninguno,
-        o si ya se ve otra cosa (otro módulo, otra fila de la barra)."""
+    def _leave_group(self, to: CenterView | None = None) -> bool:
+        """Vuelve a la vista que agrupa (los álbumes) desde el grupo en el que se entró,
+        con su tarjeta seleccionada (Esc, «atrás» y el botón de esa vista). False si no se
+        entró en ninguno, si ya se ve otra cosa (otro módulo, otra fila de la barra) o, con
+        'to', si se entró desde otra vista."""
+        if to is not None and (self._group_back is None or self._group_back[1] != to):
+            return False
         back, self._group_back = self._group_back, None
         if back is None:
             return False
         module = getattr(self._host, "active_module", None)
         if module is None:
             return False
-        module_key, previous_source, entered_source, first_id = back
+        module_key, grouped_view, previous_source, entered_source, first_id = back
         if module_key != module.key or self._model.source != entered_source:
             return False
         self._select_id_after_reset = first_id
-        self._host.show_source_in_view(previous_source, CenterView.ALBUMS)
+        self._host.show_source_in_view(previous_source, grouped_view)
         return True
 
     # -------------------------------------------------------------------------
@@ -327,9 +343,10 @@ class CenterViewController(QObject):
 
     def _on_view_requested(self, key: str) -> None:
         """Un botón de vista: se pide al host (que la recuerda y avisa con 'view_changed').
-        «Álbumes» dentro de un álbum en el que se entró vuelve a los álbumes, como Esc."""
+        El de una vista que agrupa («Álbumes»), dentro de un grupo en el que se entró desde
+        ella, vuelve a ella, como Esc."""
         view = CenterView.from_key(key)
-        if view == CenterView.ALBUMS and self._leave_group():
+        if _is_grouped(view) and self._leave_group(view):
             return
         if view is not None:
             self._host.set_view(view)
@@ -344,22 +361,22 @@ class CenterViewController(QObject):
         )  # fmt: skip
         page = self._pages.get(view)
         if page is None and view.grouping is not None:
-            page = self._pages[CenterView.GRID]  # los álbumes: la cuadrícula, agrupada
+            page = self._pages[CenterView.GRID]  # una vista que agrupa: la cuadrícula
         if page is None:
             logger.warning(f"La vista {view.value!r} todavía no tiene página: se ve la cuadrícula.")
             page = self._pages[CenterView.GRID]
         self._stack.setCurrentWidget(page)
         # El tamaño de las tarjetas solo tiene sentido en la cuadrícula. Se oculta solo el
         # deslizador (no su zona), para que la barra de clasificación siga centrada
-        self._slider.setVisible(view in (CenterView.GRID, CenterView.ALBUMS))
+        self._slider.setVisible(view == CenterView.GRID or _is_grouped(view))
 
         previous, self._shown = self._shown, view
         if view == CenterView.SINGLE:
             if previous != CenterView.SINGLE:
-                # Esc volverá a la vista de la que se viene (el mapa, los álbumes o la
-                # cuadrícula)
-                came_from = (CenterView.MAP, CenterView.ALBUMS)
-                self._single_back = previous if previous in came_from else CenterView.GRID
+                # Esc volverá a la vista de la que se viene (el mapa, una que agrupa, como
+                # los álbumes, o la cuadrícula)
+                came_back = previous == CenterView.MAP or _is_grouped(previous)
+                self._single_back = previous if came_back else CenterView.GRID
                 # Al entrar (también con el botón): solo el archivo que se ve, seleccionado
                 row = self._current_row()
                 if row >= 0:
@@ -368,7 +385,7 @@ class CenterViewController(QObject):
         elif view == CenterView.MAP and self._map_page is not None:
             # El mapa no coge el teclado: lo coge su página, para los atajos y la G
             self._map_page.setFocus()
-        elif view in (CenterView.GRID, CenterView.ALBUMS) and previous in (
+        elif (view == CenterView.GRID or _is_grouped(view)) and previous in (
             CenterView.SINGLE, CenterView.MAP,
         ):
             self._grid.setFocus()
@@ -389,8 +406,8 @@ class CenterViewController(QObject):
                 self._open_from_grid()
                 return True
             if key == _BACK_KEY:
-                return self._leave_group()  # en un álbum en el que se entró: los álbumes
-            if key == _GRID_KEY and self._shown == CenterView.ALBUMS:
+                return self._leave_group()  # en un grupo en el que se entró: su vista
+            if key == _GRID_KEY and _is_grouped(self._shown):
                 return self._show_view(CenterView.GRID)
             return key == _MAP_KEY and self._show_view(CenterView.MAP)
         if (watched is self._map_page and self._map_page is not None) or watched in self._map_widgets:
@@ -437,7 +454,7 @@ class CenterViewController(QObject):
                 self._show_view(CenterView.GRID)
             elif view == CenterView.GRID:
                 self._leave_group()
-        elif view in (CenterView.GRID, CenterView.ALBUMS):
+        elif view == CenterView.GRID or _is_grouped(view):
             self._open_from_grid()
         elif view == CenterView.MAP:
             self.open_single()
@@ -549,7 +566,7 @@ class CenterViewController(QObject):
         count = self._model.rowCount()
         if count == 0:
             return  # nada que seleccionar (la vista dirá «No hay archivos»)
-        # De vuelta a los álbumes: la tarjeta del álbum del que se sale
+        # De vuelta a la vista que agrupa: la tarjeta del grupo del que se sale
         row = self._row_of_id(select_id)
         if row is not None:
             self._select_only(row)
@@ -558,7 +575,8 @@ class CenterViewController(QObject):
             self._select_only(0)  # recién elegido en una barra (el módulo lo apunta)
             return
         if same_source and self._shown != CenterView.SINGLE:
-            # (sin repetir: varias canciones seleccionadas son una sola tarjeta de álbum)
+            # (sin repetir: varios archivos seleccionados pueden ser una sola tarjeta de
+            # grupo, como las canciones de un álbum)
             rows = sorted({row for row in map(self._row_of_id, selected) if row is not None})
             if rows:
                 current = self._row_of_id(before)

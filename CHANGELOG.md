@@ -8,6 +8,7 @@
 
 ### Añadido
 
+- Las tarjetas de las películas y series de la biblioteca Vídeos muestran su título, con el episodio, la parte o la versión detrás («Lucky · S01E01», «El Padrino 1 · 4K HDR»), en lugar del nombre del archivo; si no cabe, nunca se corta el episodio. Al pasar el ratón, el título con el año y el nombre del archivo (08/12/2026).
 - En el menú de las tarjetas (clic derecho), «Tipo de vídeo», para las películas, series y demás vídeos de la biblioteca Vídeos: Película, Serie, Documental, Evento deportivo u Otro (el actual, marcado). Se cambia también en muchos a la vez, y en un episodio cambia toda su serie (08/12/2026).
 - Los vídeos tienen miniatura, en Imágenes y en Vídeos: un fotograma del propio vídeo (los verticales, de pie, y los HDR, con su color), que también se ve en grande en la vista individual. En Vídeos, hasta que la película tenga cartel. Hace falta `ffmpeg` en la carpeta `tools/ffmpeg`; sin él, cada vídeo avisa de cómo instalarlo (07/12/2026).
 - Un catálogo solo se puede abrir en una instancia del programa a la vez: en otra, avisa «Este catálogo ya está abierto en otra instancia del programa.» (03/12/2026).
