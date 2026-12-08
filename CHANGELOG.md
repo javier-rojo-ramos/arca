@@ -8,6 +8,7 @@
 
 ### Añadido
 
+- En Vídeo, la vista «Títulos» (el botón de la claqueta; es con la que se abre el módulo): una tarjeta por película o serie, con su título y, en la insignia, sus episodios o lo que dura; al pasar el ratón, el año, el tipo, sus versiones o partes y la duración. Doble clic o Intro entra en ella (los episodios, «S01E01 · Pilot»), y Esc vuelve; una película de un solo archivo se abre en la vista individual (08/12/2026).
 - Las tarjetas de las películas y series de la biblioteca Vídeos muestran su título, con el episodio, la parte o la versión detrás («Lucky · S01E01», «El Padrino 1 · 4K HDR»), en lugar del nombre del archivo; si no cabe, nunca se corta el episodio. Al pasar el ratón, el título con el año y el nombre del archivo (08/12/2026).
 - En el menú de las tarjetas (clic derecho), «Tipo de vídeo», para las películas, series y demás vídeos de la biblioteca Vídeos: Película, Serie, Documental, Evento deportivo u Otro (el actual, marcado). Se cambia también en muchos a la vez, y en un episodio cambia toda su serie (08/12/2026).
 - Los vídeos tienen miniatura, en Imágenes y en Vídeos: un fotograma del propio vídeo (los verticales, de pie, y los HDR, con su color), que también se ve en grande en la vista individual. En Vídeos, hasta que la película tenga cartel. Hace falta `ffmpeg` en la carpeta `tools/ffmpeg`; sin él, cada vídeo avisa de cómo instalarlo (07/12/2026).
@@ -16,6 +17,7 @@
 
 ### Cambiado
 
+- Al entrar en un álbum de la vista «Álbumes», queda seleccionada la primera canción que se ve (antes, la primera pista, aunque el orden fuera otro) (08/12/2026).
 - Los avisos de las carátulas y el texto emergente de la duración (en la sección «Audio» del inspector) escriben el número de canciones con el punto de los miles, como el resto de la aplicación: «¿Asignar esta carátula a 1.204 canciones?», «Suma de las 1.204 canciones» (antes, «1204») (05/12/2026).
 - Las miniaturas se generan más deprisa en los equipos con más de 8 núcleos (en uno de 16, casi el doble de rápido) (04/12/2026).
 - «Cancelar» en «Leyendo metadatos» responde al momento (antes esperaba a que terminara el grupo de archivos que se estaba leyendo y, si un archivo bloqueaba la lectura, hasta 2 minutos) (04/12/2026).
