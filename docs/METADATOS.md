@@ -144,6 +144,18 @@ Los datos técnicos y la carátula los da mutagen en todos los formatos (`core/a
 
 ³ No, de momento: son datos del archivo (V15). Qué se edita y cómo, con `VID 6.2` ([MOD_VIDEO.md](MOD_VIDEO.md)). Se verán en la sección «Técnico» del inspector (`VID 3.1`), se filtrarán con `VID 3.3` y estarán en la ficha (`VID 8.1`).
 
+**La obra** (`VID 2.2a`, 08/12/2026): al enlazar cada vídeo de Vídeos con su obra (`core/catalog/video_works.py`, [MOD_VIDEO.md](MOD_VIDEO.md) §10.1), del nombre del archivo y de sus carpetas (`core/video/name_parser.py`). Se lee una sola vez: renombrado o movido, el archivo sigue en su obra.
+
+| Dato | Dónde se guarda | De dónde sale | Dónde se ve | ¿Se cambia? |
+|---|---|---|---|---|
+| Título de la obra | `video_works.title` | El nombre (en un episodio, el de la serie, de su carpeta) | El diagnóstico (`python -m core.catalog.video_works catalogo.db`); la tarjeta, `VID 3.4`; la ficha, `VID 3.1` | ⁴ |
+| Año de la obra | `video_works.year` | El nombre, entre paréntesis o corchetes (o en los nombres con puntos) | Ídem | ⁴ |
+| Tipo | `video_works.kind` (`movie`, `series`) | Con episodios, serie; si no, película (V16) | Ídem | ⁴ (`VID 2.3`) |
+| Temporada, episodios y título del episodio | `video_details.season_number`, `episode_number`, `episode_end` (el último, si son varios) y `episode_title` | El nombre (`S01E02`, `1x02`) | Ídem | ⁴ |
+| Parte y versión | `video_details.part_number` y `edition` | El nombre («CD1», « - 4K HDR») | Ídem | ⁴ |
+
+⁴ Aún no: se editarán en «Ficha» (`VID 6`) y se descargarán (`VID 7`); lo editado se guardará en el `.arca.json`.
+
 ## Imagen: cómo se lee
 
 **Prioridad entre fuentes** (la recomendación del Metadata Working Group, la que sigue Lightroom). Es el **orden de las etiquetas en cada línea** de `image/fields.py`:

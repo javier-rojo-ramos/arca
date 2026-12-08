@@ -23,7 +23,7 @@ Una línea por categoría: lo último hecho y lo siguiente. El detalle, en cada 
 - **CATÁLOGO**: hechas `CAT 3` a `CAT 5` y casi toda `CAT 6` (19 y 20/11/2026), y el resumen de `CAT 7` (01/12/2026). Quedan `CAT 4.5` (mover entre discos) y `4.6` (renombrado múltiple); en espera, `CAT 6.4`; aparcado, el mantenimiento de `CAT 7` (el autor lo planificará).
 - **IMAGEN**: nada en marcha (`IMG 2`, terminada el 21/11/2026); quedan `IMG 1` (con `GEN 16`) e `IMG 3`.
 - **MÚSICA**: hechas `MUS 1`, `2`, `6` y `9`, y lo principal de `3`, `4`, `5` y `7` (del 25 al 29/11/2026). Lo siguiente, por decidir con el autor (lo más grande que queda, `MUS 8`, las herramientas por lotes).
-- **VÍDEO**: el módulo muestra su biblioteca, con la barra de Tracks (15/11/2026). Plan cerrado con el autor el 07/12/2026: [MOD_VIDEO.md](MOD_VIDEO.md) es la guía para desarrollarlo (el orden y, en cada paso, lo que hay que decidir antes y su aceptación, en su parte II). En curso, el hito 1 (películas, sin internet): hecho y verificado `VID 4.1` (el fotograma de los vídeos, 07/12/2026); hecho y verificado `VID 1.1` (los datos técnicos, con `ffprobe`, 08/12/2026); hechos `VID 1.2` (leer el nombre) y `VID 2.1` (el esquema de las obras, migración 9), 08/12/2026, falta verificarlos; siguiente, `VID 2.2`.
+- **VÍDEO**: el módulo muestra su biblioteca, con la barra de Tracks (15/11/2026). Plan cerrado con el autor el 07/12/2026: [MOD_VIDEO.md](MOD_VIDEO.md) es la guía para desarrollarlo (el orden y, en cada paso, lo que hay que decidir antes y su aceptación, en su parte II). En curso, el hito 1 (películas, sin internet): hecho y verificado `VID 4.1` (el fotograma de los vídeos, 07/12/2026); hecho y verificado `VID 1.1` (los datos técnicos, con `ffprobe`, 08/12/2026); hechos `VID 1.2` (leer el nombre), `VID 2.1` (el esquema de las obras, migración 9) y `VID 2.2a` (crear las obras y enlazar los archivos), 08/12/2026, falta verificarlos; siguiente, `VID 2.2b`.
 - **EBOOKS**: definido ([MOD_EBOOKS.md](MOD_EBOOKS.md)); el módulo aún no existe. Lo primero, `EBK 1`; antes de `EBK 2`, una carpeta de prueba con libros reales.
 - **TRACKS**: terminadas las fases 4 y 5 (verificadas el 22/11/2026) y, en el mapa, `GEN 8.4` (buscar un lugar, 23/11/2026). Lo siguiente, `TRK 6` (edición), empezando por `TRK 6.1`.
 
@@ -283,6 +283,8 @@ Definido con el autor el 16/11/2026 y perfilándose desde el 06/12/2026. La arqu
 
 - ~~**VID 2.1** El esquema~~: hecho el 08/12/2026 (migración 9; [MOD_VIDEO.md](MOD_VIDEO.md) §4, V24); falta verificarlo.
 - **VID 2.2** Crear las obras y enlazar los archivos, por el nombre y la carpeta; una obra que se queda sin archivos se borra (V21).
+  - ~~**VID 2.2a** Las obras~~: hecho el 08/12/2026 (`core/catalog/video_works.py`; [MOD_VIDEO.md](MOD_VIDEO.md) §10.1, V25); falta verificarlo.
+  - **VID 2.2b** Al momento: borrar la obra sin archivos al terminar cada operación que quita archivos (`media_removal.py`, `missing_items.py` y `folder_removal.py`) y enlazar o soltar los archivos tras cambiar la biblioteca a mano (`set_library`).
 - **VID 2.3** El tipo de obra (película, serie, documental, evento deportivo, otro): dice qué es, no si tiene episodios (V16); se cambia a mano, también en muchas a la vez.
 
 ### Fase VID 3 — Verlas

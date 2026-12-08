@@ -60,16 +60,14 @@ from core.catalog.availability import AvailabilityCheck, check_availability
 from core.catalog.catalog_builder import CatalogBuilder, CatalogError
 from core.catalog.catalog_opener import is_same_catalog, open_catalog
 from core.catalog.grid_source import ALL_ITEMS, SourceKind
-from core.catalog.libraries import (
-    classify_pending_videos,
-    set_library,
-)
+from core.catalog.libraries import set_library
 from core.catalog.media_queries import (
     clear_quick_selection,
     set_quick_selection,
     update_user_field,
 )
 from core.catalog.storage_locations import refresh_location_status
+from core.catalog.video_works import VideosRefreshed, classify_and_link_videos
 from core.database.db_manager import CatalogDatabaseManager
 
 # UI generada, helpers, mixins
@@ -649,16 +647,23 @@ class MainWindowController(QMainWindow, Ui_MainWindow, WindowSnapMixin):
         if self.inspector is not None:
             self.inspector.refresh()  # la fila «Biblioteca» de lo seleccionado
 
-    def _on_videos_classified(self, count: int, *, reload_always: bool = False) -> None:
-        """Se han clasificado vídeos sin biblioteca (al abrir, o tras leer metadatos).
+    def _on_videos_classified(
+        self, result: VideosRefreshed, *, reload_always: bool = False
+    ) -> None:
+        """Se han clasificado vídeos sin biblioteca y puesto al día las obras de Vídeos (al
+        abrir, o tras leer metadatos).
 
         Args:
-            count: Vídeos clasificados.
+            result: Lo hecho ('classify_and_link_videos'): los vídeos clasificados y las obras.
             reload_always: True tras leer metadatos (la cuadrícula se recarga siempre, para
-                mostrar lo leído); si no, solo se recarga si se ha clasificado alguno.
+                mostrar lo leído); si no, solo se recarga si se ha clasificado alguno (las
+                obras aún no se ven en la cuadrícula: VID 3.4).
         """
         if self.db is None:
             return  # el catálogo se cerró mientras tanto
+        if result.works:
+            logger.info(f"Obras de Vídeo: {result.works.summary()}")
+        count = result.classified
         if count:
             logger.info(f"Vídeos clasificados automáticamente: {count}")
         if count or reload_always:
@@ -1219,12 +1224,13 @@ class MainWindowController(QMainWindow, Ui_MainWindow, WindowSnapMixin):
             ),
         )
         # Vídeos que siguen sin clasificar (p. ej. catalogados antes de existir la detección):
-        # se clasifican los que lo digan su nombre o sus metadatos ya leídos, sin reescanear
+        # se clasifican los que lo digan su nombre o sus metadatos ya leídos, sin reescanear; y
+        # después, los de Vídeos sin obra se enlazan con la suya (VID 2.2)
         self.db.execute_async(
-            classify_pending_videos,
+            classify_and_link_videos,
             on_result=self._on_videos_classified,
             on_error=lambda error: logger.warning(
-                f"No se pudieron clasificar los vídeos pendientes: {error}"
+                f"No se pudieron clasificar los vídeos pendientes ni enlazar sus obras: {error}"
             ),
         )
         # A partir de aquí, se comprueba cada pocos segundos (discos y tarjetas visibles)
@@ -1368,15 +1374,16 @@ class MainWindowController(QMainWindow, Ui_MainWindow, WindowSnapMixin):
 
         Valoración, marca y color pueden haberse rellenado desde el XMP de los archivos.
         Antes, los vídeos que siguen sin biblioteca se clasifican con los metadatos recién
-        leídos (cámara, GPS, duración): así la cuadrícula se recarga una sola vez, ya con todo.
+        leídos (cámara, GPS, duración) y los de Vídeos sin obra se enlazan con la suya (un
+        episodio nuevo, con su serie): así la cuadrícula se recarga una sola vez, ya con todo.
         """
         if self.db is None:
             return
         self.db.execute_async(
-            classify_pending_videos,
-            on_result=lambda count: self._on_videos_classified(count, reload_always=True),
+            classify_and_link_videos,
+            on_result=lambda result: self._on_videos_classified(result, reload_always=True),
             on_error=lambda error: (
-                logger.warning(f"No se pudieron clasificar los vídeos: {error}"),
+                logger.warning(f"No se clasificaron los vídeos ni sus obras: {error}"),
                 self.mosaico_model.reload(),
             ),
         )
