@@ -337,6 +337,7 @@ core/
   video/                             ── Películas y series (sin Qt ni base de datos; docs/MOD_VIDEO.md) ──
     ffmpeg_runner.py                   FFmpegRunner: busca ffmpeg y ffprobe (FFMPEG_DIR, tools/ffmpeg y, fuera de Windows, el PATH) y los lanza con su ruta completa y un plazo: probe -> VideoProbe (duración, tamaño, proporción del píxel, giro, si es HDR) y extract_frame (un fotograma en PPM: girado, con píxeles cuadrados, reducido y, si es HDR, con el ajuste de tono); para los datos técnicos, probe_streams (el contenedor y todas las pistas, en JSON) y first_frame_side_data (los datos del primer fotograma: HDR10+)
     languages.py                       normalize_language: el idioma de una pista, con dos letras (ISO 639-1: 'spa' -> 'es'; 'und' -> None)
+    name_parser.py                     parse_video_path -> VideoName: lo que dice el nombre de un vídeo y el de sus carpetas (título, año, temporada, episodios, título del episodio, parte y versión), con las reglas como datos (VID 1.2; lo usará VID 2.2)
 tools/exiftool/                      ExifTool (no se versiona; ver tools/exiftool/LEEME.txt)
 tools/ffmpeg/                        ffmpeg y ffprobe (no se versionan; hoy, la compilación «full» de gyan.dev)
 scripts/build_ui.py                  Compila ui/*.ui con pyside6-uic y resources/recursos.qrc con pyside6-rcc (genera resources/recursos_rc.py)

@@ -123,6 +123,8 @@ python -m core.thumbnails.sources.video_frame_source          (el fotograma: el 
 # core.video
 python -m core.video.ffmpeg_runner                            (la salida de ffprobe, los filtros, dónde se buscan; con ffmpeg, vídeos de prueba creados con él: tamaño, HDR, píxeles de la tele, girado, más allá del final, dañado y plazo, y las pistas de un MKV con audio y subtítulos forzados; sin él, solo lo demás)
 python -m core.video.languages                                (los códigos de idioma: dos y tres letras, IETF, sin idioma y desconocidos)
+python -m core.video.name_parser                              (nombres de la colección del autor y de las convenciones habituales: películas, versiones, partes, descargas y episodios)
+python -m core.video.name_parser carpeta                      (diagnóstico: lo que se lee del nombre de cada vídeo de la carpeta; solo los nombres, no abre los archivos)
 
 # core.maps
 python -m core.maps.tile_layers                                (capas del mapa: claves, direcciones, teselas válidas; sin red)
