@@ -10,7 +10,9 @@ Contenido de una tarjeta, de arriba abajo:
       alineada a la derecha (encima del recuadro de la marca), su extensión. En un vídeo
       con obra, el título de su obra («Lucky · S01E01»; 'ROLE_IS_TITLE', VID 3.4): sin
       extensión, recortado por el final (por el medio podría tapar el «S01E01») y con
-      su texto emergente (el título con el año y el nombre del archivo).
+      su texto emergente (el título con el año y el nombre del archivo). El episodio
+      no se recorta nunca ('ROLE_TITLE_KEEP'): primero, el título del episodio; si no
+      basta, el nombre de la serie («Fernando Alonso -… · S01E01»; VID 3.4c).
     - Las estrellas (solo si hay 1 o más; al pasar el ratón se ven las vacías) y, a la
       derecha, el recuadro de la marca (como en Lightroom):
           marcada    -> recuadro blanco
@@ -77,6 +79,8 @@ las seleccionadas (el valor nuevo se decide con la tarjeta pulsada). Si no está
 seleccionada, solo cambia ella. La chincheta no cambia nada: solo avisa. Con Ctrl, Alt o
 Meta, el clic solo selecciona (como en cualquier otro punto de la tarjeta).
 
+2.26.0 El episodio de un título no se recorta nunca ('ROLE_TITLE_KEEP', '_elide_title'):
+       con una serie de nombre largo, cortar por el final lo tapaba (VID 3.4c).
 2.25.0 La tarjeta de un vídeo con obra ('ROLE_IS_TITLE'): el título de su obra, sin
        extensión, recortado por el final y con su texto emergente; en la compacta, ese
        mismo texto emergente (VID 3.4b).
@@ -138,7 +142,7 @@ Meta, el clic solo selecciona (como en cualquier otro punto de la tarjeta).
       disponible pasa a la esquina superior izquierda.
 """
 
-__version__ = "2.25.0"
+__version__ = "2.26.0"
 __all__ = ["ThumbnailsDelegate"]
 
 # Librerías estándar
@@ -147,7 +151,7 @@ from typing import ClassVar
 
 # Librerías de terceros (Qt)
 from qtpy.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, Signal
-from qtpy.QtGui import QColor, QPainter, QPen, QPixmap
+from qtpy.QtGui import QColor, QFontMetrics, QPainter, QPen, QPixmap
 from qtpy.QtWidgets import QStyle, QStyledItemDelegate, QToolTip
 
 # Módulos del proyecto
@@ -171,6 +175,7 @@ from ui_helpers.models.media_roles import (
     ROLE_QUICK_SELECTION,
     ROLE_RATING,
     ROLE_THUMBNAIL_STATUS,
+    ROLE_TITLE_KEEP,
     ROLE_TRACK_OUTLINE,
 )
 
@@ -459,6 +464,28 @@ class ThumbnailsDelegate(QStyledItemDelegate):
         return (base, extension[1:].upper()) if extension else (file_name, "")
 
     @staticmethod
+    def _elide_title(
+        metrics: QFontMetrics, text: str, keep: tuple[int, int] | None, width: int
+    ) -> str:
+        """Un título recortado por el final, sin cortar nunca lo de 'keep' (el episodio,
+        « · S01E01»): primero se recorta lo de detrás (el título del episodio) y, si no
+        basta, lo de delante (el nombre de la serie): «Fernando Alonso -… · S01E01»."""
+        right = Qt.TextElideMode.ElideRight
+        if keep is None or metrics.horizontalAdvance(text) <= width:
+            return metrics.elidedText(text, right, width)
+        start, end = keep
+        # Cabe hasta el episodio: se recorta solo lo de detrás (Qt quita por el final)
+        if metrics.horizontalAdvance(text[:end] + "…") <= width:
+            return metrics.elidedText(text, right, width)
+        # No cabe: lo de detrás fuera, y la serie, en el sitio que deja el episodio
+        code = text[start:end]
+        room = max(0, width - metrics.horizontalAdvance(code))
+        head = metrics.elidedText(text[:start], right, room)
+        if not head:
+            code = code.lstrip(" ·")  # sin la serie, sin su separador
+        return metrics.elidedText(head + code, right, width)  # una tarjeta diminuta
+
+    @staticmethod
     def _flag_of(index) -> int:
         """Marca del elemento: -1 rechazada, 0 sin marca, 1 marcada."""
         flag = index.data(ROLE_FLAG)
@@ -614,8 +641,11 @@ class ThumbnailsDelegate(QStyledItemDelegate):
         if extension:
             name_width = max(0, ext_right - ext_width - self.EXT_GAP - text_rect.left())
 
-        elide = Qt.TextElideMode.ElideRight if is_title else Qt.TextElideMode.ElideMiddle
-        elided = metrics.elidedText(base_name, elide, name_width)
+        if is_title:
+            keep = index.data(ROLE_TITLE_KEEP)
+            elided = self._elide_title(metrics, base_name, keep, name_width)
+        else:
+            elided = metrics.elidedText(base_name, Qt.TextElideMode.ElideMiddle, name_width)
         painter.drawText(
             QRect(text_rect.left(), text_rect.top(), name_width, text_rect.height()),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,

@@ -285,7 +285,7 @@ Definido con el autor el 16/11/2026 y perfilándose desde el 06/12/2026. La arqu
 - **VID 3.1** Secciones «Ficha» y «Técnico» del inspector, de solo lectura.
 - **VID 3.2** Orden propio: título y año de la obra, duración, resolución.
 - **VID 3.3** Campos del grupo «Vídeo» en filtros y colecciones inteligentes; la barra de filtros separa los campos con «; » (los países y las productoras; también el género y el artista de Música: V24).
-- ~~**VID 3.4** La tarjeta con el título de la obra~~: hecho el 08/12/2026 (`ui_helpers/models/video_cards.py`; [MOD_VIDEO.md](MOD_VIDEO.md) §10.2, V27): `3.4a` (las filas de la cuadrícula traen su obra), verificado; `3.4b` (los textos: «Lucky · S01E01», «El Padrino 1 · 4K HDR»...), falta verificarlo.
+- ~~**VID 3.4** La tarjeta con el título de la obra~~: hecho el 08/12/2026 (`ui_helpers/models/video_cards.py`; [MOD_VIDEO.md](MOD_VIDEO.md) §10.2, V27): `3.4a` (las filas de la cuadrícula traen su obra), verificado; `3.4b` (los textos: «Lucky · S01E01», «El Padrino 1 · 4K HDR»...) y `3.4c` (el episodio, sin recortar), falta verificarlos.
 - **VID 3.5** La vista de obras (idea del autor, 08/12/2026; [MOD_VIDEO.md](MOD_VIDEO.md) §10.2, V28): una tarjeta por obra, como «Álbumes» en Música; doble clic, sus archivos; sobre la tarjeta agrupada común (`GEN 17`).
 
 ### Fase VID 4 — Miniaturas

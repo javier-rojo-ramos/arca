@@ -8,6 +8,8 @@ textos. Lo usa el modelo de la cuadrícula ('MediaGridModel'), en todos los mód
                         «El Faro», «El Padrino 1 · 4K HDR», «Ben-Hur · Parte 1»,
                         «Lucky · S01E01», «Breaking Bad · S01E01 · Pilot»,
                         «Alonso · S01E04-E05»
+    episode_span(row)   dónde está el episodio en ese texto («Lucky · S01E01»: (5, 14),
+                        « · S01E01»): lo que el delegado no recorta nunca
     card_tooltip(row)   el texto emergente, en dos líneas: el título completo, con el año si
                         lo tiene, y el nombre del archivo:
                         «El Faro (2020)» / «El Faro (2020) [BluRay RIP].avi»
@@ -19,16 +21,20 @@ Decidido por el autor el 08/12/2026 (docs/MOD_VIDEO.md §10.2, V27): sin el año
 tarjeta (está en el texto emergente); la versión sin nombre (el archivo sin marca de una obra
 que tiene varios), solo con el título; un episodio, con el nombre de su serie delante, porque
 suelto no se sabe de qué es. Dentro de su serie, sin él: llegará con la vista de obras
-(VID 3.5). El delegado lo recorta por el final y sin la extensión ('ROLE_IS_TITLE').
+(VID 3.5). El delegado lo recorta por el final y sin la extensión ('ROLE_IS_TITLE'), sin
+cortar nunca el episodio ('ROLE_TITLE_KEEP'): con la serie delante, cortar por el final
+lo tapaba («Fernando Alonso - Alonso · …»; visto por el autor el 08/12/2026).
 
+1.1.0 'episode_span': dónde está el episodio en el texto de la tarjeta, para no
+      recortarlo (VID 3.4c).
 1.0.0 Primera versión (08/12/2026; docs/MOD_VIDEO.md, paso VID 3.4b).
 
 Prueba rápida (desde la raíz del proyecto):
     python -m ui_helpers.models.video_cards
 """
 
-__version__ = "1.0.0"
-__all__ = ["card_name", "card_tooltip"]
+__version__ = "1.1.0"
+__all__ = ["card_name", "card_tooltip", "episode_span"]
 
 # Librerías estándar
 from collections.abc import Mapping
@@ -46,7 +52,20 @@ def card_name(row: Mapping[str, Any]) -> str | None:
     """El texto de la tarjeta: el título de la obra y, detrás, lo que distingue al archivo
     (el episodio, la parte, la versión); None si el vídeo no tiene obra."""
     work = _work_of(row)
-    return _compose(work, work.title) if work is not None else None
+    return "".join(_parts(work, work.title)) if work is not None else None
+
+
+def episode_span(row: Mapping[str, Any]) -> tuple[int, int] | None:
+    """Dónde está el episodio en el texto de la tarjeta ('card_name'): del separador de
+    delante al final del código («Lucky · S01E01»: (5, 14), « · S01E01»). El delegado
+    no lo recorta nunca: primero recorta lo de detrás (el título del episodio) y, si no
+    basta, lo de delante (el nombre de la serie). None si no es un episodio o no tiene
+    obra."""
+    work = _work_of(row)
+    if work is None:
+        return None
+    title, code, _rest = _parts(work, work.title)
+    return (len(title), len(title) + len(code)) if code else None
 
 
 def card_tooltip(row: Mapping[str, Any]) -> str | None:
@@ -58,7 +77,7 @@ def card_tooltip(row: Mapping[str, Any]) -> str | None:
         return None
     title = work.title if work.year is None else f"{work.title} ({work.year})"
     file_name = row.get("file_name")
-    full = _compose(work, title)
+    full = "".join(_parts(work, title))
     return f"{full}\n{file_name}" if file_name else full
 
 
@@ -68,18 +87,21 @@ def _work_of(row: Mapping[str, Any]) -> FileWork | None:
     return work if work is not None and work.title else None
 
 
-def _compose(work: FileWork, title: str) -> str:
-    """El título y, detrás, el episodio (con su título), la parte y la versión."""
-    parts = [title]
+def _parts(work: FileWork, title: str) -> tuple[str, str, str]:
+    """El texto de la tarjeta, en tres trozos que, juntos, lo forman: el título; el
+    episodio con su separador delante (« · S01E01»; vacío si no es un episodio), y lo de
+    detrás (el título del episodio, la parte y la versión, cada uno con su separador)."""
+    code = ""
+    rest = []
     if work.season is not None and work.episode is not None:
-        parts.append(_episode_code(work))
+        code = _SEPARATOR + _episode_code(work)
         if work.episode_title:
-            parts.append(work.episode_title)
+            rest.append(work.episode_title)
     if work.part is not None:
-        parts.append(_PART_TEXT.format(work.part))
+        rest.append(_PART_TEXT.format(work.part))
     if work.edition:
-        parts.append(work.edition)
-    return _SEPARATOR.join(parts)
+        rest.append(work.edition)
+    return title, code, "".join(_SEPARATOR + part for part in rest)
 
 
 def _episode_code(work: FileWork) -> str:
@@ -125,8 +147,15 @@ if __name__ == "__main__":
     assert card_tooltip(row("Breaking_Bad_1x01_Pilot.mkv", pilot)) == (
         "Breaking Bad (2008) · S01E01 · Pilot\nBreaking_Bad_1x01_Pilot.mkv"
     )
+    # Dónde está el episodio (lo que no se recorta): del separador al final del código
+    assert episode_span(lucky) == (5, 14) and card_name(lucky)[5:14] == " · S01E01"
+    titled = row("Breaking_Bad_1x01_Pilot.mkv", pilot)
+    assert card_name(titled)[slice(*episode_span(titled))] == " · S01E01"
+    assert episode_span(faro) is None and episode_span(uhd) is None
+    assert episode_span(row("IMG_0001.mp4", None)) is None
     double = row("Alonso 1x04-05.mkv", FileWork(6, SERIES, "Alonso", None, 1, 4, 5))
     assert card_name(double) == "Alonso · S01E04-E05", card_name(double)
+    assert card_name(double)[slice(*episode_span(double))] == " · S01E04-E05"
     same = row("a.mkv", FileWork(6, SERIES, "Alonso", None, 1, 4, 4))
     assert card_name(same) == "Alonso · S01E04", card_name(same)
     special = row("a.mkv", FileWork(6, SERIES, "Alonso", None, 0, 1))

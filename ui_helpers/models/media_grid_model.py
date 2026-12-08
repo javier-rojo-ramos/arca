@@ -33,6 +33,8 @@ Sustituye al 'QStandardItemModel' del prototipo. Qué hace:
 Reglas de hilos: todo lo de este módulo se usa desde el hilo principal, salvo
 '_LoadTask.run', que solo lee un archivo y devuelve una QImage por señal.
 
+1.22.0 'ROLE_TITLE_KEEP': dónde está el episodio en el título, para no recortarlo
+       ('video_cards.episode_span'; VID 3.4c).
 1.21.0 La tarjeta de un vídeo con obra, con el título de su obra y su texto emergente
        ('video_cards.py', 'ROLE_IS_TITLE'); 'set_work_values' la repinta (VID 3.4b).
 1.20.0 Las filas traen la obra de cada vídeo ('work', un 'FileWork') en lugar de su tipo
@@ -85,7 +87,7 @@ Reglas de hilos: todo lo de este módulo se usa desde el hilo principal, salvo
       lateral del catálogo decide qué filas se cargan.
 """
 
-__version__ = "1.21.0"
+__version__ = "1.22.0"
 __all__ = ["QUICK_SELECTION_FIELD", "MediaGridModel"]
 
 # Librerías estándar
@@ -146,6 +148,7 @@ from ui_helpers.models.media_roles import (
     ROLE_QUICK_SELECTION,
     ROLE_RATING,
     ROLE_THUMBNAIL_STATUS,
+    ROLE_TITLE_KEEP,
     ROLE_TRACK_OUTLINE,
 )
 
@@ -593,7 +596,7 @@ class MediaGridModel(QAbstractListModel):
             if row is not None and self._rows[row].get("work") != work:
                 self._rows[row]["work"] = work
                 rows.append(row)
-        roles = [_DISPLAY, _TOOLTIP, ROLE_IS_TITLE]
+        roles = [_DISPLAY, _TOOLTIP, ROLE_IS_TITLE, ROLE_TITLE_KEEP]
         if len(rows) > 200:
             self._notify_all(roles)
         else:
@@ -729,6 +732,8 @@ class MediaGridModel(QAbstractListModel):
             return album_cards.card_label(row) if grouped else None
         if role == ROLE_IS_TITLE:
             return not grouped and video_cards.card_name(row) is not None
+        if role == ROLE_TITLE_KEEP:
+            return None if grouped else video_cards.episode_span(row)
         if role == _TOOLTIP:
             return album_cards.card_tooltip(row) if grouped else video_cards.card_tooltip(row)
         if role == _DECORATION:

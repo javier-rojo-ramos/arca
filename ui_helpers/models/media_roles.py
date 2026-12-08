@@ -6,6 +6,7 @@ de estos roles, de modo que ninguno de los dos necesita conocer al otro.
 Los dos primeros ('ROLE_RATING' y 'ROLE_FLAGGED') mantienen los valores que tenían en el
 prototipo ('core/workers/thumbnail_worker.py').
 
+1.8.0 'ROLE_TITLE_KEEP': lo que no se recorta de un título (el episodio; VID 3.4c).
 1.7.0 'ROLE_IS_TITLE': el nombre de la tarjeta es un título (el de la obra de un vídeo),
       no el nombre de un archivo (VID 3.4).
 1.6.0 'ROLE_GROUP_LABEL': la tarjeta de un grupo (un álbum: «13 canciones»; MUS 5.3).
@@ -13,7 +14,7 @@ prototipo ('core/workers/thumbnail_worker.py').
 1.4.0 'ROLE_HAS_LOCATION': si el elemento tiene coordenadas (la chincheta de la tira del mapa).
 """
 
-__version__ = "1.7.0"
+__version__ = "1.8.0"
 __all__ = [
     "ROLE_AVAILABILITY",
     "ROLE_COLOR_LABEL",
@@ -29,6 +30,7 @@ __all__ = [
     "ROLE_QUICK_SELECTION",
     "ROLE_RATING",
     "ROLE_THUMBNAIL_STATUS",
+    "ROLE_TITLE_KEEP",
     "ROLE_TRACK_OUTLINE",
 ]
 
@@ -69,3 +71,7 @@ ROLE_GROUP_LABEL = _USER + 14
 # de la obra de un vídeo («Lucky · S01E01»; 'video_cards.py', VID 3.4). Se dibuja sin
 # extensión y recortado por el final, y lleva texto emergente ('ToolTipRole')
 ROLE_IS_TITLE = _USER + 15
+# (int, int) o None: lo que el delegado no recorta nunca de un título ('ROLE_IS_TITLE'):
+# el episodio, con su separador delante (« · S01E01»; 'video_cards.episode_span',
+# VID 3.4c), como posiciones de inicio y fin en el texto ('DisplayRole')
+ROLE_TITLE_KEEP = _USER + 16
