@@ -58,7 +58,8 @@ inspector actúan sobre él sin cambios.
 
 Al recargar la lista, siempre queda un archivo actual si hay alguno (decidido por el autor
 el 12/11/2026, como Lightroom), en la cuadrícula y en la vista individual:
-    - recién elegido en una barra ('source_chosen'): el primero;
+    - recién elegido en una barra ('source_chosen') o al entrar en un grupo (una obra, un
+      álbum): el primero que se ve;
     - el mismo origen (otro orden, otro filtro, archivos quitados, metadatos leídos...): en
       la cuadrícula, lo seleccionado que siga en la lista; si no queda nada, el archivo
       actual de antes, el que recuerda el módulo o, si tampoco están, el que ocupa su
@@ -79,6 +80,10 @@ Uso (en el controlador principal, que solo lo crea):
         map_page=pagina_del_mapa, parent=window,
     )
 
+1.10.4 Al entrar en un grupo, la primera tarjeta que se ve queda seleccionada, como al
+       elegir otra fila de la barra. Antes, el archivo que recordaba el módulo: el
+       primero del grupo en su orden, que dentro puede no ser el primero (en una obra,
+       la versión sin marca, detrás de la 4K por nombre; visto por el autor, VID 3.5b).
 1.10.3 Las vistas que agrupan, sin escribir «Álbumes» a mano: cualquiera con
        'CenterView.grouping' ('_is_grouped'), y al salir de un grupo, la vista desde la
        que se entró. Nada cambia: prepara la vista de obras de Vídeo (VID 3.5a).
@@ -114,7 +119,7 @@ Uso (en el controlador principal, que solo lo crea):
 1.0.0 Primera versión (paso A.1, subpaso 3): botones, páginas y deslizador.
 """
 
-__version__ = "1.10.3"
+__version__ = "1.10.4"
 __all__ = ["CenterViewController"]
 
 # Librerías estándar
@@ -314,6 +319,10 @@ class CenterViewController(QObject):
         ids = self._media_ids([target])
         first_id = ids[0] if ids else None
         self._group_back = (module.key, self._shown, self._model.source, source, first_id)
+        # Al cargar, la primera tarjeta que se ve, como al elegir otra fila de la barra: el
+        # archivo que recuerda el módulo es el primero del grupo en SU orden (en una obra,
+        # la versión sin marca), y dentro van en el del desplegable
+        self._select_first = True
         self._host.show_source_in_view(source, CenterView.GRID)
         return True
 
