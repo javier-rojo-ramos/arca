@@ -68,6 +68,7 @@ from core.catalog.media_queries import (
 )
 from core.catalog.storage_locations import refresh_location_status
 from core.catalog.video_works import (
+    LibraryChange,
     VideosRefreshed,
     classify_and_link_videos,
     set_library_and_link,
@@ -628,27 +629,28 @@ class MainWindowController(QMainWindow, Ui_MainWindow, WindowSnapMixin):
             on_error=self._on_grid_save_error,
         )
 
-    def _on_library_changed(
-        self, changes: dict[int, tuple[str | None, int]], library: str | None
-    ) -> None:
+    def _on_library_changed(self, changes: LibraryChange, library: str | None) -> None:
         """La biblioteca ya está guardada: se informa y se actualiza lo que se ve.
 
-        Las tarjetas cargadas reciben su biblioteca nueva (para que el submenú marque la
-        correcta). Si la cuadrícula muestra una colección inteligente (p. ej. «Sin
-        clasificar», o una con la regla «Biblioteca»), se vuelve a leer para que salgan o
-        entren los vídeos; si muestra otra cosa (una carpeta...), solo cambian los
-        contadores.
+        Las tarjetas cargadas reciben su biblioteca nueva y el tipo de su obra, que también
+        cambia (para que los submenús «Biblioteca» y «Tipo de vídeo» acierten sin recargar).
+        Si la cuadrícula muestra una colección inteligente (p. ej. «Sin clasificar», o una con
+        la regla «Biblioteca»), se vuelve a leer para que salgan o entren los vídeos; si
+        muestra otra cosa (una carpeta...), solo cambian los contadores.
 
         Args:
-            changes: Lo que ha cambiado ('id' -> (biblioteca, manual)), de
-                'set_library_and_link' (lo mismo que 'set_library').
+            changes: Lo que ha cambiado, de 'set_library_and_link': la biblioteca ('id' ->
+                (biblioteca, manual)) y el tipo de la obra de esos vídeos.
             library: Lo elegido en el menú (None = "Detectar automáticamente").
         """
-        count = len(changes)
+        if self.db is None:
+            return  # el catálogo se cerró mientras tanto
+        count = len(changes.libraries)
         if count == 0:
             message_bar(self, "No había nada que cambiar.", AppIcons.INFO)
             return
-        self.mosaico_model.set_library_values(changes)
+        self.mosaico_model.set_library_values(changes.libraries)
+        self.mosaico_model.set_work_kind_values(changes.work_kinds)
         if library is None:
             text = f"{count} vídeos vuelven a la detección automática."
         else:
@@ -670,8 +672,9 @@ class MainWindowController(QMainWindow, Ui_MainWindow, WindowSnapMixin):
         Args:
             result: Lo hecho ('classify_and_link_videos'): los vídeos clasificados y las obras.
             reload_always: True tras leer metadatos (la cuadrícula se recarga siempre, para
-                mostrar lo leído); si no, solo se recarga si se ha clasificado alguno (las
-                obras aún no se ven en la cuadrícula: VID 3.4).
+                mostrar lo leído); si no, solo se recarga si se ha clasificado alguno o han
+                cambiado las obras (las tarjetas traen el tipo de la suya: el menú «Tipo de
+                vídeo» lo mira).
         """
         if self.db is None:
             return  # el catálogo se cerró mientras tanto
@@ -680,7 +683,7 @@ class MainWindowController(QMainWindow, Ui_MainWindow, WindowSnapMixin):
         count = result.classified
         if count:
             logger.info(f"Vídeos clasificados automáticamente: {count}")
-        if count or reload_always:
+        if count or reload_always or result.works:
             self.mosaico_model.reload()
 
     def _on_quick_selection_cleared(self, count: int) -> None:

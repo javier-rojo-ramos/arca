@@ -30,6 +30,7 @@ Sustituye al 'QStandardItemModel' del prototipo. Qué hace:
 Reglas de hilos: todo lo de este módulo se usa desde el hilo principal, salvo
 '_LoadTask.run', que solo lee un archivo y devuelve una QImage por señal.
 
+1.19.1 'set_work_kind_values' admite None (sin obra: tras sacar un vídeo de Vídeos).
 1.19.0 'set_work_kind_values': el tipo de la obra de las tarjetas cargadas (no se pinta: lo
        usa el submenú «Tipo de vídeo», VID 2.3).
 1.18.2 La tarea que lee una miniatura, con 'full_image_loader.read_cache_image' (la misma
@@ -76,7 +77,7 @@ Reglas de hilos: todo lo de este módulo se usa desde el hilo principal, salvo
       lateral del catálogo decide qué filas se cargan.
 """
 
-__version__ = "1.19.0"
+__version__ = "1.19.1"
 __all__ = ["QUICK_SELECTION_FIELD", "MediaGridModel"]
 
 # Librerías estándar
@@ -565,14 +566,15 @@ class MediaGridModel(QAbstractListModel):
                 self._rows[row]["library"] = library
                 self._rows[row]["library_manual"] = manual
 
-    def set_work_kind_values(self, changes: dict[int, str]) -> None:
+    def set_work_kind_values(self, changes: dict[int, str | None]) -> None:
         """Actualiza el tipo de la obra de las tarjetas cargadas (tras cambiarlo en el catálogo).
 
         Como la biblioteca, no se pinta: solo se guarda para que el submenú «Tipo de vídeo»
-        marque el actual sin recargar la lista.
+        marque el actual (y solo salga con los vídeos que tienen obra) sin recargar la lista.
 
         Args:
-            changes: 'media_items.id' -> clave del tipo nuevo ('core/video/kinds.py').
+            changes: 'media_items.id' -> clave del tipo nuevo ('core/video/kinds.py'), o
+                None si ya no tiene obra (al cambiar la biblioteca).
         """
         for media_id, kind in changes.items():
             row = self._row_of_id.get(media_id)

@@ -54,7 +54,7 @@ columnas: el procesador solo actualiza las que devuelve él.
 Uso:
     result = classify_and_link_videos(conn)      # al abrir y tras leer los metadatos
     result.classified, result.works.summary()
-    changes = set_library_and_link(conn, ids, "image")   # menú «Biblioteca» (como 'set_library')
+    change = set_library_and_link(conn, ids, "image")    # menú «Biblioteca»: LibraryChange
     changes = set_work_kind(conn, ids, "documentary")    # menú «Tipo de vídeo»
     delete_orphan_works(conn)                    # tras quitar archivos del catálogo
     plan_links(pending, linked)                  # solo las reglas, sin base de datos
@@ -63,6 +63,9 @@ Diagnóstico (solo lee: los nombres de una carpeta o un catálogo, en solo lectu
     python -m core.catalog.video_works "D:\\VIDEOS"            # cómo se agruparían sus vídeos
     python -m core.catalog.video_works "...\\catalogo.db"      # las obras de un catálogo
 
+1.3.0 'set_library_and_link' devuelve un 'LibraryChange': lo de 'set_library' y el tipo de
+      la obra de esos vídeos (None = sin obra), para poner al día las tarjetas cargadas (el
+      menú «Tipo de vídeo» no se enteraba del cambio de biblioteca; 08/12/2026).
 1.2.0 'set_work_kind': el tipo, a mano, con su bit en 'edited_mask' ('EDITED_KIND'); los
       tipos, de 'core/video/kinds.py' (fuera 'KIND_MOVIE' y 'KIND_SERIES'); el diagnóstico,
       con el tipo en español (08/12/2026; paso VID 2.3).
@@ -74,9 +77,10 @@ Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.video_works
 """
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 __all__ = [
     "EDITED_KIND",
+    "LibraryChange",
     "LinkedFile",
     "PlannedWork",
     "VideoFile",
@@ -174,6 +178,16 @@ class WorksUpdate:
             f"{self.linked} archivos enlazados ({self.created} obras nuevas), "
             f"{self.unlinked} soltados, {self.deleted} obras borradas"
         )
+
+
+@dataclass(frozen=True, slots=True)
+class LibraryChange:
+    """Lo que ha hecho 'set_library_and_link': para poner al día las tarjetas cargadas."""
+
+    # Lo de 'set_library': 'id' -> (biblioteca nueva o None, 1 si es manual)
+    libraries: dict[int, tuple[str | None, int]]
+    # El tipo de la obra de esos mismos vídeos, ya puestas al día las obras (None = sin obra)
+    work_kinds: dict[int, str | None]
 
 
 @dataclass(frozen=True, slots=True)
@@ -424,7 +438,7 @@ def classify_and_link_videos(conn: sqlite3.Connection) -> VideosRefreshed:
 
 def set_library_and_link(
     conn: sqlite3.Connection, media_ids: Sequence[int], library: str | None
-) -> dict[int, tuple[str | None, int]]:
+) -> LibraryChange:
     """Cambia la biblioteca a mano ('set_library') y pone al día las obras en el momento.
 
     Un vídeo que sale de Vídeos se suelta de su obra (y la obra que se queda sin archivos se
@@ -432,14 +446,33 @@ def set_library_and_link(
     quizá no llegue. No hace 'commit'.
 
     Returns:
-        Lo mismo que 'set_library': 'id' -> (biblioteca nueva o None, 1 si es manual).
+        Lo que ha cambiado: la biblioteca (lo de 'set_library') y el tipo de la obra de esos
+        vídeos, que también cambia (entran en una obra o salen de ella): las tarjetas
+        cargadas lo necesitan para el menú «Tipo de vídeo».
     """
     changed = set_library(conn, media_ids, library)
-    if changed:
-        update = refresh_video_works(conn)
-        if update:
-            logger.info(f"Obras de Vídeo (biblioteca cambiada a mano): {update.summary()}")
-    return changed
+    if not changed:
+        return LibraryChange({}, {})
+    update = refresh_video_works(conn)
+    if update:
+        logger.info(f"Obras de Vídeo (biblioteca cambiada a mano): {update.summary()}")
+    return LibraryChange(changed, _work_kinds(conn, list(changed)))
+
+
+def _work_kinds(conn: sqlite3.Connection, media_ids: Sequence[int]) -> dict[int, str | None]:
+    """El tipo de la obra de cada uno de esos archivos (None = sin obra)."""
+    kinds: dict[int, str | None] = dict.fromkeys(media_ids)
+    for start in range(0, len(media_ids), _CHUNK):
+        chunk = media_ids[start : start + _CHUNK]
+        marks = ",".join("?" * len(chunk))
+        for media_id, kind in conn.execute(
+            f"""SELECT d.media_id, w.kind FROM video_details AS d
+                  JOIN video_works AS w ON w.id = d.work_id
+                 WHERE d.media_id IN ({marks})""",
+            chunk,
+        ):
+            kinds[media_id] = kind
+    return kinds
 
 
 def set_work_kind(
@@ -810,14 +843,19 @@ if __name__ == "__main__":
     print("Obras sin archivos: se borran, con sus créditos; las personas sin obras, también")
 
     # El menú «Biblioteca» (VID 2.2b): suelta o enlaza en el momento, sin esperar a leer los
-    # metadatos; devuelve lo mismo que 'set_library'
+    # metadatos; devuelve lo de 'set_library' y el tipo de la obra de cada uno (None = sin
+    # obra), para las tarjetas cargadas
     changed = set_library_and_link(db, [movie, version], "image")
-    assert changed == {movie: ("image", 1), version: ("image", 1)}, changed
+    assert changed == LibraryChange(
+        {movie: ("image", 1), version: ("image", 1)}, {movie: None, version: None}
+    ), changed
     assert work_of(movie) is None and work_of(version) is None
     assert count("video_works") == 0 and count("video_people") == 0  # El Padrino, con su B
-    assert set_library_and_link(db, [movie], "video") == {movie: ("video", 1)}
+    changed = set_library_and_link(db, [movie], "video")
+    assert changed == LibraryChange({movie: ("video", 1)}, {movie: MOVIE}), changed
     assert work_of(movie) == ("movie", "El Padrino 1", None, None, None, None)
-    assert set_library_and_link(db, [movie], "video") == {}  # ya estaba: nada que hacer
+    # Ya estaba: nada que hacer
+    assert set_library_and_link(db, [movie], "video") == LibraryChange({}, {})
     print("Cambiar la biblioteca a mano: se suelta o se enlaza en el momento")
 
     # El tipo, a mano (VID 2.3): es de la obra, así que un episodio cambia su serie entera;
