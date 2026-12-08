@@ -128,7 +128,7 @@ Los datos técnicos y la carátula los da mutagen en todos los formatos (`core/a
 
 ### Vídeo (películas) y Ebooks
 
-**Estado (08/12/2026)**: una película tiene los comunes y los de vídeo de Imagen (el extractor es el mismo, `core/metadata/video/`) y, desde `VID 1.1`, sus **datos técnicos**, que tienen también los vídeos de Imagen. Los lee `ffprobe` (`tools/ffmpeg/`), no ExifTool: una sola fuente por dato; sin `ffprobe`, o si no entiende el archivo, quedan vacíos («No disponible»). Los convierte `core/metadata/video/technical.py`, con los valores normalizados para poder filtrar ([DECISIONES.md](DECISIONES.md), «Vídeo y Ebooks»). La ficha de la obra llegará con `VID 2` ([MOD_VIDEO.md](MOD_VIDEO.md)); la tabla de los libros, con `EBK 2` ([MOD_EBOOKS.md](MOD_EBOOKS.md)).
+**Estado (08/12/2026)**: una película tiene los comunes y los de vídeo de Imagen (el extractor es el mismo, `core/metadata/video/`) y, desde `VID 1.1`, sus **datos técnicos**, que tienen también los vídeos de Imagen. Los lee `ffprobe` (`tools/ffmpeg/`), no ExifTool: una sola fuente por dato; sin `ffprobe`, o si no entiende el archivo, quedan vacíos («No disponible»). Los convierte `core/metadata/video/technical.py`, con los valores normalizados para poder filtrar ([DECISIONES.md](DECISIONES.md), «Vídeo y Ebooks»). Las tablas de la ficha de la obra existen desde `VID 2.1` (vacías: [MODELO_DE_DATOS.md](MODELO_DE_DATOS.md)); sus filas entrarán aquí cuando se rellenen y se vean (`VID 2.2` y `VID 3.1`, [MOD_VIDEO.md](MOD_VIDEO.md)); la tabla de los libros, con `EBK 2` ([MOD_EBOOKS.md](MOD_EBOOKS.md)).
 
 | Dato | Dónde se guarda | De dónde sale (`ffprobe`) | Dónde se ve | ¿Se cambia? |
 |---|---|---|---|---|

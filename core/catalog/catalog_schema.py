@@ -31,6 +31,10 @@ de una canción...) van en tablas 1:1 con 'media_items' (photo_details,
 video_details, audio_details...), no en la tabla general. Las que falten se
 añadirán como migraciones nuevas, una por una.
 
+2.9.0 Migración 9: las obras del módulo Vídeo (VID 2.1): tablas 'video_works' (la ficha),
+      'video_genres', 'video_work_genres', 'video_people' y 'video_credits', y columnas nuevas
+      en 'video_details' (la obra de cada archivo y, si es un episodio, una parte o una
+      versión, cuál), vacías hasta VID 2.2.
 2.8.0 Migración 8: los datos técnicos de los vídeos (VID 1.1): columnas nuevas en
       'video_details' (contenedor, profundidad de color, HDR y tasas de bits) y la tabla
       'video_tracks', con las pistas de audio y de subtítulos.
@@ -72,7 +76,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.catalog_schema
 """
 
-__version__ = "2.8.0"
+__version__ = "2.9.0"
 __all__ = [
     "APPLICATION_ID",
     "BUSY_TIMEOUT_SECONDS",
@@ -711,6 +715,117 @@ CREATE TABLE video_tracks (
 ) WITHOUT ROWID;
 """
 
+# Migración 9 (08/12/2026): las obras del módulo Vídeo (docs/MOD_VIDEO.md §4, paso VID 2.1).
+# Una obra (una película, una serie, un documental...) tiene su ficha y uno o varios archivos
+# (sus episodios, sus partes, sus versiones), cada uno con su 'video_details.work_id'. Cada uno
+# guarda lo suyo (V15): la obra, su ficha, con su título y su año; el archivo, lo de
+# 'media_items', del que no se copia nada a la obra ni al revés. Las obras las crea y enlaza
+# 'core/catalog/video_works.py' (VID 2.2); la ficha se edita a mano (VID 6) o se descarga
+# (VID 7). Una obra que se queda sin archivos se borra (V21): lo hace VID 2.2, no una cascada.
+# El tipo de obra y el papel de un crédito, sin CHECK (como 'media_type': se validan en Python).
+_MIGRATION_009_VIDEO_WORKS = """
+CREATE TABLE video_works (
+    id                 INTEGER PRIMARY KEY,
+    kind               TEXT NOT NULL,          -- clave de core/video/kinds.py ('movie'...)
+    title              TEXT NOT NULL,          -- el de la obra (no el del archivo)
+    original_title     TEXT,
+    sort_title         TEXT,                   -- para ordenar ('Padrino, El'); NULL = el título
+    year               INTEGER CHECK(year > 0),
+    release_date       TEXT,                   -- fecha de estreno, 'YYYY-MM-DD'
+    overview           TEXT,                   -- sinopsis
+    tagline            TEXT,                   -- frase
+    runtime_min        INTEGER CHECK(runtime_min > 0),       -- duración oficial, en minutos
+    -- Las listas, unidas en un texto con «; », como en Música (core/audio/tag_map.py)
+    countries          TEXT,                   -- códigos ISO 3166-1 alfa-2 ('ES; FR')
+    studios            TEXT,                   -- productoras ('Warner Bros.; Legendary')
+    original_language  TEXT,                   -- ISO 639-1 ('en'), como 'video_tracks.language'
+    certification      TEXT,                   -- clasificación por edades ('16', 'PG-13')
+    web_score          REAL CHECK(web_score BETWEEN 0 AND 10),  -- puntuación de la web
+    web_votes          INTEGER CHECK(web_votes >= 0),
+    collection_name    TEXT,                   -- saga ('El Señor de los Anillos')
+    provider           TEXT,                   -- de dónde salió la ficha ('tmdb'); NULL = de
+                                               -- ninguna
+    provider_id        TEXT,                   -- su identificador allí
+    imdb_id            TEXT,                   -- 'tt0111161'
+    poster_file        TEXT,                   -- el cartel y el fondo, en 'media_assets/' (VID 8)
+    backdrop_file      TEXT,
+    fetched_at         TEXT,                   -- cuándo se descargó la ficha (UTC); NULL = nunca
+    -- Los campos que ha cambiado el usuario, un bit por campo (como 'metadata_edit_pending',
+    -- sin tope: un campo nuevo es un bit más): una descarga no los pisa
+    edited_mask        INTEGER NOT NULL DEFAULT 0 CHECK(edited_mask >= 0),
+    created_at         TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+-- Buscar una obra por su identificador en la web, al descargar (no es único: qué hacer si dos
+-- obras acaban con el mismo se decide en VID 7)
+CREATE INDEX idx_video_works_provider ON video_works(provider, provider_id);
+
+-- Géneros (como las palabras clave): una lista común a todas las obras. Se conservan aunque
+-- ya no los use ninguna (V21)
+CREATE TABLE video_genres (
+    id           INTEGER PRIMARY KEY,
+    name         TEXT NOT NULL,                -- tal como se escribió o se descargó
+    name_folded  TEXT NOT NULL UNIQUE          -- sin mayúsculas ni acentos: cada nombre, una vez
+);
+
+CREATE TABLE video_work_genres (
+    work_id   INTEGER NOT NULL,
+    genre_id  INTEGER NOT NULL,
+
+    PRIMARY KEY (work_id, genre_id),
+    FOREIGN KEY (work_id)  REFERENCES video_works(id)  ON DELETE CASCADE,
+    FOREIGN KEY (genre_id) REFERENCES video_genres(id) ON DELETE CASCADE
+) WITHOUT ROWID;
+-- Las obras de un género (la sección «Géneros», los filtros)
+CREATE INDEX idx_video_work_genres_genre ON video_work_genres(genre_id, work_id);
+
+-- Personas: directores, reparto y guion. El nombre no es único (dos personas distintas pueden
+-- llamarse igual): al descargar, cuenta su identificador. Una persona que se queda sin obras
+-- se borra (V21), como las obras
+CREATE TABLE video_people (
+    id           INTEGER PRIMARY KEY,
+    name         TEXT NOT NULL,
+    name_folded  TEXT NOT NULL,                -- sin mayúsculas ni acentos (para buscar)
+    provider     TEXT,                         -- de dónde salió ('tmdb'); NULL = escrita a mano
+    provider_id  TEXT,
+    photo_file   TEXT                          -- su foto, en 'media_assets/people' (VID 7.5)
+);
+CREATE INDEX idx_video_people_name ON video_people(name_folded);
+CREATE INDEX idx_video_people_provider ON video_people(provider, provider_id);
+
+-- Créditos: quién hizo qué en cada obra. Una fila por persona y papel: un actor con dos
+-- personajes, una sola fila con los dos ('A / B'), como en TMDb
+CREATE TABLE video_credits (
+    work_id    INTEGER NOT NULL,
+    person_id  INTEGER NOT NULL,
+    role       TEXT    NOT NULL,               -- 'director', 'cast', 'writer'
+    character  TEXT,                           -- el personaje, en el reparto
+    position   INTEGER NOT NULL CHECK(position > 0),  -- el orden dentro de su papel (1, 2...)
+
+    PRIMARY KEY (work_id, role, person_id),
+    FOREIGN KEY (work_id)   REFERENCES video_works(id)  ON DELETE CASCADE,
+    FOREIGN KEY (person_id) REFERENCES video_people(id) ON DELETE CASCADE
+) WITHOUT ROWID;
+-- Las obras de una persona (las secciones «Directores» y «Reparto», los filtros)
+CREATE INDEX idx_video_credits_person ON video_credits(person_id, role);
+
+-- Lo de cada archivo en su obra (por archivo; V15): de qué obra es y, si es un episodio, una
+-- parte o una versión, cuál. Lo escriben el paso que enlaza las obras (VID 2.2, con el nombre)
+-- y el usuario; nunca el extractor de vídeo (el procesador solo actualiza las columnas que él
+-- devuelve, así que releer no las pisa). Si se borra la obra, el archivo se queda sin ella
+ALTER TABLE video_details ADD COLUMN work_id INTEGER
+    REFERENCES video_works(id) ON DELETE SET NULL;        -- NULL = sin obra
+-- La temporada 0 es la de los especiales
+ALTER TABLE video_details ADD COLUMN season_number INTEGER CHECK(season_number >= 0);
+ALTER TABLE video_details ADD COLUMN episode_number INTEGER CHECK(episode_number > 0);
+-- Un archivo con varios episodios ('S01E01E02'): el último; NULL = uno solo
+ALTER TABLE video_details ADD COLUMN episode_end INTEGER CHECK(episode_end > 0);
+ALTER TABLE video_details ADD COLUMN episode_title TEXT;  -- de la ficha (no el del archivo)
+ALTER TABLE video_details ADD COLUMN part_number INTEGER CHECK(part_number > 0);  -- CD1, CD2...
+ALTER TABLE video_details ADD COLUMN edition TEXT;        -- la versión ('Montaje del director')
+-- Los archivos de una obra (y las obras que se quedan sin archivos)
+CREATE INDEX idx_video_details_work ON video_details(work_id);
+"""
+
 # Lista ORDENADA de migraciones: la posición (empezando en 1) es la versión a la
 # que lleva cada una. Para evolucionar el esquema, añadir elementos AL FINAL.
 MIGRATIONS: tuple[str, ...] = (
@@ -722,6 +837,7 @@ MIGRATIONS: tuple[str, ...] = (
     _MIGRATION_006_FOLDERS,
     _MIGRATION_007_AUDIO_DETAILS,
     _MIGRATION_008_VIDEO_TECHNICAL,
+    _MIGRATION_009_VIDEO_WORKS,
 )
 
 # Versión actual del esquema: se deduce sola del número de migraciones, así no
@@ -913,7 +1029,7 @@ if __name__ == "__main__":
 
     # 1. Un catálogo vacío pasa de la versión 0 a la actual, con la marca de la aplicación
     assert db.execute("PRAGMA user_version").fetchone()[0] == 0
-    assert apply_migrations(db) == SCHEMA_VERSION == 8
+    assert apply_migrations(db) == SCHEMA_VERSION == 9
     assert db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
     assert db.execute("PRAGMA application_id").fetchone()[0] == APPLICATION_ID
     print(f"Esquema creado: v{SCHEMA_VERSION}, application_id = {APPLICATION_ID:#x}")
@@ -938,7 +1054,8 @@ if __name__ == "__main__":
         "storage_locations", "media_items", "scan_errors", "folder_libraries",
         "photo_details", "video_details", "track_details", "audio_details", "keywords",
         "media_keywords", "collections", "collection_items", "file_operations", "folders",
-        "video_tracks",
+        "video_tracks", "video_works", "video_genres", "video_work_genres", "video_people",
+        "video_credits",
     }  # fmt: skip
     assert tables_of(db) == expected_tables, tables_of(db) ^ expected_tables
     print("Tablas:", ", ".join(sorted(expected_tables)))
@@ -1042,6 +1159,68 @@ if __name__ == "__main__":
     assert rejected(db, "INSERT INTO folder_libraries(storage_location_id, folder, content) "
                         "VALUES (1, 'Musica', 'video')")  # fmt: skip
 
+    # 9b. Las obras de Vídeo (migración 9): la ficha, sus géneros y sus créditos, y lo de cada
+    #     archivo en su obra. Borrar una obra se lleva sus géneros y sus créditos (no los
+    #     géneros ni las personas, que se quedan) y deja sus archivos sin obra
+    work = db.execute(
+        "INSERT INTO video_works(kind, title, year) VALUES ('movie', 'Joker', 2019)"
+    ).lastrowid
+    row = db.execute("SELECT edited_mask, created_at IS NOT NULL FROM video_works").fetchone()
+    assert row == (0, 1), row
+    for column, value in (
+        ("kind", None), ("title", None), ("year", 0), ("runtime_min", 0), ("web_score", 10.5),
+        ("web_score", -1), ("web_votes", -1), ("edited_mask", -1), ("edited_mask", None),
+    ):  # fmt: skip
+        assert rejected(db, f"UPDATE video_works SET {column} = ?", (value,)), (column, value)
+    # 'edited_mask' no tiene tope y el tipo no lleva CHECK (se valida en Python)
+    db.execute("UPDATE video_works SET edited_mask = ?, kind = 'sports_event'", (1 << 40,))
+    genre = db.execute(
+        "INSERT INTO video_genres(name, name_folded) VALUES ('Crimen', 'crimen')"
+    ).lastrowid
+    assert rejected(db, "INSERT INTO video_genres(name, name_folded) VALUES ('CRIMEN', 'crimen')")
+    db.execute("INSERT INTO video_work_genres(work_id, genre_id) VALUES (?, ?)", (work, genre))
+    # El nombre de una persona no es único: dos personas distintas pueden llamarse igual
+    people = [
+        db.execute(
+            "INSERT INTO video_people(name, name_folded) VALUES (?, ?)",
+            ("Joaquín Phoenix", fold_text("Joaquín Phoenix")),
+        ).lastrowid
+        for _ in range(2)
+    ]
+    credit = (
+        "INSERT INTO video_credits(work_id, person_id, role, character, position) "
+        "VALUES (?, ?, ?, ?, ?)"
+    )
+    db.execute(credit, (work, people[0], "cast", "Arthur Fleck", 1))
+    db.execute(credit, (work, people[0], "writer", None, 1))  # otro papel, otra fila
+    assert rejected(db, credit, (work, people[0], "cast", "Otro", 2))  # una por persona y papel
+    assert rejected(db, credit, (work, people[1], "cast", None, 0))  # el orden empieza en 1
+    assert rejected(db, credit, (999, people[1], "cast", None, 2))  # una obra que no existe
+    new_columns = {"work_id", "season_number", "episode_number", "episode_end", "episode_title",
+                   "part_number", "edition"}  # fmt: skip
+    assert new_columns <= columns_of(db, "video_details")
+    for column, value in (
+        ("season_number", -1), ("episode_number", 0), ("episode_end", 0), ("part_number", 0),
+        ("work_id", 999),
+    ):  # fmt: skip
+        assert rejected(db, f"UPDATE video_details SET {column} = ?", (value,)), (column, value)
+    db.execute(
+        "UPDATE video_details SET work_id = ?, season_number = 0, episode_number = 1, "
+        "episode_end = 2",
+        (work,),
+    )
+    db.execute("DELETE FROM video_works WHERE id = ?", (work,))
+    row = db.execute("SELECT work_id, season_number, episode_number FROM video_details").fetchone()
+    assert row == (None, 0, 1), row
+    for table, left in (("video_work_genres", 0), ("video_credits", 0), ("video_genres", 1),
+                        ("video_people", 2)):  # fmt: skip
+        assert db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == left, table
+    # El índice de los archivos de una obra se usa
+    query = "EXPLAIN QUERY PLAN SELECT media_id FROM video_details WHERE work_id = 1"
+    plan = " ".join(str(row[-1]) for row in db.execute(query))
+    assert "idx_video_details_work" in plan, plan
+    print("Obras de Vídeo: ficha, géneros, créditos y la obra de cada archivo")
+
     # 10. Palabras clave: un nombre una vez por padre (sin mayúsculas ni acentos) y el
     #     mismo nombre bajo otro padre sí; borrar una palabra borra sus hijas
     root = db.execute("INSERT INTO keywords(name, name_folded) VALUES ('Coche', 'coche')").lastrowid
@@ -1063,13 +1242,17 @@ if __name__ == "__main__":
     db.execute("INSERT INTO collection_items(collection_id, media_id) VALUES (2, 1)")
     db.execute("INSERT INTO keywords(name, name_folded) VALUES ('Playa', 'playa')")
     db.execute("INSERT INTO media_keywords(media_id, keyword_id) VALUES (1, last_insert_rowid())")
+    work = db.execute("INSERT INTO video_works(kind, title) VALUES ('movie', 'Joker')").lastrowid
+    db.execute("UPDATE video_details SET work_id = ?", (work,))
     db.execute("DELETE FROM media_items WHERE id = 1")
     for table in ("photo_details", "video_details", "track_details", "audio_details",
                   "video_tracks", "collection_items", "media_keywords"):  # fmt: skip
         assert db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0, table
+    # La obra no se va con su archivo: la que se queda sin archivos la borra VID 2.2 (V21)
+    assert db.execute("SELECT COUNT(*) FROM video_works").fetchone()[0] == 1
     db.execute("DELETE FROM collections WHERE id = 1")
     assert db.execute("SELECT COUNT(*) FROM collections").fetchone()[0] == 0
-    print("Borrado en cascada: detalles, colecciones y palabras clave")
+    print("Borrado en cascada: detalles, colecciones y palabras clave (la obra se queda)")
 
     # 11b. Un catálogo de la versión anterior (v3) pasa a la v4 y conserva sus tracks; el
     #      contorno queda vacío hasta que se releen
@@ -1266,6 +1449,34 @@ if __name__ == "__main__":
     assert old.execute("SELECT COUNT(*) FROM video_tracks").fetchone()[0] == 0
     old.close()
     print("Migración 8: catálogo v7 al día, con los datos técnicos de los vídeos (vacíos)")
+
+    # 18c. Un catálogo v8 pasa a la v9: las obras, vacías (las crea VID 2.2), y los vídeos que
+    #      ya había, con sus datos y sus pistas y sin obra
+    old = sqlite3.connect(":memory:")
+    configure_connection(old)
+    for number, script in enumerate(MIGRATIONS[:8], start=1):
+        mark = f"PRAGMA application_id = {APPLICATION_ID};\n" if number == 1 else ""
+        old.executescript(f"BEGIN;\n{script}\n{mark}PRAGMA user_version = {number};\nCOMMIT;")
+    old.execute("INSERT INTO storage_locations(name, absolute_path) VALUES ('P', '/p')")
+    old.execute(
+        """INSERT INTO media_items(storage_location_id, relative_path, file_name, media_type,
+               mime_type, file_size, file_mtime_ns, title, rating)
+           VALUES (1, 'Joker.mkv', 'Joker.mkv', 'video', 'video/x-matroska', 1, 0, 'Joker', 4)"""
+    )
+    old.execute("INSERT INTO video_details(media_id, video_codec, hdr) VALUES (1, 'hevc', 'HDR10')")
+    old.execute("INSERT INTO video_tracks(media_id, kind, position) VALUES (1, 'audio', 1)")
+    old.commit()
+    assert "video_works" not in tables_of(old)
+    assert apply_migrations(old) == SCHEMA_VERSION
+    for table in ("video_works", "video_genres", "video_work_genres", "video_people",
+                  "video_credits"):  # fmt: skip
+        assert old.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0, table
+    row = old.execute("SELECT video_codec, hdr, work_id, edition FROM video_details").fetchone()
+    assert row == ("hevc", "HDR10", None, None), row
+    assert old.execute("SELECT COUNT(*) FROM video_tracks").fetchone()[0] == 1
+    assert old.execute("SELECT title, rating FROM media_items").fetchone() == ("Joker", 4)
+    old.close()
+    print("Migración 9: catálogo v8 al día, con las tablas de las obras (vacías)")
 
     # 19. Una migración que rehace una tabla (AUD 2.3): mientras se migra, las claves
     #     foráneas están desactivadas y lo que cuelga de la tabla se conserva; después se

@@ -1,7 +1,7 @@
 # Arca Media — Módulo Vídeo: arquitectura y plan
 
 > Documento del módulo Vídeo (`VideoModule`, biblioteca `video`: películas, series, documentales, eventos deportivos...). Tiene dos partes: **I, arquitectura** y **II, planificación** (fases y pasos, con los códigos `VID` de [PENDIENTE.md](PENDIENTE.md)).
-> **Estado (08/12/2026): plan cerrado; en desarrollo, el hito 1 (hechos y verificados `VID 4.1`, el fotograma, y `VID 1.1`, los datos técnicos; hecho `VID 1.2`, leer el nombre, pendiente de verificar; siguiente, `VID 2.1`).** Diseño acordado con el autor el 16/11/2026 (propuesta del asistente, aprobada) y perfilado el 06 y el 07/12/2026: la interfaz (§9), las funciones (§12), qué es del archivo y qué de la obra (§2.1), las reglas para leer el nombre (§10.1), dónde se guarda la ficha (§7), las miniaturas (§8) y el orden de los pasos (parte II). Lo que queda por decidir está en su paso (la columna «Antes de empezar» del orden) y, lo de la interfaz que va más allá del hito 1, en §9.1. Todo lo de la parte I que no esté en «Punto de partida» (§1) es lo PREVISTO: cuando un paso se entregue, su parte se corrige aquí (pasa a §1) y a los demás documentos. Las decisiones, al final. Si el código y este documento no coinciden, manda el código.
+> **Estado (08/12/2026): plan cerrado; en desarrollo, el hito 1 (hechos y verificados `VID 4.1`, el fotograma, y `VID 1.1`, los datos técnicos; hechos `VID 1.2`, leer el nombre, y `VID 2.1`, el esquema de las obras, pendientes de verificar; siguiente, `VID 2.2`).** Diseño acordado con el autor el 16/11/2026 (propuesta del asistente, aprobada) y perfilado el 06 y el 07/12/2026: la interfaz (§9), las funciones (§12), qué es del archivo y qué de la obra (§2.1), las reglas para leer el nombre (§10.1), dónde se guarda la ficha (§7), las miniaturas (§8) y el orden de los pasos (parte II). Lo que queda por decidir está en su paso (la columna «Antes de empezar» del orden) y, lo de la interfaz que va más allá del hito 1, en §9.1. Todo lo de la parte I que no esté en «Punto de partida» (§1) es lo PREVISTO: cuando un paso se entregue, su parte se corrige aquí (pasa a §1) y a los demás documentos. Las decisiones, al final. Si el código y este documento no coinciden, manda el código.
 > Índice: [INDEX.md](INDEX.md). Decisiones: [DECISIONES.md](DECISIONES.md) (16/11/2026).
 
 ## Resumen
@@ -29,6 +29,7 @@
 - **Bibliotecas**: los vídeos personales (móvil, cámara) son de la biblioteca Imágenes; las películas y series, de `video`. La clasificación está hecha (`core/catalog/libraries.py`): por la declaración de la carpeta, por el nombre (`S01E02`, año entre paréntesis, etiquetas de ripeo; un nombre de cámara gana a las etiquetas de ripeo desde el 06/12/2026), por los metadatos (cámara, una fecha que solo escribe una cámara o GPS → Imagen; más de 40 minutos sin cámara → Vídeo) y a mano (menú «Biblioteca»). En una carpeta declarada de vídeo solo se cataloga vídeo: los carteles sueltos no entran.
 - **Extractor**: `core/metadata/video/` (`VIDEO_FIELDS_VERSION` 7). ExifTool, pensado para los clips: fecha, duración, tamaño girado, GPS, cámara y objetivo; comprobado con vídeos de iPhone, de una Nikon D3100 y AVI de compactas. Y desde `VID 1.1` (08/12/2026), los **datos técnicos**, solo de `ffprobe` (`technical.py`, §5): en `video_details`, el contenedor, el códec, los fotogramas, la profundidad de color, el HDR y las tasas del vídeo y del archivo; en `video_tracks`, una fila por pista de audio y de subtítulos (§4). En todos los vídeos, también los de Imagen. En la interfaz, de momento, solo el códec y los fotogramas de los vídeos de Imagen (inspector, «Metadatos», vista «EXIF»: la sección es solo de Imagen); en las películas, nada hasta «Técnico» (`VID 3.1`). Mientras, con `inspect_cli --campos`.
 - **Nombres** (`VID 1.2`, 08/12/2026): `core/video/name_parser.py` lee el nombre de un vídeo y el de sus carpetas (§10.1): título, año, temporada, episodios, título del episodio, parte y versión. Aún no lo usa nadie: lo usará `VID 2.2` para crear las obras. Con la colección del autor (`D:\VIDEOS`, 608 vídeos), las 527 películas dan su nombre tal cual y los 81 episodios, sus 7 series.
+- **Esquema de las obras** (`VID 2.1`, 08/12/2026, migración 9): las tablas de §4 (`video_works`, los géneros, las personas y los créditos) y, en `video_details`, la obra de cada archivo y, si es un episodio, una parte o una versión, cuál. Vacías: las rellenará `VID 2.2`.
 - **Módulo**: `controllers/app_modules/video_module.py` (`VideoModule`, sobre `LibraryModule`), con la barra común (biblioteca, carpetas y fechas), cuadrícula y vista individual; orden `VIDEO_AUDIO_SORT_FIELDS`. Su cabecera aún cita «el paso A.6», la numeración antigua (hoy, `VID 5`): se corrige al tocarlo.
 - **Clasificación**: `classify_pending_videos` (`core/catalog/libraries.py`) se lanza desde `main_window_controller.py` al abrir el catálogo y tras leer los metadatos. Ahí se enganchará la creación de las obras (`VID 2.2`).
 - **Tarjeta**: en la biblioteca Vídeos, el marcador, en proporción de cartel (2:3), mientras no tiene miniatura; con ella, su proporción (el fotograma, 16:9). Con la duración y sin icono encima (no hace falta, el autor, 07/12/2026); su texto, el nombre del archivo (`ui_helpers/models/media_grid_model.py`).
@@ -84,7 +85,7 @@ Cada uno guarda lo suyo, y nadie escribe en lo del otro:
 | Proveedores de fichas | `core/video/providers/` (nuevo; sin Qt): una interfaz (`search`, `fetch`) y un módulo por servicio | Red solo aquí; intercambiable y configurable, como el enrutado de Tracks |
 | Datos técnicos de película | `core/metadata/video/technical.py` (hecho, `VID 1.1`; sin Qt ni BD) y `core/video/languages.py` (el idioma, con dos letras) | De la salida de `ffprobe` a las columnas de `video_details` y las filas de `video_tracks` (§4 y §5) |
 | Buscar y lanzar `ffmpeg` y `ffprobe` | `core/video/ffmpeg_runner.py` (hecho, `VID 4.1`; sin Qt) | Como `find_exiftool`: `FFMPEG_DIR`, `tools/ffmpeg` y, fuera de Windows, el PATH. Con su ruta completa, sin consola y con un plazo (30 s `ffprobe`, 60 s `ffmpeg`; lecciones de [AUDITORIA.md](AUDITORIA.md), «8. Cierre»); el trabajo de miniaturas se cancela entre un vídeo y otro. Su `probe` lee la pista de vídeo, para el fotograma; `probe_streams` y `first_frame_side_data`, todas las pistas y el HDR10+, para los datos técnicos (`VID 1.1`, §5) |
-| Esquema | `core/catalog/catalog_schema.py`, una migración al final de `MIGRATIONS` (la 8, hecha en `VID 1.1`; otra en `VID 2.1`) | §4 |
+| Esquema | `core/catalog/catalog_schema.py`, una migración al final de `MIGRATIONS` (la 8, hecha en `VID 1.1`, y la 9, en `VID 2.1`) | §4 |
 | Obras, géneros, personas: consultas y cambios | `core/catalog/video_works.py` (nuevo) | Reciben `conn`, sin `commit`. Crear y enlazar las obras (`VID 2.2`) se lanza justo después de `classify_pending_videos`; en el controlador principal, solo la conexión (CLAUDE.md) |
 | Descarga (trabajo largo) | Un trabajo de `JobManager` | Por lotes, con `cancel_event` |
 | Cartel y fondo de cada obra (los originales) | `media_assets/posters`, `media_assets/backdrops` | Uno de cada por obra; su nombre, en `poster_file` y `backdrop_file` (§8) |
@@ -97,38 +98,40 @@ Cada uno guarda lo suyo, y nadie escribe en lo del otro:
 | Ventana «Identificar…» | `ui_helpers/dialogs/` + un controlador propio | Ventana, por ser por lotes |
 | Exportar e importar las fichas (`.nfo` e imágenes junto a cada vídeo) | `core/video/nfo.py` (nuevo; sin Qt ni BD: leer y escribir el `.nfo`), un trabajo de `JobManager`, las operaciones con archivos (que los llevan con el vídeo) y el escáner (que no cataloga las imágenes exportadas) | `VID 7.6`, V22 |
 
-## 4. Datos (las columnas técnicas, hechas en `VID 1.1`; lo demás es la propuesta, que se cierra en `VID 2.1`)
+## 4. Datos (hecho: las columnas técnicas, en `VID 1.1`, y las obras, en `VID 2.1`; vacías hasta `VID 2.2`)
 
 **`video_works`** (una fila por obra):
 
 | Columna | Qué es |
 |---|---|
 | `id` | |
-| `kind` | Tipo de obra |
+| `kind` | Tipo de obra (clave de `kinds.py`; sin `CHECK`, V5) |
 | `title`, `original_title`, `sort_title` | Título, título original y título para ordenar («Padrino, El») |
 | `year`, `release_date` | Año (del nombre, a mano o descargado) y fecha de estreno (descargada) |
 | `overview`, `tagline` | Sinopsis y frase |
 | `runtime_min` | Duración oficial |
-| `countries`, `original_language`, `studio`, `certification` | País, idioma original, productora, clasificación por edades |
+| `countries`, `studios`, `original_language`, `certification` | Países y productoras (listas: un texto con «; », como en Música; los países, con sus códigos ISO, `ES; FR`; V24), idioma original (dos letras, como las pistas) y clasificación por edades |
 | `web_score`, `web_votes` | Puntuación de la web (0–10) y número de votos |
 | `collection_name` | Saga («El Señor de los Anillos») |
 | `provider`, `provider_id`, `imdb_id` | De dónde salió la ficha y sus identificadores |
 | `poster_file`, `backdrop_file` | Archivos en `media_assets/` |
-| `fetched_at`, `edited_mask` | Cuándo se descargó; qué campos ha cambiado el usuario (no se pisan al volver a descargar) |
+| `fetched_at`, `edited_mask`, `created_at` | Cuándo se descargó; qué campos ha cambiado el usuario (un bit por campo, como `metadata_edit_pending`: un campo nuevo es un bit más, sin migración; no se pisan al volver a descargar); cuándo se creó la obra |
 
 **Géneros y personas** (como las palabras clave):
 
-- `video_genres` (`id`, `name`) y `video_work_genres` (`work_id`, `genre_id`).
-- `video_people` (`id`, `name`, identificador del proveedor, `photo_file`: su foto en `media_assets/people`, `VID 7.5`) y `video_credits` (`work_id`, `person_id`, `role`: `director` / `cast` / `writer`; `character`; `position`).
+- `video_genres` (`id`, `name`, `name_folded`: cada nombre, una vez) y `video_work_genres` (`work_id`, `genre_id`).
+- `video_people` (`id`, `name`, `name_folded`, `provider` y `provider_id`, `photo_file`: su foto en `media_assets/people`, `VID 7.5`; el nombre no es único: dos personas pueden llamarse igual) y `video_credits` (`work_id`, `person_id`, `role`: `director` / `cast` / `writer`, sin `CHECK`; `character`; `position`). Una fila por persona y papel: un actor con dos personajes, una sola, con los dos («A / B»), como en TMDb.
 
 **`video_details`** (columnas nuevas, por archivo):
 
 | Columna | Qué es |
 |---|---|
-| `work_id` | La obra del archivo |
-| `season_number`, `episode_number`, `episode_title` | Si es un episodio. Datos de la ficha (V15): se editan en «Ficha» y se descargan; `episode_title` no es el título del archivo |
+| `work_id` | La obra del archivo (si se borra la obra, NULL: el archivo se queda) |
+| `season_number`, `episode_number`, `episode_end`, `episode_title` | Si es un episodio (la temporada 0, los especiales; `episode_end`, el último de un archivo con varios, `S01E01E02`). Datos de la ficha (V15): se editan en «Ficha» y se descargan; `episode_title` no es el título del archivo |
 | `part_number`, `edition` | Parte (CD1, CD2) o versión («Montaje del director») |
 | `container`, `video_codec`, `frame_rate`, `bit_depth`, `hdr`, `video_bitrate`, `overall_bitrate` | Datos técnicos del archivo (hechos, `VID 1.1`, migración 8; §5 y [MODELO_DE_DATOS.md](MODELO_DE_DATOS.md)) |
+
+Las columnas de la obra en `video_details` (de `work_id` a `edition`) las escriben el paso que enlaza las obras (`VID 2.2`) y el usuario; nunca el extractor: el procesador solo actualiza las columnas que devuelve él, así que releer no las pisa.
 
 **`video_tracks`** (hecha, `VID 1.1`, migración 8; V23): una fila por pista de audio y de subtítulos (`kind`, `position`, `language`, `codec`, `profile`, `channels`, `sample_rate`, `bitrate`, `is_forced`, `is_default` y `title`). Cada dato, en un solo sitio (sin JSON ni columnas de resumen): los filtros preguntarán a esta tabla. Nada se edita todavía (`VID 6.2`).
 
@@ -273,7 +276,7 @@ Primero, solo películas: un archivo, una obra, la cuadrícula como está (el es
 | «Eliminar», a la papelera | Nada: hoy ya se borra su entrada del `.arca.json` (`media_removal.py`) |
 | Un archivo ausente o en un disco desconectado | No es este caso: sigue en el catálogo, y su obra también |
 
-- **Las obras sin archivo creadas a propósito** (`VID 10`: lo que se quiere ver, lo que está en un disco guardado) llevarán una marca y no se borran.
+- **Las obras sin archivo creadas a propósito** (`VID 10`: lo que se quiere ver, lo que está en un disco guardado) llevarán una marca y no se borran. La marca no entró en `VID 2.1` (08/12/2026, V24): añadir una columna después es instantáneo, y lo que es está por decidir (una marca o dos estados; el disco guardado, ¿un DVD o un BluRay sin copiar, o un archivo en un disco desconectado, que ya sigue en el catálogo?). **Por pensar con el autor** (08/12/2026): qué hacer con las obras sin archivos y si se permite añadirlas, como en los catalogadores tipo Ant Movie Catalog (una película en un DVD o un BluRay), cuando Arca se basa en archivos digitales que existen. Para que `VID 10` solo tenga que añadir una condición, borrar las obras sin archivos será una sola función (`VID 2.2`).
 - **Las personas** sin ninguna obra, también fuera, con su foto (vuelven con la ficha). **Los géneros** se conservan, como las palabras clave: son una lista corta y sirven de sugerencias.
 
 ## 11. Riesgos
@@ -332,7 +335,7 @@ Los números de las fases no fijan el orden (como en [PENDIENTE.md](PENDIENTE.md
 | 1 | ~~`VID 4.1` Fotograma como miniatura~~ (**hecho** y verificado el 07/12/2026) | — |
 | 2 | ~~`VID 1.1` Datos técnicos~~ (**hecho** y verificado el 08/12/2026: con `ffprobe`, las pistas en su tabla y nada editable hasta `VID 6.2`; V23) | — |
 | 3 | ~~`VID 1.2` Leer el nombre~~ (**hecho** el 08/12/2026: con las reglas de §10.1, las dos que faltaban y la lista de versiones) | — |
-| 4 | `VID 2.1` El esquema | Cómo se guardan los campos con varios valores (países, idiomas; propuesta: como en Música, un texto con «; », `MULTI_VALUE_SEPARATOR`) y `edited_mask`; si la marca de las obras sin archivo creadas a propósito (V21, `VID 10`) entra ya, para no migrar dos veces. Visto / no visto, sin columnas nuevas (V19) |
+| 4 | ~~`VID 2.1` El esquema~~ (**hecho** el 08/12/2026: migración 9; los países y las productoras, como texto con «; »; `edited_mask`, un bit por campo; la marca de las obras sin archivo, en `VID 10`; V24) | — |
 | 5 | `VID 2.2` Crear las obras y enlazar | Qué pasa al renombrar o mover un archivo ya enlazado (propuesta: sigue en su obra; el paso automático solo enlaza los que no tienen). La obra sin archivos se borra (§10.5, V21); las versiones sin año, V20 |
 | 6 | `VID 2.3` Tipo de obra | Los textos de los tipos (V10) |
 | 7 | `VID 3.4` La tarjeta con el título de la obra (nuevo) | Qué pone un episodio sin título (hasta `VID 9` no se descargan) o fuera de su serie (propuesta: «Lucky · S01E01») y una versión sin nombre (§10.2) |
@@ -364,7 +367,7 @@ Los números de las fases no fijan el orden (como en [PENDIENTE.md](PENDIENTE.md
 
 | Paso | Objetivo | Aceptación |
 |---|---|---|
-| **VID 2.1** El esquema | `video_works`, géneros, personas, créditos y las columnas de `video_details` (una migración) | Un catálogo existente pasa solo al esquema nuevo |
+| **VID 2.1** El esquema | `video_works`, géneros, personas, créditos y las columnas de `video_details` (una migración) | Un catálogo existente pasa solo al esquema nuevo. **Hecho** el 08/12/2026 (migración 9): una copia del catálogo de prueba (15 386 archivos, 136 vídeos), en la v9 en 23 ms, sin referencias rotas y con todo lo que tenía |
 | **VID 2.2** Crear y enlazar | Tras leer los metadatos, cada vídeo de la biblioteca Vídeos tiene su obra, con las reglas de §10.1 (episodios, partes y versiones comparten la suya) | Autoprueba; en el catálogo real, cada película con su título y su año |
 | **VID 2.3** Tipo de obra | `core/video/kinds.py`; se deduce (con episodios → serie; si no, película) y se cambia a mano, también en muchas obras a la vez; el tipo no dice si hay episodios (V16) | Todo «Documentales» de la muestra, documental de una vez |
 
@@ -374,7 +377,7 @@ Los números de las fases no fijan el orden (como en [PENDIENTE.md](PENDIENTE.md
 |---|---|---|
 | **VID 3.1** | Secciones «Ficha» y «Técnico» del inspector, de solo lectura: lo de la obra y los datos técnicos del archivo (con `VID 6`, «Ficha» se edita) | Con una película de la muestra, «Ficha» enseña el título y el año de su obra, y «Técnico», sus pistas; con varias, «Varios». Propuesta del 08/12/2026 (al preguntar el autor por los desplegables): en «Técnico», una línea por pista, todas a la vista («Audio 1 · Español · AC-3 5.1 · 448 kb/s · 48 kHz»; «Subtítulos 1 · Español · Forzados · SRT»), y sin el dato, «No disponible»; el aspecto, aquí |
 | **VID 3.2** | Orden propio: título (el de ordenar) y año de la obra, duración, resolución | «El Padrino 1» y su versión 4K, juntas al ordenar por título |
-| **VID 3.3** | Campos del grupo «Vídeo» en filtros y colecciones inteligentes | El tipo, el año de la obra y el códec, en la barra de filtros y en una colección inteligente |
+| **VID 3.3** | Campos del grupo «Vídeo» en filtros y colecciones inteligentes. La barra de filtros separa los campos con «; » (los países y las productoras; también el género y el artista de Música), para que «España» cuente también las coproducciones (V24) | El tipo, el año de la obra y el códec, en la barra de filtros y en una colección inteligente; el país de una coproducción, por separado |
 | **VID 3.4** | La tarjeta con el título de la obra (V15): en un episodio, «S01E02 · …»; en una parte o una versión, cuál es. Hoy la tarjeta muestra el nombre del archivo (`media_grid_model.py`); lo mínimo para Vídeo, como el nombre del álbum en Música, sin esperar al perfil de tarjeta (`GEN 16`) (añadido el 07/12/2026) | Las tarjetas de «9 Vídeos», con el título de su obra (las 4K, con su versión detrás); los vídeos de Imagen, como antes |
 
 ### Fase VID 4 — Miniaturas
@@ -437,7 +440,7 @@ Antes: la base común de los servicios web (`GEN 19`) y los trabajos fuera del c
 
 ### Fase VID 10 — Extras (sin orden)
 
-Sagas en la barra; tráiler (el `.nfo`, en `VID 7.6`); un proveedor para eventos deportivos; obras sin archivo («lo que quiero ver» o lo que está en un disco guardado). Importar el catálogo actual del autor (`Listado.xlsx`, o en CSV: el año, «Vista» y los comentarios; los datos técnicos ya se leen de los archivos), opcional («no me preocupa mucho», el autor, 07/12/2026): sus películas no llevan año en el nombre y el listado sí, así que, si se hace antes de `VID 7.3`, identificarlas en internet sería más certero.
+Sagas en la barra; tráiler (el `.nfo`, en `VID 7.6`); un proveedor para eventos deportivos; obras sin archivo («lo que quiero ver» o lo que está en un disco guardado; por pensar con el autor si se permiten, §10.5). Importar el catálogo actual del autor (`Listado.xlsx`, o en CSV: el año, «Vista» y los comentarios; los datos técnicos ya se leen de los archivos), opcional («no me preocupa mucho», el autor, 07/12/2026): sus películas no llevan año en el nombre y el listado sí, así que, si se hace antes de `VID 7.3`, identificarlas en internet sería más certero.
 
 ### Fase VID 11 — Estadísticas
 
@@ -449,7 +452,7 @@ Pedida por el autor el 06/12/2026: la ficha o una lista de obras, en PDF o simil
 
 ### Decisiones
 
-Tomadas con el autor el 16/11/2026 (V1 a V11), el 06/12/2026 (V12 a V14) el 07/12/2026 (V15 a V22) y el 08/12/2026 (V23); el porqué, en [DECISIONES.md](DECISIONES.md). Lo que queda abierto se cierra en su paso.
+Tomadas con el autor el 16/11/2026 (V1 a V11), el 06/12/2026 (V12 a V14) el 07/12/2026 (V15 a V22) y el 08/12/2026 (V23 y V24); el porqué, en [DECISIONES.md](DECISIONES.md). Lo que queda abierto se cierra en su paso.
 
 | | Qué | Decidido |
 |---|---|---|
@@ -475,5 +478,6 @@ Tomadas con el autor el 16/11/2026 (V1 a V11), el 06/12/2026 (V12 a V14) el 07/1
 | **V21** | Una obra sin archivos | Se borra, con su cartel, su fondo y sus créditos (§10.5); salvo las obras sin archivo creadas a propósito (`VID 10`). Las personas sin obras, también; los géneros se conservan |
 | **V22** | Dónde se guarda la ficha completa | En el catálogo, y fuera, en los `.nfo` (con sus imágenes) que se exportan junto a cada vídeo cuando se quiere; al añadir un vídeo con `.nfo`, se importa (§7, `VID 7.6`, con sus ajustes, confirmados: el cartel y el fondo, cuándo se importa, lo que no se conoce, con el vídeo al renombrar, mover y eliminar, y el escáner). El `.arca.json` sigue con lo de V3. Ni toda la ficha en el `.arca.json` (crecería y se reescribiría con cada cambio) ni un archivo propio que se escriba solo (más que mantener) |
 | **V23** | Los datos técnicos: de dónde y cómo se guardan | Solo de `ffprobe`, una fuente por dato (sin él, «No disponible»); lo del vídeo, en `video_details`, y cada pista, en `video_tracks`, sin JSON ni resúmenes; normalizados al leer (los códecs de `ffprobe` con la variante aparte, el idioma con dos letras, números, los forzados por la marca de la pista, el HDR con todas sus marcas); nada editable hasta `VID 6.2` (§4 y §5) |
+| **V24** | El esquema de las obras (`VID 2.1`) | Los países y las productoras, un texto con «; », como el género y el artista de Música (los países, con sus códigos ISO); la barra de filtros separará esos campos (`VID 3.3`), también en Música. Los géneros y las personas, en sus tablas. `edited_mask`, un bit por campo. El tipo y el papel, sin `CHECK`. Un archivo con varios episodios, el primero y el último. La marca de las obras sin archivo, en `VID 10` (§10.5) |
 
 **Abierto**: **V10**, los textos del módulo («Ficha», «Identificar…», «Visto», «Agrupar en una obra»...): se proponen en cada paso. Lo que hay que decidir antes de cada paso del hito 1, en su fila del orden; lo de la interfaz que va más allá, en §9.1.
