@@ -132,17 +132,17 @@ Los datos técnicos y la carátula los da mutagen en todos los formatos (`core/a
 
 | Dato | Dónde se guarda | De dónde sale (`ffprobe`) | Dónde se ve | ¿Se cambia? |
 |---|---|---|---|---|
-| Contenedor | `video_details.container` (`matroska`, `mp4`, `mov`, `avi`, `webm`...) | `format_name`; MP4 o QuickTime, por la marca del archivo (`major_brand`); WebM, por la extensión | `inspect_cli --campos` | ³ |
-| Códec del vídeo | `video_details.video_codec` (`hevc`, `h264`, `av1`, `mpeg4`...) | `codec_name` de la pista de vídeo principal (la primera que no es una carátula) | Insp. «Códec», solo en los vídeos de Imagen (sección «Metadatos», vista «EXIF»: «HEVC (H.265)», «Motion JPEG»...) | ³ |
-| Fotogramas por segundo | `video_details.frame_rate` (con tres decimales: 23,976) | `avg_frame_rate` (o `r_frame_rate`) | Insp. «Fotogramas», solo en los vídeos de Imagen (ídem) | ³ |
-| Profundidad de color | `video_details.bit_depth` (8, 10...) | `bits_per_raw_sample` o el formato de los píxeles (`yuv420p10le`) | `inspect_cli --campos` | ³ |
-| HDR | `video_details.hdr` («Dolby Vision; HDR10+; HDR10», «HDR10», «HLG»; vacío = SDR) | La transferencia de color (`smpte2084`, `arib-std-b67`), el registro de Dolby Vision y, en los PQ, los datos del primer fotograma (HDR10+) | `inspect_cli --campos` | ³ |
-| Tasa del vídeo | `video_details.video_bitrate` (bit/s; vacía si el archivo no la dice) | `bit_rate` de la pista o, en un MKV, sus estadísticas (`BPS`, de mkvmerge) | `inspect_cli --campos` | ³ |
-| Tasa total | `video_details.overall_bitrate` (bit/s) | `bit_rate` del archivo | `inspect_cli --campos` | ³ |
-| Pistas de audio | `video_tracks` (`kind` = `audio`): posición, idioma (dos letras), códec (`ac3`, `eac3`, `aac`, `truehd`, `dts`...), variante (`profile`: Atmos, DTS-HD MA), canales, frecuencia, tasa, predeterminada y nombre | Cada pista de audio | `inspect_cli --campos` | ³ |
-| Pistas de subtítulos | `video_tracks` (`kind` = `subtitle`): posición, idioma, formato (`subrip`, `hdmv_pgs_subtitle`...), forzados, predeterminada y nombre | Cada pista de subtítulos; los forzados, por la marca de la pista, no por su nombre | `inspect_cli --campos` | ³ |
+| Contenedor | `video_details.container` (`matroska`, `mp4`, `mov`, `avi`, `webm`...) | `format_name`; MP4 o QuickTime, por la marca del archivo (`major_brand`); WebM, por la extensión | Insp. «Contenedor» (Vídeos: «Matroska (MKV)») | ³ |
+| Códec del vídeo | `video_details.video_codec` (`hevc`, `h264`, `av1`, `mpeg4`...) | `codec_name` de la pista de vídeo principal (la primera que no es una carátula) | Insp. «Vídeo» (Vídeos: «HEVC (H.265) · 1920 × 818 · 23,976 fps») y, en los vídeos de Imagen, «Códec» (sección «Metadatos», vista «EXIF»: «HEVC (H.265)», «Motion JPEG»...) | ³ |
+| Fotogramas por segundo | `video_details.frame_rate` (con tres decimales: 23,976) | `avg_frame_rate` (o `r_frame_rate`) | Insp. «Vídeo» (Vídeos: «23,976 fps») y, en los de Imagen, «Fotogramas» (ídem) | ³ |
+| Profundidad de color | `video_details.bit_depth` (8, 10...) | `bits_per_raw_sample` o el formato de los píxeles (`yuv420p10le`) | Insp. «Color» (Vídeos: «10 bits · …») | ³ |
+| HDR | `video_details.hdr` («Dolby Vision; HDR10+; HDR10», «HDR10», «HLG»; vacío = SDR) | La transferencia de color (`smpte2084`, `arib-std-b67`), el registro de Dolby Vision y, en los PQ, los datos del primer fotograma (HDR10+) | Insp. «Color» (Vídeos: «… · HDR10», «… · SDR») | ³ |
+| Tasa del vídeo | `video_details.video_bitrate` (bit/s; vacía si el archivo no la dice) | `bit_rate` de la pista o, en un MKV, sus estadísticas (`BPS`, de mkvmerge) | Insp. «Tasa de bits» (Vídeos: «1.557 kbps · …») | ³ |
+| Tasa total | `video_details.overall_bitrate` (bit/s) | `bit_rate` del archivo | Insp. «Tasa de bits» (Vídeos: «… · 2.007 kbps en total») | ³ |
+| Pistas de audio | `video_tracks` (`kind` = `audio`): posición, idioma (dos letras), códec (`ac3`, `eac3`, `aac`, `truehd`, `dts`...), variante (`profile`: Atmos, DTS-HD MA), canales, frecuencia, tasa, predeterminada y nombre | Cada pista de audio | Insp. «Audio 1», «Audio 2»... (Vídeos: «Español · AC-3 5.1 · 640 kbps · 48 kHz»; el nombre y si es la predeterminada, en el emergente) | ³ |
+| Pistas de subtítulos | `video_tracks` (`kind` = `subtitle`): posición, idioma, formato (`subrip`, `hdmv_pgs_subtitle`...), forzados, predeterminada y nombre | Cada pista de subtítulos; los forzados, por la marca de la pista, no por su nombre | Insp. «Subtítulos 1»... (Vídeos: «Español · Forzados · SRT») | ³ |
 
-³ No, de momento: son datos del archivo (V15). Qué se edita y cómo, con `VID 6.2` ([MOD_VIDEO.md](MOD_VIDEO.md)). Se verán en la sección «Técnico» del inspector (`VID 3.1`), se filtrarán con `VID 3.3` y estarán en la ficha (`VID 8.1`).
+³ No, de momento: son datos del archivo (V15). Qué se edita y cómo, con `VID 6.2` ([MOD_VIDEO.md](MOD_VIDEO.md)). Se ven en la sección «Vídeo» del inspector (`VID 3.1a`; solo los de la biblioteca Vídeos; todos, con `inspect_cli --campos`), se filtrarán con `VID 3.3` y estarán en la ficha (`VID 8.1`).
 
 **La obra** (`VID 2.2a`, 08/12/2026): al enlazar cada vídeo de Vídeos con su obra (`core/catalog/video_works.py`, [MOD_VIDEO.md](MOD_VIDEO.md) §10.1), del nombre del archivo y de sus carpetas (`core/video/name_parser.py`). Se lee una sola vez: renombrado o movido, el archivo sigue en su obra.
 

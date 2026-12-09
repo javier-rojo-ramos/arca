@@ -12,23 +12,28 @@ VID 1.1): así se filtra igual venga de donde venga. Los archivos lo traen de va
     - 'und' (sin decir), 'zxx' (sin contenido hablado) y 'mis' (sin código): sin idioma.
 
 Lo que no está en la tabla se guarda tal cual (en minúsculas): un código de tres letras raro
-sigue siendo un dato. El nombre en español («Español», «Inglés») se pone al mostrarlo (VID 3.1).
+sigue siendo un dato. El nombre en español («Español», «Inglés») se pone al mostrarlo
+('language_name', VID 3.1); uno sin nombre en la tabla, con su código en mayúsculas.
 
 Uso:
     normalize_language("spa")     # 'es'
     normalize_language("es-ES")   # 'es'
     normalize_language("und")     # None
+    language_name("es")           # 'Español'
 
-Añadir un idioma: una línea en '_ISO_639_2' (con sus dos códigos de tres letras, si los tiene).
+Añadir un idioma: una línea en '_ISO_639_2' (con sus dos códigos de tres letras, si los tiene)
+y su nombre en 'LANGUAGE_NAMES'.
 
+1.1.0 'language_name' y 'LANGUAGE_NAMES': el nombre en español de cada idioma, para el
+      inspector (sección «Vídeo», VID 3.1a).
 1.0.0 Primera versión (08/12/2026; docs/MOD_VIDEO.md, paso VID 1.1).
 
 Prueba rápida (desde la raíz del proyecto):
     python -m core.video.languages
 """
 
-__version__ = "1.0.0"
-__all__ = ["normalize_language"]
+__version__ = "1.1.0"
+__all__ = ["LANGUAGE_NAMES", "language_name", "normalize_language"]
 
 # Códigos que dicen que la pista no tiene idioma (ISO 639-2): sin decir, sin contenido
 # hablado y sin código
@@ -54,7 +59,38 @@ _ISO_639_2: dict[str, str] = {
     "uzb": "uz", "aze": "az", "arm": "hy", "hye": "hy", "geo": "ka", "kat": "ka", "amh": "am",
     "swa": "sw", "zul": "zu", "afr": "af", "yid": "yi",
 }
+
+# El nombre en español de cada código de dos letras (los de la tabla de arriba), con
+# mayúscula, como en el listado del autor («Español»)
+LANGUAGE_NAMES: dict[str, str] = {
+    "es": "Español", "en": "Inglés", "fr": "Francés", "de": "Alemán", "it": "Italiano",
+    "pt": "Portugués", "ca": "Catalán", "eu": "Euskera", "gl": "Gallego", "ja": "Japonés",
+    "zh": "Chino", "ko": "Coreano", "ru": "Ruso", "nl": "Neerlandés", "sv": "Sueco",
+    "no": "Noruego", "nb": "Noruego (bokmål)", "nn": "Noruego (nynorsk)", "da": "Danés",
+    "fi": "Finés", "is": "Islandés", "pl": "Polaco", "cs": "Checo", "sk": "Eslovaco",
+    "sl": "Esloveno", "hu": "Húngaro", "ro": "Rumano", "bg": "Búlgaro", "hr": "Croata",
+    "sr": "Serbio", "bs": "Bosnio", "mk": "Macedonio", "sq": "Albanés", "el": "Griego",
+    "tr": "Turco", "uk": "Ucraniano", "be": "Bielorruso", "et": "Estonio", "lv": "Letón",
+    "lt": "Lituano", "ga": "Irlandés", "cy": "Galés", "lb": "Luxemburgués", "mt": "Maltés",
+    "la": "Latín", "eo": "Esperanto", "ar": "Árabe", "he": "Hebreo", "fa": "Persa",
+    "ku": "Kurdo", "ps": "Pastún", "ur": "Urdu", "hi": "Hindi", "bn": "Bengalí",
+    "pa": "Panyabí", "gu": "Guyaratí", "mr": "Maratí", "ta": "Tamil", "te": "Telugu",
+    "kn": "Canarés", "ml": "Malayalam", "si": "Cingalés", "ne": "Nepalí", "th": "Tailandés",
+    "vi": "Vietnamita", "km": "Jemer", "lo": "Lao", "my": "Birmano", "id": "Indonesio",
+    "ms": "Malayo", "tl": "Tagalo", "mn": "Mongol", "kk": "Kazajo", "uz": "Uzbeko",
+    "az": "Azerí", "hy": "Armenio", "ka": "Georgiano", "am": "Amárico", "sw": "Suajili",
+    "zu": "Zulú", "af": "Afrikáans", "yi": "Yidis",
+}
 # fmt: on
+
+
+def language_name(code: str | None) -> str:
+    """El nombre en español de un idioma guardado ('es' -> 'Español'); uno que no está en
+    la tabla, con su código en mayúsculas ('ast' -> 'AST'); sin idioma, ''."""
+    if not code or not code.strip():
+        return ""
+    key = code.strip().lower()
+    return LANGUAGE_NAMES.get(key, key.upper())
 
 
 def normalize_language(code: object) -> str | None:
@@ -97,5 +133,10 @@ if __name__ == "__main__":
     assert normalize_language("AST") == "ast" and normalize_language("mul") == "mul"
     # Cada código de la tabla tiene tres letras y da uno de dos
     assert all(len(key) == 3 and len(value) == 2 for key, value in _ISO_639_2.items())
+    # El nombre: todos los códigos de la tabla lo tienen
+    assert language_name("es") == "Español" and language_name(" EN ") == "Inglés"
+    assert language_name("ast") == "AST" and language_name(None) == "" and language_name(" ") == ""
+    missing = set(_ISO_639_2.values()) - set(LANGUAGE_NAMES)
+    assert not missing, f"Idiomas sin nombre: {sorted(missing)}"
     print(f"{len(_ISO_639_2)} códigos de tres letras; 'spa' -> 'es', 'und' -> sin idioma.")
     print("Autoprueba finalizada correctamente.")

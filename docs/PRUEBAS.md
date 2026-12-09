@@ -87,6 +87,7 @@ python -m core.catalog.timeline                                (cada fila muestr
 python -m core.catalog.user_collections
 python -m core.catalog.video_works                             (las obras de Vídeo: las reglas, sin BD, y en un catálogo en memoria: enlazar, un episodio nuevo a su serie, salir de Vídeos, las obras sin archivos, cambiar la biblioteca a mano, el tipo a mano, la obra de cada archivo para la cuadrícula)
 python -m core.catalog.video_works carpeta_o_catalogo.db       (diagnóstico, solo lee: cómo se agruparían en obras los vídeos de una carpeta, o las obras de un catálogo)
+python -m core.catalog.video_stats                             (datos técnicos de los vídeos seleccionados: uno, dos con lo común y «Varios», las pistas en su orden, sin ffprobe, lo que no es un vídeo)
 
 # core.file_ops
 python -m core.file_ops.moves
@@ -126,7 +127,7 @@ python -m core.thumbnails.sources.video_frame_source          (el fotograma: el 
 # core.video
 python -m core.video.ffmpeg_runner                            (la salida de ffprobe, los filtros, dónde se buscan; con ffmpeg, vídeos de prueba creados con él: tamaño, HDR, píxeles de la tele, girado, más allá del final, dañado y plazo, y las pistas de un MKV con audio y subtítulos forzados; sin él, solo lo demás)
 python -m core.video.kinds                                    (los tipos de obra: la lista, el tipo de una obra nueva y los textos)
-python -m core.video.languages                                (los códigos de idioma: dos y tres letras, IETF, sin idioma y desconocidos)
+python -m core.video.languages                                (los códigos de idioma: dos y tres letras, IETF, sin idioma y desconocidos; el nombre en español de todos)
 python -m core.video.name_parser                              (nombres de la colección del autor y de las convenciones habituales: películas, versiones, partes, descargas y episodios)
 python -m core.video.name_parser carpeta                      (diagnóstico: lo que se lee del nombre de cada vídeo de la carpeta; solo los nombres, no abre los archivos)
 
@@ -222,6 +223,8 @@ python -m ui_helpers.layout.section_layout_model               (el modelo: guard
 python -m ui_helpers.inspector.editable_row                    (cajas editables; con una lista de sugerencias abierta, sus teclas; sin ventana)
 python -m ui_helpers.inspector.unapplied_edit                  (salir de una caja con un cambio sin aplicar: aplicar, preguntar o nada según por qué y a dónde va el foco; la pregunta con su opción, «Varios» y «No volver a mostrar»; sin ventana ni settings.json)
 python -m ui_helpers.inspector.cover_section                   (la sección «Carátula»: el «+» y su menú, lo que sale en gris y por qué, pegar, borrar y soltar una imagen; copiar y extraer, de la que se enseña; sin ventana)
+python -m ui_helpers.inspector.video_values                    (los textos de «Vídeo»: los nombres, una película, HDR, varios vídeos, sin ffprobe; sin Qt)
+python -m ui_helpers.inspector.video_section                   (la sección «Vídeo» con un catálogo en memoria: una película, dos, las filas de pista que sobran, sin datos, el emergente de una línea recortada; sin ventana)
 python -m ui_helpers.inspector.choice_value                    (la caja con lista: las sugerencias sin mayúsculas ni acentos, con «;» las del valor que se escribe, Intro, Tab, Esc, lo escrito tal cual, la lista entera con su raya y el actual, el clic en una fila, F4, la flecha que cierra, «Varios»; sin ventana)
 python -m ui_helpers.inspector.formatting
 python -m ui_helpers.inspector.keyword_editor_section         (las sugerencias; salir con un cambio sin aplicar: preguntar, «Cancelar», Tab, otro programa, solo la forma; sin ventana)

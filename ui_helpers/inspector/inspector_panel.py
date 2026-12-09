@@ -16,6 +16,8 @@ plegables una debajo de otra dentro de un área con desplazamiento. Cada secció
                     todo es de la biblioteca Música)
     ▼ CARÁTULA      la carátula de las canciones, en grande, con su tipo y su formato
                     (cover_section.py; solo si todo es de la biblioteca Música)
+    ▼ VÍDEO         los datos técnicos de los vídeos y sus pistas (video_section.py; solo
+                    si todo es de la biblioteca Vídeos)
 
 El ORDEN de las secciones, si el usuario las tiene a la vista y si están plegadas lo
 lleva el modelo de colocación ('ui_helpers/layout/'), POR MODO: el panel se une a él con
@@ -48,6 +50,7 @@ Las secciones que no tienen nada que mostrar para lo seleccionado se ocultan ent
 El título de cada sección puede cambiar con lo que se ve ('InspectorSection.title_for'):
 p. ej. «SELECCIÓN» con algo seleccionado y «SELECCIÓN (VISTA ACTUAL)» sin selección.
 
+1.12.0 Sección «Vídeo», los datos técnicos de los vídeos (VID 3.1a).
 1.11.0 El panel marca la zona «dentro del editor» ('unapplied_edit.mark_edit_scope'):
        pasar de una caja a otra no pregunta; salir fuera, sí (GEN 22).
 1.10.0 Sección «Carátula» (MUS 9.1) y lo que necesitan las secciones con imágenes de la
@@ -80,7 +83,7 @@ El aspecto se define en la hoja de estilos global (ui_helpers/helpers/ui_theme.p
 nombres de objeto 'scroll_inspector', 'widget_inspector_content' y los 'lbl_inspector_*'.
 """
 
-__version__ = "1.11.0"
+__version__ = "1.12.0"
 __all__ = ["DEFAULT_SECTIONS", "InspectorPanel"]
 
 # Librerías estándar
@@ -106,6 +109,7 @@ from ui_helpers.inspector.metadata_section import MetadataSection
 from ui_helpers.inspector.selection_section import SelectionSection
 from ui_helpers.inspector.track_section import TrackSection
 from ui_helpers.inspector.unapplied_edit import mark_edit_scope
+from ui_helpers.inspector.video_section import VideoSection
 from ui_helpers.layout.section_layout_model import SectionLayoutModel
 from ui_helpers.layout.section_registry import Sidebar
 from ui_helpers.widgets.collapsible_section import CollapsibleSection
@@ -122,6 +126,7 @@ DEFAULT_SECTIONS: tuple[Callable[[QWidget], InspectorSection], ...] = (
     MetadataSection,        # solo si todo es de la biblioteca Imagen
     AudioSection,           # solo si todo es de la biblioteca Música
     CoverSection,           # la carátula: también solo con canciones
+    VideoSection,           # solo si todo es de la biblioteca Vídeos
 )
 
 

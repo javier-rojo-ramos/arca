@@ -23,7 +23,7 @@ Una línea por categoría: lo último hecho y lo siguiente. El detalle, en cada 
 - **CATÁLOGO**: hechas `CAT 3` a `CAT 5` y casi toda `CAT 6` (19 y 20/11/2026), y el resumen de `CAT 7` (01/12/2026). Quedan `CAT 4.5` (mover entre discos) y `4.6` (renombrado múltiple); en espera, `CAT 6.4`; aparcado, el mantenimiento de `CAT 7` (el autor lo planificará).
 - **IMAGEN**: nada en marcha (`IMG 2`, terminada el 21/11/2026); quedan `IMG 1` (con `GEN 16`) e `IMG 3`.
 - **MÚSICA**: hechas `MUS 1`, `2`, `6` y `9`, y lo principal de `3`, `4`, `5` y `7` (del 25 al 29/11/2026). Lo siguiente, por decidir con el autor (lo más grande que queda, `MUS 8`, las herramientas por lotes).
-- **VÍDEO**: el módulo muestra su biblioteca, con la barra de Tracks (15/11/2026). Plan cerrado con el autor el 07/12/2026: [MOD_VIDEO.md](MOD_VIDEO.md) es la guía para desarrollarlo (el orden y, en cada paso, lo que hay que decidir antes y su aceptación, en su parte II). En curso, el hito 1 (películas, sin internet): hecho y verificado `VID 4.1` (el fotograma de los vídeos, 07/12/2026); hechos y verificados `VID 1.1` (los datos técnicos, con `ffprobe`), `VID 1.2` (leer el nombre), `VID 2.1` (el esquema de las obras, migración 9), `VID 2.2a` (crear las obras y enlazar los archivos), `VID 2.3` (el tipo de obra, a mano), `VID 3.4` (la tarjeta con el título de la obra) y `VID 3.5` (la vista «Títulos», una tarjeta por obra, como la de álbumes de Música: idea del autor), 08/12/2026; hecho `VID 2.2b` (las obras, al momento), 08/12/2026, falta verificarlo; siguiente, `VID 3.1` («Ficha» y «Técnico» en el inspector).
+- **VÍDEO**: el módulo muestra su biblioteca, con la barra de Tracks (15/11/2026). Plan cerrado con el autor el 07/12/2026: [MOD_VIDEO.md](MOD_VIDEO.md) es la guía para desarrollarlo (el orden y, en cada paso, lo que hay que decidir antes y su aceptación, en su parte II). En curso, el hito 1 (películas, sin internet): hecho y verificado `VID 4.1` (el fotograma de los vídeos, 07/12/2026); hechos y verificados `VID 1.1` (los datos técnicos, con `ffprobe`), `VID 1.2` (leer el nombre), `VID 2.1` (el esquema de las obras, migración 9), `VID 2.2a` (crear las obras y enlazar los archivos), `VID 2.3` (el tipo de obra, a mano), `VID 3.4` (la tarjeta con el título de la obra) y `VID 3.5` (la vista «Títulos», una tarjeta por obra, como la de álbumes de Música: idea del autor), 08/12/2026; hecho `VID 2.2b` (las obras, al momento), 08/12/2026, falta verificarlo; hecho `VID 3.1a` (la sección «Vídeo» del inspector, los datos técnicos), 09/12/2026, falta verificarlo; siguiente, `VID 3.1b` («Ficha»).
 - **EBOOKS**: definido ([MOD_EBOOKS.md](MOD_EBOOKS.md)); el módulo aún no existe. Lo primero, `EBK 1`; antes de `EBK 2`, una carpeta de prueba con libros reales.
 - **TRACKS**: terminadas las fases 4 y 5 (verificadas el 22/11/2026) y, en el mapa, `GEN 8.4` (buscar un lugar, 23/11/2026). Lo siguiente, `TRK 6` (edición), empezando por `TRK 6.1`.
 
@@ -132,6 +132,10 @@ Las columnas de cada módulo, en su fase (`MUS 5`, `VID 5.5`, `EBK 5.3`).
 ### Fase GEN 19 — Base común de los servicios web
 
 Vídeo, Ebooks y Música descargarán datos, cada uno de su proveedor, y los tres necesitan lo mismo: identificarse, limitar las peticiones, guardar en caché, la clave en Opciones y un trabajo cancelable. Antes del primero (`VID 7`). Toda descarga, con tiempo máximo y tope de tamaño, como las teselas del mapa (`AUD 7.2`; [TRAMPAS.md](TRAMPAS.md)).
+
+### Fase GEN 24 — Los nombres de las secciones y qué se ve en cada sitio
+
+Idea del autor (09/12/2026, al hacer `VID 3.1`): unificar los nombres de las secciones (sobre todo las del inspector: «Metadatos» solo sale con Imagen, mientras que las de las otras bibliotecas se llaman como ella, «Audio», «Track» y «Vídeo»; «Track» pasa a plural con varios y «Audio» no) y elegir bien qué se muestra en cada sitio, para que la aplicación sea lo más predecible posible. Pasos, por definir con el autor; lo que hay, en [FLUJOS.md](FLUJOS.md) (las secciones del inspector). Cambiar el título de una sección no pierde la colocación del usuario (su `id` no cambia).
 
 ### Mejoras menores (GENERAL)
 
@@ -282,7 +286,7 @@ Definido con el autor el 16/11/2026 y perfilándose desde el 06/12/2026. La arqu
 
 ### Fase VID 3 — Verlas
 
-- **VID 3.1** Secciones «Ficha» y «Técnico» del inspector, de solo lectura.
+- **VID 3.1** Secciones «Ficha» y «Vídeo» del inspector, de solo lectura (V30): ~~`3.1a` «Vídeo», los datos técnicos~~ (hecho el 09/12/2026); `3.1b` «Ficha».
 - **VID 3.2** Orden propio: título y año de la obra, duración, resolución.
 - **VID 3.3** Campos del grupo «Vídeo» en filtros y colecciones inteligentes; la barra de filtros separa los campos con «; » (los países y las productoras; también el género y el artista de Música: V24).
 - ~~**VID 3.4** La tarjeta con el título de la obra~~: hecho el 08/12/2026 (`ui_helpers/models/video_cards.py`; [MOD_VIDEO.md](MOD_VIDEO.md) §10.2, V27): `3.4a` (las filas de la cuadrícula traen su obra), verificado; `3.4b` (los textos: «Lucky · S01E01», «El Padrino 1 · 4K HDR»...) y `3.4c` (el episodio, sin recortar), verificados.

@@ -8,15 +8,21 @@ el texto completo y, cada vez que cambia de ancho, muestra la parte que cabe:
     - Qt.TextElideMode.ElideMiddle  'IMG_20240601…_0001.jpg'
 
 Si se recorta y no hay un texto emergente propio, el emergente muestra el texto completo.
+Con uno propio, se ve solo el propio; con 'set_full_text_first()', si se recorta, primero el
+texto completo y debajo el propio (las pistas de la sección «Vídeo» del inspector: la línea
+entera y si es la predeterminada).
 
 Uso:
     label = ElidedLabel(parent, mode=Qt.TextElideMode.ElideLeft)
     label.set_full_text(r"D:\\Fotos\\2024\\Viaje")
+    label.set_full_text_first()      # opcional: el texto completo, también con emergente propio
 
+1.1.0 'set_full_text_first': recortado, el emergente lleva delante el texto completo aunque
+      haya uno propio (VID 3.1a). Sin llamarlo, como antes.
 1.0.1 Fuera 'full_text', sin uso (docs/AUDITORIA.md, AUD 6.1).
 """
 
-__version__ = "1.0.1"
+__version__ = "1.1.0"
 __all__ = ["ElidedLabel"]
 
 # Librerías de terceros (Qt)
@@ -37,6 +43,8 @@ class ElidedLabel(QLabel):
         self._full_text = ""
         self._mode = mode
         self._own_tooltip = ""  # el que se pone desde fuera (manda sobre el automático)
+        # Recortado, el texto completo delante del emergente propio ('set_full_text_first')
+        self._full_text_first = False
         # Puede encoger hasta casi nada: el ancho lo decide el panel, no el texto
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.setMinimumWidth(10)
@@ -50,6 +58,12 @@ class ElidedLabel(QLabel):
         """Cambia el texto (completo) y, opcionalmente, el texto emergente propio."""
         self._full_text = text
         self._own_tooltip = tooltip
+        self._update_elided()
+
+    def set_full_text_first(self, enabled: bool = True) -> None:
+        """Si el texto se recorta y hay un emergente propio, el emergente enseña primero el
+        texto completo y debajo el propio (sin llamarlo, solo el propio)."""
+        self._full_text_first = enabled
         self._update_elided()
 
     # -------------------------------------------------------------------------
@@ -74,7 +88,11 @@ class ElidedLabel(QLabel):
         available = max(0, self.contentsRect().width())
         shown = self.fontMetrics().elidedText(self._full_text, self._mode, available)
         super().setText(shown)
+        elided = shown != self._full_text
         if self._own_tooltip:
-            self.setToolTip(self._own_tooltip)
+            if elided and self._full_text_first:
+                self.setToolTip(f"{self._full_text}\n{self._own_tooltip}")
+            else:
+                self.setToolTip(self._own_tooltip)
         else:
-            self.setToolTip(self._full_text if shown != self._full_text else "")
+            self.setToolTip(self._full_text if elided else "")
