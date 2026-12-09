@@ -43,11 +43,13 @@ ella. Con varios vídeos, el valor común o «Varios» en gris; sin el dato, en 
     Parte          1
     Versión        4K HDR
 
-Los nombres: los códecs de vídeo, de 'formatting.format_codec'; el idioma, de
-'core/video/languages.language_name'; los contenedores, los códecs de audio y los formatos
-de subtítulos, aquí (las claves son las de ffprobe, como las guarda 'technical.py'; una que
-no está, en mayúsculas).
+Los nombres: los códecs de vídeo, de 'formatting.format_codec'; los contenedores y los
+códecs de audio, de 'core/video/codecs.py' (los usan también los filtros); el idioma, de
+'core/video/languages.language_name'; los formatos de subtítulos, aquí (las claves son las
+de ffprobe, como las guarda 'technical.py'; una que no está, en mayúsculas).
 
+1.2.1 Los nombres de los contenedores y de los códecs de audio ('container_name' y
+      'audio_codec_name'), a 'core/video/codecs.py' (VID 3.3a); nada cambia.
 1.2.0 La fila «Resolución» (el tamaño, que deja la fila «Vídeo») y su insignia,
       'resolution_badge' (VID 3.6).
 1.1.0 'work_rows': los textos de «Ficha» (VID 3.1b).
@@ -57,15 +59,13 @@ Prueba rápida (sin Qt):
     python -m ui_helpers.inspector.video_values
 """
 
-__version__ = "1.2.0"
+__version__ = "1.2.1"
 __all__ = [
     "NOT_AVAILABLE_TEXT",
     "NO_TRACKS_TEXT",
     "TRACK_KIND_LABELS",
     "RowText",
-    "audio_codec_name",
     "channel_layout",
-    "container_name",
     "resolution_badge",
     "subtitle_format_name",
     "technical_rows",
@@ -81,6 +81,7 @@ from typing import Any
 # Módulos del proyecto
 from core.catalog.selection_metadata import MIXED, VALUE, FieldValue
 from core.catalog.video_stats import TRACK_KINDS, TrackStats, VideoStats, WorkStats
+from core.video.codecs import audio_codec_name, container_name
 from core.video.kinds import kind_label
 from core.video.languages import language_name
 from core.video.resolution import RESOLUTION_CLASSES
@@ -103,35 +104,6 @@ _SEPARATOR = " · "
 # Un tipo de pista -> la etiqueta de su fila («Audio 1», «Subtítulos 2»)
 TRACK_KIND_LABELS: dict[str, str] = {"audio": "Audio", "subtitle": "Subtítulos"}
 
-# Contenedores: el nombre de ffprobe ('video_details.container') -> el que se enseña
-_CONTAINERS: dict[str, str] = {
-    "matroska": "Matroska (MKV)",
-    "webm": "WebM",
-    "mp4": "MP4",
-    "mov": "QuickTime (MOV)",
-    "avi": "AVI",
-    "mpegts": "MPEG-TS",
-    "mpeg": "MPEG-PS",
-    "asf": "ASF (WMV)",
-    "flv": "Flash (FLV)",
-    "ogg": "Ogg",
-}
-# Códecs de las pistas de audio (ffprobe) -> nombre
-_AUDIO_CODECS: dict[str, str] = {
-    "ac3": "AC-3",
-    "eac3": "E-AC-3",
-    "truehd": "TrueHD",
-    "dts": "DTS",
-    "aac": "AAC",
-    "mp3": "MP3",
-    "mp2": "MP2",
-    "flac": "FLAC",
-    "opus": "Opus",
-    "vorbis": "Vorbis",
-    "alac": "ALAC",
-    "wmav2": "WMA",
-    "wmapro": "WMA Pro",
-}
 # Formatos de subtítulos (ffprobe) -> nombre
 _SUBTITLE_FORMATS: dict[str, str] = {
     "subrip": "SRT",
@@ -161,33 +133,6 @@ class RowText:
 # -------------------------------------------------------------------------
 # Nombres
 # -------------------------------------------------------------------------
-
-
-def container_name(container: str | None) -> str:
-    """'matroska' -> 'Matroska (MKV)'; uno que no está en la lista, en mayúsculas."""
-    if not container or not container.strip():
-        return ""
-    key = container.strip().lower()
-    return _CONTAINERS.get(key, key.upper())
-
-
-def audio_codec_name(codec: str | None, profile: str | None = None) -> str:
-    """El códec de una pista de audio, con su variante si dice algo: 'AC-3', 'AAC LC',
-    'HE-AAC', 'TrueHD Atmos', 'DTS-HD MA'; un PCM, 'PCM'; uno que no está, en mayúsculas."""
-    if not codec or not codec.strip():
-        return ""
-    key = codec.strip().lower()
-    name = "PCM" if key.startswith("pcm_") else _AUDIO_CODECS.get(key, key.upper())
-    variant = (profile or "").strip()
-    if not variant:
-        return name
-    if "atmos" in variant.lower():
-        return f"{name} Atmos"
-    if key == "dts":
-        return variant  # ffprobe da el nombre entero: «DTS-HD MA», «DTS-ES»
-    if key == "aac":
-        return "AAC LC" if variant.upper() == "LC" else variant  # «HE-AAC», «HE-AACv2»
-    return name
 
 
 def channel_layout(channels: int | None) -> str:
@@ -436,16 +381,7 @@ if __name__ == "__main__":
 
     varios = FieldValue(MIXED)
 
-    # --- Los nombres
-    assert container_name("matroska") == "Matroska (MKV)" and container_name("mov") == "QuickTime (MOV)"
-    assert container_name("nut") == "NUT" and container_name(None) == ""
-    assert audio_codec_name("ac3") == "AC-3" and audio_codec_name("eac3") == "E-AC-3"
-    assert audio_codec_name("aac", "LC") == "AAC LC" and audio_codec_name("aac", "HE-AAC") == "HE-AAC"
-    assert audio_codec_name("truehd", "Dolby TrueHD + Dolby Atmos") == "TrueHD Atmos"
-    assert audio_codec_name("eac3", "Dolby Digital Plus + Dolby Atmos") == "E-AC-3 Atmos"
-    assert audio_codec_name("dts", "DTS-HD MA") == "DTS-HD MA" and audio_codec_name("dts") == "DTS"
-    assert audio_codec_name("pcm_s16le") == "PCM" and audio_codec_name("pcm_mulaw") == "PCM"
-    assert audio_codec_name("ac3", "algo") == "AC-3" and audio_codec_name("xyz") == "XYZ"
+    # --- Los nombres (los contenedores y los códecs de audio, en la de 'core/video/codecs')
     assert [channel_layout(n) for n in (1, 2, 6, 8, 4, None)] == [
         "Mono", "Estéreo", "5.1", "7.1", "4 canales", ""
     ]  # fmt: skip

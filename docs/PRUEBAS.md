@@ -125,6 +125,7 @@ python -m core.thumbnails.sources.audio_cover_source          (con mutagen: la p
 python -m core.thumbnails.sources.video_frame_source          (el fotograma: el de `FRAME_POSITION`, hoy el 25 %; sin duración o sin fotograma ahí, el primero; HDR con ajuste de tono y, si falla, sin él; sin ffmpeg; con ffmpeg, vídeos de prueba creados con él: los cuatro tamaños, el HDR y uno dañado)
 
 # core.video
+python -m core.video.codecs                                   (los nombres de los contenedores y de los códecs de vídeo y de audio, con su variante: «TrueHD Atmos», «DTS-HD MA»; los que no están en la lista)
 python -m core.video.ffmpeg_runner                            (la salida de ffprobe, los filtros, dónde se buscan; con ffmpeg, vídeos de prueba creados con él: tamaño, HDR, píxeles de la tele, girado, más allá del final, dañado y plazo, y las pistas de un MKV con audio y subtítulos forzados; sin él, solo lo demás)
 python -m core.video.kinds                                    (los tipos de obra: la lista, el tipo de una obra nueva y los textos)
 python -m core.video.languages                                (los códigos de idioma: dos y tres letras, IETF, sin idioma y desconocidos; el nombre en español de todos)

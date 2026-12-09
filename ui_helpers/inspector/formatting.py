@@ -24,6 +24,8 @@ Música (sección «Audio»):
     calidad       'VBR · 277 kbps · 44,1 kHz · Estéreo', '883 kbps · 44,1 kHz · 16 bits · Estéreo'
     carátula      'JPEG · 600 × 600 · 24,4 KB' (sección «Carátula»)
 
+1.11.1 Los nombres de los códecs de vídeo, de 'core/video/codecs.py' (los usan también los
+       filtros, VID 3.3a); 'format_codec' no cambia.
 1.11.0 'format_codec', con los nombres de ffprobe ('hevc', 'h264', 'av1', 'mpeg4'...): el
        códec de los vídeos sale de él desde VID 1.1.
 1.10.0 'format_songs': «1 canción», «1.204 canciones» (los avisos de las carátulas, su
@@ -56,7 +58,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m ui_helpers.inspector.formatting
 """
 
-__version__ = "1.11.0"
+__version__ = "1.11.1"
 __all__ = [
     "DATE_SOURCE_TEXTS",
     "EXPOSURE_PROGRAMS",
@@ -108,6 +110,7 @@ from collections.abc import Iterable
 # Módulos del proyecto
 from core.audio.codecs import codec_name
 from core.metadata.camera_makers import starts_with_maker
+from core.video.codecs import video_codec_name
 
 # Unidades de tamaño (base 1024, como el Explorador de Windows y el Finder antiguo)
 _SIZE_UNITS = ("B", "KB", "MB", "GB", "TB")
@@ -180,23 +183,6 @@ METERING_MODES: dict[int, str] = {
 # Flash: 'photo_details.flash_fired' (bit 0 del código EXIF 'Flash') -> texto
 FLASH_STATES: dict[int, str] = {0: "No disparado", 1: "Disparado"}
 
-# Códecs de vídeo: el nombre de ffprobe ('video_details.video_codec', desde VID 1.1) ->
-# nombre conocido
-_CODECS: dict[str, str] = {
-    "h264": "H.264",
-    "hevc": "HEVC (H.265)",
-    "av1": "AV1",
-    "vp9": "VP9",
-    "vp8": "VP8",
-    "mpeg4": "MPEG-4 Visual",
-    "mpeg2video": "MPEG-2",
-    "mpeg1video": "MPEG-1",
-    "vc1": "VC-1",
-    "wmv3": "WMV 9",
-    "prores": "ProRes",
-    "mjpeg": "Motion JPEG",
-    "dvvideo": "DV",
-}
 
 # Modo de la tasa de bits de un MP3 ('audio_details.bitrate_mode'): constante, variable o
 # media (decidido por el autor el 26/11/2026: los tres, también la constante)
@@ -533,10 +519,9 @@ def format_frame_rate(fps: float | None) -> str:
 
 
 def format_codec(codec: str | None) -> str:
-    """Nombre conocido del códec ('hevc' -> 'HEVC (H.265)'); si no se conoce, tal cual."""
-    if not codec:
-        return ""
-    return _CODECS.get(codec.strip().lower(), codec.strip())
+    """Nombre conocido del códec ('hevc' -> 'HEVC (H.265)'); si no se conoce, tal cual.
+    La lista, en 'core/video/codecs.py'."""
+    return video_codec_name(codec)
 
 
 def format_audio_format(codec: str | None, detail: str | None = None) -> str:
