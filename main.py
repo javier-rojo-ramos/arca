@@ -85,8 +85,9 @@ def main():
 
     # Mapa: Qt exige registrar su esquema ('arca-map://') e importar QtWebEngine ANTES de
     # crear QApplication, aunque el mapa no llegue a abrirse (ver docs/TRAMPAS.md). El
-    # motor web no arranca aquí: lo hace la primera vez que se muestra un mapa. Si en
-    # este equipo falta QtWebEngine, la aplicación sigue adelante sin mapa.
+    # motor web no arranca aquí: lo hace al crearse el mapa (escondido, a los 2 s de
+    # arrancar, o al abrirlo: 'controllers/map_controller.py'). Si en este equipo falta
+    # QtWebEngine, la aplicación sigue adelante sin mapa.
     try:
         from ui_helpers.map.map_scheme import register_map_scheme
 

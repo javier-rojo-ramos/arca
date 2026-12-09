@@ -17,8 +17,8 @@ y qué perfil se ve, 'controllers/track_profile_controller.py'.
 Las dos bandas recuerdan su alto aunque estén ocultas; al mostrarse, lo recuperan (si no
 cabe, se encogen las dos a la vez y el mapa se queda con al menos '_MIN_MAP_HEIGHT').
 
-El mapa ('MapView') NO se crea hasta que se pide ('map_view'): así el motor web solo
-arranca si de verdad se abre el mapa.
+El mapa ('MapView') NO se crea hasta que se pide ('map_view'): lo pide el controlador del
+mapa, al abrirlo o, escondido, a los 2 s de arrancar (ver 'controllers/map_controller.py').
 
 Teclado: el mapa no coge el teclado (como las barras); lo coge ESTA página, para que los
 atajos de clasificación («3», «P»...) y la G (volver a la cuadrícula) funcionen con el
@@ -27,6 +27,8 @@ que lo acepta).
 
 Diseño en docs/MOD_TRACKS.md (§2.6).
 
+1.2.1 Documentación: el mapa puede crearse escondido al arrancar (lo decide su
+      controlador).
 1.2.0 La banda del perfil de elevación entre el mapa y la tira (paso 5.3a): 'profile',
       'set_profile_visible', 'set_profile_height', 'profile_resized'; los altos de las
       dos bandas se reparten juntos.
@@ -35,7 +37,7 @@ Diseño en docs/MOD_TRACKS.md (§2.6).
 1.0.0 Primera versión (docs/MOD_TRACKS.md, paso 2.3).
 """
 
-__version__ = "1.2.0"
+__version__ = "1.2.1"
 __all__ = ["MapPage"]
 
 # Librerías de terceros (Qt)

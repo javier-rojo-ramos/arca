@@ -201,7 +201,7 @@ core/tracks/             track_model.py (edición), cleanup.py (errores del GPS)
 map_types.py             TrackEditIntent, TrackPatch y los modos EDIT_TRACK / DRAW_TRACK de MapMode
 ```
 
-`MapView` **no** se promociona en el `.ui`: lo crea `MapPage.map_view()` la primera vez que se pide (y avisa con `map_created`); Chromium no arranca si nunca se abre el mapa.
+`MapView` **no** se promociona en el `.ui`: lo crea `MapPage.map_view()` la primera vez que se pide (y avisa con `map_created`). Lo pide `MapController`, al abrirlo o, escondido, a los 2 s de arrancar si la ventana está compuesta con la GPU (09/12/2026: así la primera vez que se abre no hay espera; [DECISIONES.md](DECISIONES.md)); sin ella, Chromium no arranca si nunca se abre el mapa.
 
 ### 2.2 Datos que recibe
 
@@ -633,7 +633,7 @@ Objetivos: 20 000 fotos con coordenadas en un origen; un track activo de 50 000 
 | **Carga en segundo plano** | Consultas con `db.execute_async` (`fetch_map_items`, `fetch_track_photos`); lectura de GPX completos en el mismo grupo de hilos (la función recibe `conn` para sacar la ruta y luego lee el archivo) con memoria de los 5 últimos; elevación del modelo como trabajo (`JobManager`) si hay que descargar teselas. Cada respuesta lleva un número de generación: las tardías se descartan (patrón de `MetadataFilterController`) y se comprueba `if self.db is None: return` |
 | **Trabajo inútil** | `MapController` no consulta nada mientras el mapa no se ve: marca «pendiente» en `modelReset` y carga al mostrarse (como los módulos inactivos en `ModuleHost.refresh`). La selección se sincroniza con un retardo corto y por tramos (`selection()`), como `CenterViewController._remember_shown` |
 | **Teselas** | Caché en disco, 2 peticiones simultáneas por servidor, cancelación de las que ya no se ven (Leaflet las aborta al cambiar el zoom) |
-| **Arranque** | Chromium no se inicia hasta la primera vez que se abre el mapa; el import de `QtWebEngineWidgets` en `main.py` no lo arranca (medir en la fase 0 cuánto retrasa el inicio) |
+| **Arranque** | El import de `QtWebEngineWidgets` en `main.py` no arranca Chromium; lo arranca crear el mapa (unos 0,3 s con la ventana parada y 0,1 s más hasta que la página está lista, medido el 09/12/2026): escondido a los 2 s de abrir, con la ventana compuesta con la GPU, o al abrirlo por primera vez, sin ella |
 
 ---
 

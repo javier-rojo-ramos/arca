@@ -8,6 +8,9 @@ con coordenadas, como marcadores; los tracks, como líneas. Diseño en docs/MOD_
 Qué hace (decidido por el autor el 13/11/2026):
     - Solo trabaja con el mapa a la vista: si cambia lo elegido o el filtro con el mapa
       oculto, lo apunta y lo pide al volver a él.
+    - El mapa se crea escondido a los 2 s de arrancar (09/12/2026), para que la primera
+      vez que se abra no haya espera; solo con la ventana compuesta con la GPU
+      ('gpu_composition'): sin ella, se crea al abrirlo por primera vez, como antes.
     - Encuadre: al elegir otra cosa a la izquierda, el mapa encuadra todo lo que hay; al
       cambiar el filtro o la selección, no se mueve; al volver al mapa con lo mismo
       elegido, sigue donde estaba. Cada módulo recuerda su encuadre con lo que tenía
@@ -85,6 +88,9 @@ Uso (en el controlador principal, que solo lo crea y le pasa el catálogo):
     extra = controlador.save_state()     # al cerrarlo, con lo de los módulos
     controlador.apply_settings(claves_cambiadas)   # tras la ventana de opciones
 
+1.13.0 El mapa se crea escondido a los 2 s de arrancar ('_preload'), solo con la ventana
+       compuesta con la GPU: la primera vez que se abría, la ventana se quedaba parada
+       unos 0,4 s (el autor, 09/12/2026).
 1.12.0 Con el mapa oculto, 'refresh' pone al día la chincheta de las tarjetas de la
        cuadrícula ('_load_pins'): tras pegar unas coordenadas en el inspector no salía
        hasta pasar por el mapa o recargar la cuadrícula (el autor, 20/11/2026).
@@ -123,7 +129,7 @@ Uso (en el controlador principal, que solo lo crea y le pasa el catálogo):
 1.0.0 Primera versión (docs/MOD_TRACKS.md, paso 2.3).
 """
 
-__version__ = "1.12.0"
+__version__ = "1.13.0"
 __all__ = ["MapController", "notice_text"]
 
 # Librerías estándar
@@ -144,6 +150,7 @@ from qtpy.QtWidgets import QAbstractItemView, QBoxLayout, QComboBox, QListView, 
 # Módulos del proyecto
 from config import app_paths
 from config.app_constants import (
+    SETTING_GPU_RENDERING,
     SETTING_MAP_CACHE_MB,
     SETTING_MAP_FILMSTRIP,
     SETTING_MAP_LAYER,
@@ -164,6 +171,7 @@ from core.catalog.map_queries import LOCATABLE_MEDIA_TYPES, MapItems, fetch_map_
 from core.maps.tile_layers import all_layers, user_layers_from_settings
 from core.maps.tile_store import DEFAULT_MAX_BYTES, TileStorageError, TileStore
 from core.thumbnails.sizes import ThumbnailSize
+from ui_helpers.helpers.gpu_composition import gpu_allowed
 from ui_helpers.helpers.track_appearance import track_colors
 from ui_helpers.helpers.ui_icons import tinted_icon
 from ui_helpers.helpers.ui_theme import BAR_ICON_SIZE, COLORS
@@ -184,6 +192,9 @@ from ui_helpers.widgets.map_page import MapPage
 # Espera tras un cambio de selección antes de pasarlo al mapa (varios cambios seguidos,
 # p. ej. con las flechas en la cuadrícula, se pasan de una vez)
 _SELECTION_DELAY_MS = 40
+# Cuándo se prepara el mapa, escondido, tras arrancar (ver el final del constructor): ya
+# con la ventana a la vista y el catálogo abriéndose
+_PRELOAD_DELAY_MS = 2000
 
 # Textos del aviso de encima del mapa (decididos por el autor el 13/11/2026)
 _NO_FILES = "No hay archivos"
@@ -382,6 +393,22 @@ class MapController(QObject):
         grid.selectionModel().selectionChanged.connect(self._on_grid_selection_changed)
         page.map_created.connect(self._on_map_created)
         self._on_view_changed()  # el módulo inicial ya está activo
+
+        # El mapa, preparado por adelantado (escondido) a los 2 s de arrancar, para que la
+        # primera vez que se abra no haya espera: crearlo ocupa la ventana unos 0,3 s y su
+        # página tarda otros 0,1 s en estar lista. Solo con la ventana compuesta con la GPU
+        # (la misma comprobación que hace la ventana al crearse): sin ella, crearlo rehace
+        # la ventana (desaparece un instante; docs/TRAMPAS.md), y eso, sin haber pedido el
+        # mapa, parecería un fallo (decidido por el autor el 09/12/2026)
+        if gpu_allowed(config.get(SETTING_GPU_RENDERING)):
+            QTimer.singleShot(_PRELOAD_DELAY_MS, self, self._preload)
+
+    def _preload(self) -> None:
+        """Crea el mapa escondido, si aún no se ha creado (ver el final del constructor).
+        Se prepara igual que al abrirlo ('map_created' -> '_on_map_created'); lo que pinta
+        se pide al mostrarlo, como siempre ('_on_view_changed')."""
+        if not self._page.has_map():
+            self._page.map_view()
 
     # -------------------------------------------------------------------------
     # Catálogo
