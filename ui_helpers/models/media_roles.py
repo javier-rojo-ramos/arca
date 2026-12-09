@@ -6,6 +6,8 @@ de estos roles, de modo que ninguno de los dos necesita conocer al otro.
 Los dos primeros ('ROLE_RATING' y 'ROLE_FLAGGED') mantienen los valores que tenían en el
 prototipo ('core/workers/thumbnail_worker.py').
 
+1.9.0 'ROLE_GROUP_COUNT': la segunda insignia de un grupo, a la derecha de la primera (en
+      una obra con varias versiones o partes, cuántas son: «2»).
 1.8.0 'ROLE_TITLE_KEEP': lo que no se recorta de un título (el episodio; VID 3.4c).
 1.7.0 'ROLE_IS_TITLE': el nombre de la tarjeta es un título (el de la obra de un vídeo),
       no el nombre de un archivo (VID 3.4).
@@ -14,13 +16,14 @@ prototipo ('core/workers/thumbnail_worker.py').
 1.4.0 'ROLE_HAS_LOCATION': si el elemento tiene coordenadas (la chincheta de la tira del mapa).
 """
 
-__version__ = "1.8.0"
+__version__ = "1.9.0"
 __all__ = [
     "ROLE_AVAILABILITY",
     "ROLE_COLOR_LABEL",
     "ROLE_DURATION",
     "ROLE_FLAG",
     "ROLE_FLAGGED",
+    "ROLE_GROUP_COUNT",
     "ROLE_GROUP_LABEL",
     "ROLE_HAS_LOCATION",
     "ROLE_IS_TITLE",
@@ -75,3 +78,7 @@ ROLE_IS_TITLE = _USER + 15
 # el episodio, con su separador delante (« · S01E01»; 'video_cards.episode_span',
 # VID 3.4c), como posiciones de inicio y fin en el texto ('DisplayRole')
 ROLE_TITLE_KEEP = _USER + 16
+# str o None: la segunda insignia de un grupo, a la derecha de la de 'ROLE_GROUP_LABEL',
+# en la esquina: en una obra con varias versiones, partes o archivos, cuántos son («2»;
+# 'work_cards.card_count'). None si no la lleva (un archivo, una serie, un álbum)
+ROLE_GROUP_COUNT = _USER + 17

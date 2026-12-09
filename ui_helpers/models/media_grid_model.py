@@ -27,7 +27,8 @@ Sustituye al 'QStandardItemModel' del prototipo. Qué hace:
       su 'id' (la canción de la carátula); su nombre, su insignia y su texto emergente, los
       de 'album_cards.py' ('ROLE_GROUP_LABEL', 'ToolTipRole'). La vista «Títulos» de
       Vídeo, igual: una fila por obra ('core/catalog/work_rows.py'), con los textos de
-      'work_cards.py' (y, como un título, recortado por el final: 'ROLE_IS_TITLE').
+      'work_cards.py' (y, como un título, recortado por el final: 'ROLE_IS_TITLE'; y
+      con varias versiones o partes, una segunda insignia, 'ROLE_GROUP_COUNT').
     - El nombre de la tarjeta de un vídeo con obra es el título de su obra, en todos los
       módulos («Lucky · S01E01»), con su texto emergente (el título con el año y el nombre
       del archivo): los de 'video_cards.py' ('ROLE_IS_TITLE', 'ToolTipRole'; VID 3.4).
@@ -36,6 +37,8 @@ Sustituye al 'QStandardItemModel' del prototipo. Qué hace:
 Reglas de hilos: todo lo de este módulo se usa desde el hilo principal, salvo
 '_LoadTask.run', que solo lee un archivo y devuelve una QImage por señal.
 
+1.24.0 'ROLE_GROUP_COUNT': la segunda insignia de un grupo ('card_count' de su
+       agrupación; en una obra con varias versiones o partes, cuántas son).
 1.23.0 La agrupación por obra (WORK_GROUPING: la vista «Títulos» de Vídeo), con los
        textos de 'work_cards.py'; dentro de una obra, los episodios sin la serie.
        Los textos de las filas agrupadas y de dentro de una obra se deciden con las
@@ -95,7 +98,7 @@ Reglas de hilos: todo lo de este módulo se usa desde el hilo principal, salvo
       lateral del catálogo decide qué filas se cargan.
 """
 
-__version__ = "1.23.0"
+__version__ = "1.24.0"
 __all__ = ["QUICK_SELECTION_FIELD", "MediaGridModel"]
 
 # Librerías estándar
@@ -148,6 +151,7 @@ from ui_helpers.models.media_roles import (
     ROLE_DURATION,
     ROLE_FLAG,
     ROLE_FLAGGED,
+    ROLE_GROUP_COUNT,
     ROLE_GROUP_LABEL,
     ROLE_HAS_LOCATION,
     ROLE_IS_TITLE,
@@ -762,6 +766,8 @@ class MediaGridModel(QAbstractListModel):
             return video_cards.card_name(row, with_series=not self._in_work) or row["file_name"]
         if role == ROLE_GROUP_LABEL:
             return cards.card_label(row) if cards is not None else None
+        if role == ROLE_GROUP_COUNT:
+            return (cards.card_count(row) or None) if cards is not None else None
         if role == ROLE_IS_TITLE:
             # Una obra o un vídeo con obra: un título (recortado por el final)
             if cards is not None:

@@ -49,7 +49,9 @@ Contenido de una tarjeta, de arriba abajo:
       marcador (solo el hueco gris), sea del tipo que sea: son milisegundos, y un dibujo
       que apareciera y desapareciera al desplazarse parpadearía.
     - En los vídeos y el audio, la DURACIÓN ("0:42", "1:32:05") en la esquina inferior
-      derecha de la imagen o del marcador.
+      derecha de la imagen o del marcador. En una obra de «Títulos» con varias versiones
+      o partes, en la esquina, una segunda insignia con cuántas son («2»), y la duración
+      a su izquierda ('ROLE_GROUP_COUNT'; si no caben las dos, solo el número).
     - Si el archivo tiene ubicación y el módulo tiene mapa ('location_pin', lo pone
       'MapController'), una CHINCHETA en la esquina inferior derecha de la imagen (la
       duración se aparta a su izquierda). Se pulsa: 'location_clicked' (15/11/2026).
@@ -79,6 +81,10 @@ las seleccionadas (el valor nuevo se decide con la tarjeta pulsada). Si no está
 seleccionada, solo cambia ella. La chincheta no cambia nada: solo avisa. Con Ctrl, Alt o
 Meta, el clic solo selecciona (como en cualquier otro punto de la tarjeta).
 
+2.27.0 La segunda insignia de un grupo ('ROLE_GROUP_COUNT'): en una obra con varias
+       versiones o partes, el número, en la esquina, y la duración a su izquierda, a
+       'DURATION_GAP'; una insignia es al menos tan ancha como alta (pedido por el autor
+       el 09/12/2026).
 2.26.0 El episodio de un título no se recorta nunca ('ROLE_TITLE_KEEP', '_elide_title'):
        con una serie de nombre largo, cortar por el final lo tapaba (VID 3.4c).
 2.25.0 La tarjeta de un vídeo con obra ('ROLE_IS_TITLE'): el título de su obra, sin
@@ -142,7 +148,7 @@ Meta, el clic solo selecciona (como en cualquier otro punto de la tarjeta).
       disponible pasa a la esquina superior izquierda.
 """
 
-__version__ = "2.26.0"
+__version__ = "2.27.0"
 __all__ = ["ThumbnailsDelegate"]
 
 # Librerías estándar
@@ -167,6 +173,7 @@ from ui_helpers.models.media_roles import (
     ROLE_DURATION,
     ROLE_FLAG,
     ROLE_FLAGGED,
+    ROLE_GROUP_COUNT,
     ROLE_GROUP_LABEL,
     ROLE_HAS_LOCATION,
     ROLE_IS_TITLE,
@@ -259,6 +266,7 @@ class ThumbnailsDelegate(QStyledItemDelegate):
     DURATION_HEIGHT = 15  # alto de la insignia (px lógicos)
     DURATION_PAD_X = 4  # margen horizontal del texto dentro de la insignia
     DURATION_MARGIN = 4  # distancia a la esquina inferior derecha de la imagen
+    DURATION_GAP = 4  # entre dos insignias (la duración y el número de una obra): como al borde
     DURATION_BG = QColor(CARD_COLORS.overlay_bg)  # negro translúcido: se lee sobre cualquier imagen
 
     def __init__(self, parent=None):
@@ -590,13 +598,22 @@ class ThumbnailsDelegate(QStyledItemDelegate):
 
         # Duración de vídeos y audio (encima de los velos, abajo a la derecha; si hay
         # chincheta, a su izquierda)
-        # (la de un grupo, un álbum: cuántos archivos tiene, «13 canciones»)
+        # (la de un grupo, la suya: un álbum, «13 canciones»; una obra, lo que dura. Y una
+        # obra con varias versiones o partes, en la esquina, cuántas son, con lo que dura a
+        # su izquierda: si no caben las dos, solo el número)
         group_label = index.data(ROLE_GROUP_LABEL)
+        group_count = index.data(ROLE_GROUP_COUNT)
         duration = index.data(ROLE_DURATION)
+        badge_inset = pin_width
+        if group_count:
+            drawn = self._draw_badge(painter, target, group_count, right_inset=badge_inset)
+            if drawn:
+                badge_inset += drawn + self.DURATION_GAP
         if group_label:
-            self._draw_badge(painter, target, group_label, right_inset=pin_width)
+            self._draw_badge(painter, target, group_label, right_inset=badge_inset)
         elif duration and index.data(ROLE_MEDIA_TYPE) in (_VIDEO, _AUDIO):
-            self._draw_badge(painter, target, self._format_duration(duration), right_inset=pin_width)
+            duration_text = self._format_duration(duration)
+            self._draw_badge(painter, target, duration_text, right_inset=badge_inset)
 
         if self.compact:
             painter.restore()
@@ -684,13 +701,15 @@ class ThumbnailsDelegate(QStyledItemDelegate):
 
     def _draw_badge(
         self, painter: QPainter, image_rect: QRect, text: str, *, right_inset: int = 0
-    ) -> None:
+    ) -> int:
         """Insignia en la esquina inferior derecha de la imagen: la duración, o lo que lleva
-        un grupo («13 canciones»). Con right_inset, esos px más a la izquierda: el sitio de
-        la chincheta."""
+        un grupo («13 canciones», «2»). Con right_inset, esos px más a la izquierda: el sitio
+        de la chincheta o de otra insignia. Al menos tan ancha como alta (con un dígito, un
+        cuadrado). Devuelve su ancho, o 0 si no cabe (entonces no se dibuja)."""
         painter.save()
         painter.setFont(self._duration_font)
         width = painter.fontMetrics().horizontalAdvance(text) + 2 * self.DURATION_PAD_X
+        width = max(width, self.DURATION_HEIGHT)
         badge = QRectF(
             image_rect.right() + 1 - self.DURATION_MARGIN - right_inset - width,
             image_rect.bottom() + 1 - self.DURATION_MARGIN - self.DURATION_HEIGHT,
@@ -698,13 +717,15 @@ class ThumbnailsDelegate(QStyledItemDelegate):
             self.DURATION_HEIGHT,
         )
         # Si la imagen es tan pequeña que no cabe, no se dibuja (no se tapa la miniatura)
-        if badge.width() + 2 * self.DURATION_MARGIN + right_inset <= image_rect.width():
+        fits = badge.width() + 2 * self.DURATION_MARGIN + right_inset <= image_rect.width()
+        if fits:
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(self.DURATION_BG)
             painter.drawRoundedRect(badge, 3, 3)
             painter.setPen(QColor(CARD_COLORS.overlay_text))
             painter.drawText(badge, Qt.AlignmentFlag.AlignCenter, text)
         painter.restore()
+        return round(width) if fits else 0
 
     def _draw_placeholder(self, painter: QPainter, rect: QRect, media_type: str | None) -> None:
         """Marcador de una tarjeta sin miniatura (compartido con la vista individual)."""

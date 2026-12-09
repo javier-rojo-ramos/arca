@@ -6,12 +6,15 @@ una tarjeta agrupada:
 
     card_name(row)      el nombre, en la banda de la tarjeta     «Destrangis», «Sin álbum»
     card_label(row)     la insignia, en lugar de la duración     «13 canciones», «1 canción»
+    card_count(row)     la segunda insignia: los álbumes no la llevan (vacío)
     card_tooltip(row)   el texto emergente                       «Estopa · 2001 · 13 canciones · 52:10»
 
 Decidido por el autor el 26/11/2026 (docs/MOD_MUSICA.md §7.5). Lo que falta, con los textos
 de la barra de Música («Sin álbum», «Sin artista»: 'music_sections.py'); los años, como en
 «Artistas» («1974 – 2011»).
 
+1.1.0 'card_count', vacío: los álbumes no llevan la segunda insignia de las obras de
+      Vídeo ('work_cards'); así, las dos agrupaciones responden igual al modelo.
 1.0.1 La insignia, con 'formatting.format_songs' (la misma de las carátulas). Nada cambia
       (AUD 6.3).
 1.0.0 Primera versión (26/11/2026; docs/MOD_MUSICA.md, paso MUS 5.3).
@@ -20,8 +23,8 @@ Prueba rápida (desde la raíz del proyecto):
     python -m ui_helpers.models.album_cards
 """
 
-__version__ = "1.0.1"
-__all__ = ["card_label", "card_name", "card_tooltip"]
+__version__ = "1.1.0"
+__all__ = ["card_count", "card_label", "card_name", "card_tooltip"]
 
 # Librerías estándar
 from collections.abc import Mapping
@@ -44,6 +47,12 @@ def card_label(row: Mapping[str, Any]) -> str:
     return format_songs(int(row.get("group_count") or 0))
 
 
+def card_count(_row: Mapping[str, Any]) -> str:
+    """La segunda insignia, a la derecha de la primera: los álbumes no la llevan (sus
+    canciones ya van en 'card_label'). La tienen las obras de Vídeo ('work_cards')."""
+    return ""
+
+
 def card_tooltip(row: Mapping[str, Any]) -> str:
     """El artista, los años, las canciones y la duración: «Estopa · 2001 · 13 canciones ·
     52:10» (lo que no tiene, no sale; sin artista, «Sin artista»)."""
@@ -63,6 +72,7 @@ if __name__ == "__main__":
     album = {"album": "Destrangis", "artist": "Estopa", "year_min": 2001, "year_max": 2001,
              "group_count": 13, "duration": 3130.0}  # fmt: skip
     assert card_name(album) == "Destrangis" and card_label(album) == "13 canciones"
+    assert card_count(album) == ""  # sin la segunda insignia
     assert card_tooltip(album) == "Estopa · 2001 · 13 canciones · 52:10", card_tooltip(album)
     span = {"album": "Grandes Éxitos", "artist": None, "year_min": 1974, "year_max": 2011,
             "group_count": 1, "duration": None}  # fmt: skip
