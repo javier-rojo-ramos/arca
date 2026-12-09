@@ -27,7 +27,9 @@ unas fotos inventadas, y recorre lo que conecta el controlador:
        la ventana responde sola): la carpeta, creada, con la foto dentro;
     13. «Crear nueva carpeta...» sin incluir lo elegido (CAT 5): la carpeta, vacía, en el
        disco y en el árbol;
-    14. cerrar.
+    14. en cada módulo y cada una de sus vistas, las barras de arriba y de abajo del centro
+       caben en su ancho mínimo (el del .ui) y las barras laterales no se mueven;
+    15. cerrar.
 
 Falla si algo no llega a tiempo, si sale un aviso de error («critical») o si una excepción
 llega a 'sys.excepthook' (en la aplicación, una excepción en un slot de Qt solo se apunta en
@@ -50,6 +52,8 @@ Uso (desde la raíz del proyecto, con el Python de .venv; necesita ExifTool para
 
 Termina con código 0 si todo va bien y 1 si algo falla.
 
+1.9.0 Paso nuevo: las barras del centro caben en su mínimo fijo en todos los módulos y
+      vistas, y las barras laterales no se mueven al cambiar de vista ni de módulo.
 1.8.1 «Crear nueva carpeta...», el nombre nuevo de la opción del menú (solo comentarios).
 1.8.0 Carpetas en el catálogo (CAT 5): en los pasos 8 y 11 las carpetas que se vacían se
       quedan (en el disco y en el árbol); paso nuevo: «Nueva carpeta...» vacía.
@@ -70,7 +74,7 @@ Termina con código 0 si todo va bien y 1 si algo falla.
 1.0.0 Primera versión (18/11/2026), con GEN 15.1.
 """
 
-__version__ = "1.8.1"
+__version__ = "1.9.0"
 __all__ = ["main", "run"]
 
 # Librerías estándar
@@ -511,7 +515,50 @@ def run(work_dir: Path) -> None:
     )
     print("13. Nueva carpeta «Preparada», vacía: en el disco y en el árbol")
 
-    # 14. Cerrar
+    # 14. Las barras del centro caben en su ancho mínimo en todos los módulos y vistas, y las
+    #     laterales no se mueven al pasar de uno a otro. El centro tiene un mínimo fijo (en
+    #     el .ui) para que el divisor no mire lo que pide su contenido: si una barra lo
+    #     pasara (un botón nuevo), se cortaría por la derecha (docs/DECISIONES.md)
+    from ui_helpers.helpers.mode_toolbar import (
+        MODE_AUDIO,
+        MODE_CATALOG,
+        MODE_IMAGE,
+        MODE_TRACKS,
+        MODE_VIDEO,
+    )
+
+    host = window.module_host
+    center_min = window.widget_central_area.minimumWidth()
+    sidebar_widths = window.splitter_main.sizes()
+    first_mode, first_view = host.toolbar.current_mode(), host.active_view
+    checked: list[str] = []
+    for mode in (MODE_CATALOG, MODE_IMAGE, MODE_VIDEO, MODE_AUDIO, MODE_TRACKS):
+        if host.module(mode) is None:
+            continue
+        host.toolbar.set_mode(mode)
+        for view in host.active_views():
+            host.set_view(view)
+            for _ in range(5):  # el deslizador sale una vuelta después ('center_view_controller')
+                app.processEvents()
+            for bar in (window.frame_main_top, window.frame_main_bottom):
+                needed = bar.minimumSizeHint().width()
+                if needed > center_min:
+                    raise SmokeError(
+                        f"En {mode}, vista {view.value}, '{bar.objectName()}' pide {needed} px "
+                        f"y el centro tiene como mínimo {center_min}: subir el mínimo del .ui"
+                    )
+            if window.splitter_main.sizes() != sidebar_widths:
+                raise SmokeError(
+                    f"En {mode}, vista {view.value}, las barras laterales se han movido: "
+                    f"{sidebar_widths} -> {window.splitter_main.sizes()}"
+                )
+            checked.append(f"{mode} {view.value}")
+    host.toolbar.set_mode(first_mode)
+    host.set_view(first_view)
+    print(f"14. Barras del centro: caben en sus {center_min} px en {len(checked)} vistas; "
+          f"las laterales no se mueven")
+
+    # 15. Cerrar
     window.close()
     app.processEvents()
     if jobs.is_attached:
@@ -519,7 +566,7 @@ def run(work_dir: Path) -> None:
     errors = [text for kind, text in shown if kind == "critical"]
     if errors or exceptions:
         raise SmokeError(f"Errores: {errors or exceptions}")
-    print(f"14. Cerrar (mensajes apuntados, sin abrirse: {[kind for kind, _ in shown]})")
+    print(f"15. Cerrar (mensajes apuntados, sin abrirse: {[kind for kind, _ in shown]})")
     window.deleteLater()
     app.processEvents()
 

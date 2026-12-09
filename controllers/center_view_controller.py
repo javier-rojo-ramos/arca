@@ -80,6 +80,9 @@ Uso (en el controlador principal, que solo lo crea):
         map_page=pagina_del_mapa, parent=window,
     )
 
+1.10.5 El deslizador se muestra en la vuelta siguiente del bucle ('_show_slider'): de Mapa
+       a Cuadrícula salía cuando los controles del mapa, en la misma barra, aún se veían,
+       y las barras laterales se encogían un instante (el autor, 09/12/2026).
 1.10.4 Al entrar en un grupo, la primera tarjeta que se ve queda seleccionada, como al
        elegir otra fila de la barra. Antes, el archivo que recordaba el módulo: el
        primero del grupo en su orden, que dentro puede no ser el primero (en una obra,
@@ -119,7 +122,7 @@ Uso (en el controlador principal, que solo lo crea):
 1.0.0 Primera versión (paso A.1, subpaso 3): botones, páginas y deslizador.
 """
 
-__version__ = "1.10.4"
+__version__ = "1.10.5"
 __all__ = ["CenterViewController"]
 
 # Librerías estándar
@@ -137,6 +140,7 @@ from qtpy.QtCore import (
     QModelIndex,
     QObject,
     Qt,
+    QTimer,
     Signal,
 )
 from qtpy.QtWidgets import QAbstractItemView, QListView, QStackedWidget, QWidget
@@ -176,6 +180,12 @@ def _is_grouped(view: CenterView | None) -> bool:
     """Si la vista agrupa las filas de la cuadrícula (los álbumes de Música): usa su
     página, con el deslizador, y se entra en sus grupos con doble clic."""
     return view is not None and view.grouping is not None
+
+
+def _shows_slider(view: CenterView | None) -> bool:
+    """Si la vista lleva el deslizador del tamaño de las tarjetas: la cuadrícula y las
+    vistas que agrupan, que usan su página."""
+    return view == CenterView.GRID or _is_grouped(view)
 
 
 class CenterViewController(QObject):
@@ -376,8 +386,19 @@ class CenterViewController(QObject):
             page = self._pages[CenterView.GRID]
         self._stack.setCurrentWidget(page)
         # El tamaño de las tarjetas solo tiene sentido en la cuadrícula. Se oculta solo el
-        # deslizador (no su zona), para que la barra de clasificación siga centrada
-        self._slider.setVisible(view == CenterView.GRID or _is_grouped(view))
+        # deslizador (no su zona), para que la barra de clasificación siga centrada.
+        # Se oculta en el acto, pero se muestra en la vuelta siguiente del bucle de eventos
+        # ('_show_slider'): mostrar un widget recoloca en el acto todo lo que lo contiene, y
+        # en ese momento los controles del mapa, en la misma barra, aún se ven (los oculta
+        # 'MapController' con esta misma señal, después). La barra se colocaba dos veces y el
+        # divisor de las columnas encogía las barras laterales un instante (de Mapa a
+        # Cuadrícula; docs/TRAMPAS.md). Desde el mínimo fijo del centro (860 px, en el .ui) el
+        # divisor ya no mira lo que pide la barra; esto evita, además, que se coloque dos
+        # veces. Antes de pintar ya está a la vista
+        if not _shows_slider(view):
+            self._slider.setVisible(False)
+        elif self._slider.isHidden():
+            QTimer.singleShot(0, self, self._show_slider)
 
         previous, self._shown = self._shown, view
         if view == CenterView.SINGLE:
@@ -399,6 +420,12 @@ class CenterViewController(QObject):
         ):
             self._grid.setFocus()
             self._grid.scrollTo(self._grid.currentIndex(), QAbstractItemView.ScrollHint.EnsureVisible)
+
+    def _show_slider(self) -> None:
+        """Muestra el deslizador, pedido por '_show' una vuelta antes, si la vista que se ve
+        lo sigue llevando (pudo cambiar otra vez entretanto)."""
+        if _shows_slider(self._shown):
+            self._slider.setVisible(True)
 
     # -------------------------------------------------------------------------
     # Navegación
@@ -779,6 +806,8 @@ if __name__ == "__main__":
     press(single, _KEY.Key_End)
     press(single, _KEY.Key_Escape)
     assert host.view is CenterView.GRID and stack.currentWidget() is page_grid
+    assert slider.isHidden()  # el deslizador, en la vuelta siguiente del bucle ('_show')
+    app.processEvents()
     assert selected_rows() == [3] and not slider.isHidden()
     # En la cuadrícula, las flechas no son de este controlador; G tampoco
     assert controller.eventFilter(grid, QKeyEvent(QEvent.Type.KeyPress, _KEY.Key_Right,
@@ -905,8 +934,28 @@ if __name__ == "__main__":
     selection.setCurrentIndex(model.index(1, 0), QItemSelectionModel.SelectionFlag.ClearAndSelect)
     press(grid, _KEY.Key_M)
     assert host.view is CenterView.MAP and stack.currentWidget() is page_map and slider.isHidden()
+    # Del mapa a la cuadrícula, el deslizador sale cuando los demás ya han atendido la señal
+    # (el mapa oculta ahí sus controles, en la misma barra): nunca se ven los dos a la vez
+    map_control = QWidget(window)
+
+    def _map_controls(_view: object = None) -> None:
+        map_control.setVisible(host.view is CenterView.MAP)
+
+    host.view_changed.connect(_map_controls)
     press(page_map, _KEY.Key_G)
     assert host.view is CenterView.GRID and stack.currentWidget() is page_grid
+    assert map_control.isHidden() and slider.isHidden()
+    app.processEvents()
+    assert not slider.isHidden()
+    # Si la vista vuelve a cambiar antes de esa vuelta, no sale
+    host.set_view(CenterView.MAP)
+    host.set_view(CenterView.GRID)
+    host.set_view(CenterView.MAP)
+    app.processEvents()
+    assert slider.isHidden() and not map_control.isHidden()
+    host.view_changed.disconnect(_map_controls)
+    host.set_view(CenterView.GRID)
+    print("Deslizador: sale después de que el mapa oculte sus controles")
     # Desde el mapa, doble clic en una foto (lo pide el controlador del mapa) y Esc: al mapa
     host.set_view(CenterView.MAP)
     map_controller.open_single(2)

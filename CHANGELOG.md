@@ -37,6 +37,8 @@
 
 ### Corregido
 
+- La barra lateral izquierda y el inspector ya no cambian de ancho al entrar en la vista «Mapa» o al cambiar de módulo con la zona central estrecha: la zona central tiene ahora un ancho mínimo, y la ventana no se puede estrechar por debajo de unos 1270 px (09/12/2026).
+- Al pasar de la vista «Mapa» a «Cuadrícula», la barra lateral izquierda y el inspector ya no cambian de ancho un instante (09/12/2026).
 - En el inspector, en la sección «Vídeo», la raya que separa los datos del vídeo de sus pistas deja debajo el mismo espacio que las de las demás secciones (antes, menos) (09/12/2026).
 - Los vídeos del móvil recomprimidos, como «IMG_0389_HEVC.mp4», ya no van a la biblioteca Vídeos, sino a Imágenes, como los demás vídeos del móvil; los que ya estaban en el catálogo se corrigen con «Sincronizar carpeta». Y los que llevan en el nombre la fecha y la hora sin separador, como «20180819133641.mp4», ya no se quedan sin clasificar (06/12/2026).
 - Si el archivo de ajustes (`settings.json`) se estropea, por ejemplo con un corte de luz justo al guardarlo, o se edita a mano con otra codificación, la aplicación ya no deja de arrancar ni vuelve a los ajustes de partida: usa la copia que guarda de la vez anterior (`settings.json.bak`) (06/12/2026).

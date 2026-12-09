@@ -171,6 +171,7 @@ class Ui_MainWindow(object):
         self.splitter_main.addWidget(self.widget_sidebar_catalog)
         self.widget_central_area = QWidget(self.splitter_main)
         self.widget_central_area.setObjectName(u"widget_central_area")
+        self.widget_central_area.setMinimumSize(QSize(860, 0))
         self.layout_central_area = QVBoxLayout(self.widget_central_area)
         self.layout_central_area.setSpacing(0)
         self.layout_central_area.setObjectName(u"layout_central_area")

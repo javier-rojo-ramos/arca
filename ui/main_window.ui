@@ -291,6 +291,12 @@
          </layout>
         </widget>
         <widget class="QWidget" name="widget_central_area">
+         <property name="minimumSize">
+          <size>
+           <width>860</width>
+           <height>0</height>
+          </size>
+         </property>
          <layout class="QVBoxLayout" name="layout_central_area">
           <property name="spacing">
            <number>0</number>
