@@ -25,6 +25,9 @@ Reglas:
       «Huesca» y «huesca» son una sola fila (con la primera forma en orden alfabético).
     - Palabra clave: cada palabra asignada, sin contar las hijas; un archivo con varias
       cuenta en cada una.
+    - Campos de varios valores por archivo ('SmartField.multi': el idioma y el códec de
+      las pistas de un vídeo): igual, cada archivo cuenta una vez en cada uno de sus
+      valores; «Desconocido» = sin ninguno (la interfaz lo llama «Ninguno»).
     - Campos de un tipo de medio (Imagen, Audio, Tracks GPS): solo cuentan los archivos de
       ese tipo; los demás están en «Todo», pero en ninguna fila.
     - «Desconocido» (None), al final y solo si el campo admite «está vacío»: no en la
@@ -43,6 +46,8 @@ Reglas:
 Los textos que ve el usuario («Todo (8)», «Desconocido», «Junio»...) no están aquí: los
 pone la interfaz.
 
+1.2.0 Los campos de varios valores por archivo ('SmartField.multi', las pistas de un
+      vídeo; VID 3.3c): cada archivo cuenta en cada uno de sus valores ('_count_multi').
 1.1.1 La autoprueba, también con vídeos: los campos del grupo «Vídeo» (VID 3.3b).
 1.1.0 Los números de 'SmartField.browse_descending', de mayor a menor (el «Año» de las
       canciones, MUS 2.3).
@@ -52,7 +57,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.metadata_values
 """
 
-__version__ = "1.1.1"
+__version__ = "1.2.0"
 __all__ = ["MetadataValue", "MetadataValues", "fetch_metadata_values"]
 
 # Librerías estándar
@@ -158,7 +163,10 @@ def fetch_metadata_values(
         where_sql = f"({where_sql}) AND m.media_type IN ({marks})"
         params = (*params, *spec.media_types)
 
-    counter = _KEYWORD_COUNTER if spec.kind == KIND_KEYWORD else _COUNTERS[spec.kind]
+    if spec.multi:  # varios valores por archivo (las pistas): cuenta en cada uno de los suyos
+        counter = _count_multi
+    else:
+        counter = _KEYWORD_COUNTER if spec.kind == KIND_KEYWORD else _COUNTERS[spec.kind]
     rows = [row for row in counter(conn, spec, where_sql, params) if row[2] > 0]
     unknown = sum(count for key, _value, count in rows if key is METADATA_UNKNOWN)
     # Solo lo que se puede elegir: lo demás no sale (no habría regla para filtrarlo)
@@ -240,6 +248,25 @@ def _count_values(conn: sqlite3.Connection, spec: SmartField, where: str, params
         params,
     ).fetchall()
     return [(value if value is not None else METADATA_UNKNOWN, value, count) for value, count in rows]
+
+
+def _count_multi(
+    conn: sqlite3.Connection, spec: SmartField, where: str, params: tuple
+) -> list[_Counted]:
+    """Varios valores por archivo ('SmartField.multi'; su 'column' da una fila (media_id,
+    value) por valor): cada archivo cuenta una vez en cada uno de los suyos, como las
+    palabras clave; «Desconocido» = sin ninguno (como la regla «está vacío»)."""
+    rows = conn.execute(
+        f"SELECT v.value, COUNT(DISTINCT m.id) FROM media_items AS m "
+        f"JOIN ({spec.column}) AS v ON v.media_id = m.id WHERE {where} GROUP BY v.value",
+        params,
+    ).fetchall()
+    (without,) = conn.execute(
+        f"SELECT COUNT(*) FROM media_items AS m WHERE ({where}) "
+        f"AND m.id NOT IN (SELECT v.media_id FROM ({spec.column}) AS v)",
+        params,
+    ).fetchone()
+    return [*((value, value, count) for value, count in rows), (METADATA_UNKNOWN, None, without)]
 
 
 _Counter = Callable[[sqlite3.Connection, SmartField, str, tuple], list[_Counted]]
@@ -482,6 +509,27 @@ if __name__ == "__main__":
     assert rows("video_bit_depth") == [(8, 1), (10, 2), (None, 1)]
     assert rows("video_hdr") == [(1, 1), (0, 3)]  # sin datos o vacío, SDR: «no»
 
+    # Las pistas (VID 3.3c): cada vídeo cuenta una vez en cada uno de sus idiomas y códecs
+    # (dos pistas iguales, una vez); sin idioma, «und»; sin pistas de esa clase, «Ninguno»
+    # (None). «e.mov» no tiene pistas
+    video_ids = dict(db.execute("SELECT file_name, id FROM media_items WHERE media_type = 'video'"))
+    for name, kind, position, language, codec in (
+        ("dune.mkv", "audio", 1, "es", "ac3"), ("dune.mkv", "audio", 2, "en", "truehd"),
+        ("dune.mkv", "subtitle", 1, "es", "subrip"), ("dune.mkv", "subtitle", 2, "en", "subrip"),
+        ("dune 4k.mkv", "audio", 1, "en", "eac3"), ("dune 4k.mkv", "audio", 2, None, "pcm_s24le"),
+        ("lucky 1x01.mkv", "audio", 1, "es", "aac"), ("lucky 1x01.mkv", "audio", 2, "es", "aac"),
+        ("lucky 1x01.mkv", "subtitle", 1, None, "hdmv_pgs_subtitle"),
+    ):
+        db.execute(
+            "INSERT INTO video_tracks(media_id, kind, position, language, codec) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (video_ids[name], kind, position, language, codec),
+        )
+    assert rows("video_audio_language") == [("es", 2), ("en", 2), ("und", 1), (None, 1)]
+    assert rows("video_subtitle_language") == [("es", 1), ("en", 1), ("und", 1), (None, 2)]
+    assert rows("video_audio_codec") == [
+        ("ac3", 1), ("eac3", 1), ("truehd", 1), ("aac", 1), ("pcm", 1), (None, 1)]
+
     # Los que no son columnas: el título (el de la obra; sin obra, el del archivo) y la duración
     def count(*rules: Rule) -> int:
         where, params = source_condition(ALL_ITEMS, (RuleSet(MATCH_ANY, rules),))
@@ -494,6 +542,12 @@ if __name__ == "__main__":
     # Las duraciones, 3600 s + el ancho: 92, 124 y 92 minutos (la regla, en segundos)
     assert count(Rule("video_duration", "gt", 100 * 60)) == 1
     assert count(Rule("video_duration", "between", (90 * 60, 100 * 60))) == 2
+    # Las reglas de las pistas: «es» = alguna pista; «no es» = ninguna (también sin pistas)
+    assert count(Rule("video_audio_language", "ne", "es")) == 2  # «dune 4k» y «e.mov»
+    en_or_aac = (Rule("video_audio_language", "eq", "en"), Rule("video_audio_codec", "eq", "aac"))
+    assert count(*en_or_aac) == 3
+    assert count(Rule("video_subtitle_language", "is_set")) == 2
+    assert count(Rule("video_audio_codec", "eq", "aac")) == 1  # dos pistas, un vídeo
 
     # 6. Lo importante: elegir una fila filtra EXACTAMENTE los archivos que cuenta
     def check(spec_key: str, value: MetadataValue) -> None:

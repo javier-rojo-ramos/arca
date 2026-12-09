@@ -23,7 +23,7 @@ Una línea por categoría: lo último hecho y lo siguiente. El detalle, en cada 
 - **CATÁLOGO**: hechas `CAT 3` a `CAT 5` y casi toda `CAT 6` (19 y 20/11/2026), y el resumen de `CAT 7` (01/12/2026). Quedan `CAT 4.5` (mover entre discos) y `4.6` (renombrado múltiple); en espera, `CAT 6.4`; aparcado, el mantenimiento de `CAT 7` (el autor lo planificará).
 - **IMAGEN**: nada en marcha (`IMG 2`, terminada el 21/11/2026); quedan `IMG 1` (con `GEN 16`) e `IMG 3`.
 - **MÚSICA**: hechas `MUS 1`, `2`, `6` y `9`, y lo principal de `3`, `4`, `5` y `7` (del 25 al 29/11/2026). Lo siguiente, por decidir con el autor (lo más grande que queda, `MUS 8`, las herramientas por lotes).
-- **VÍDEO**: el módulo muestra su biblioteca, con la barra de Tracks (15/11/2026). Plan cerrado con el autor el 07/12/2026: [MOD_VIDEO.md](MOD_VIDEO.md) es la guía para desarrollarlo (el orden y, en cada paso, lo que hay que decidir antes y su aceptación, en su parte II). En curso, el hito 1 (películas, sin internet): hecho y verificado `VID 4.1` (el fotograma de los vídeos, 07/12/2026); hechos y verificados `VID 1.1` (los datos técnicos, con `ffprobe`), `VID 1.2` (leer el nombre), `VID 2.1` (el esquema de las obras, migración 9), `VID 2.2a` (crear las obras y enlazar los archivos), `VID 2.3` (el tipo de obra, a mano), `VID 3.4` (la tarjeta con el título de la obra) y `VID 3.5` (la vista «Títulos», una tarjeta por obra, como la de álbumes de Música: idea del autor), 08/12/2026; hecho y verificado `VID 2.2b` (las obras, al momento), 08/12/2026; hechos y verificados `VID 3.1a` (la sección «Vídeo» del inspector, los datos técnicos) y `VID 3.1b` (la sección «Ficha»), 09/12/2026; hecho y verificado `VID 3.2` (el orden de Vídeo), 09/12/2026; hecho y verificado `VID 3.6` (la resolución por clases, idea del autor: la fila «Resolución» de «Vídeo», con una insignia, 4K, FHD, HD o SD), 09/12/2026; en curso, `VID 3.3` (los filtros de Vídeo, V33): hecho y verificado `3.3a` (los nombres de los formatos, a `core/video/codecs.py`) y hecho `3.3b` (los campos de un solo valor, el título en «Texto» y las columnas de partida), 09/12/2026, falta verificarlo; siguiente, `3.3c` (los de las pistas).
+- **VÍDEO**: el módulo muestra su biblioteca, con la barra de Tracks (15/11/2026). Plan cerrado con el autor el 07/12/2026: [MOD_VIDEO.md](MOD_VIDEO.md) es la guía para desarrollarlo (el orden y, en cada paso, lo que hay que decidir antes y su aceptación, en su parte II). En curso, el hito 1 (películas, sin internet): hechos y verificados, del 07 al 09/12/2026, `VID 4.1` (el fotograma) y las fases `VID 1` (los datos técnicos, con `ffprobe`, y leer el nombre), `VID 2` (las obras: el esquema, crearlas y enlazar los archivos, también al momento, y su tipo) y `VID 3` (verlas: la tarjeta con el título de la obra, la vista «Títulos», las secciones «Ficha» y «Vídeo» del inspector, el orden, la resolución por clases y los filtros y las colecciones inteligentes). Siguiente, `VID 5.1` («Biblioteca - Vídeos» por tipo, «Sin ficha» y «Años»).
 - **EBOOKS**: definido ([MOD_EBOOKS.md](MOD_EBOOKS.md)); el módulo aún no existe. Lo primero, `EBK 1`; antes de `EBK 2`, una carpeta de prueba con libros reales.
 - **TRACKS**: terminadas las fases 4 y 5 (verificadas el 22/11/2026) y, en el mapa, `GEN 8.4` (buscar un lugar, 23/11/2026). Lo siguiente, `TRK 6` (edición), empezando por `TRK 6.1`.
 
@@ -270,28 +270,14 @@ Etiquetas y carátulas de MusicBrainz y Cover Art Archive, como una edición má
 
 ## VÍDEO
 
-Definido con el autor el 16/11/2026 y perfilándose desde el 06/12/2026. La arquitectura, el detalle de cada paso y las decisiones (V1 a V22), en [MOD_VIDEO.md](MOD_VIDEO.md). La ficha es de la **obra** (película, serie, documental, evento deportivo), no del archivo; las obras salen solas de los archivos. El archivo y la obra, cada uno con su título y su fecha o su año (V15).
+Definido con el autor el 16/11/2026 y perfilándose desde el 06/12/2026. La arquitectura, el detalle de cada paso y las decisiones (V1 a V33), en [MOD_VIDEO.md](MOD_VIDEO.md). La ficha es de la **obra** (película, serie, documental, evento deportivo), no del archivo; las obras salen solas de los archivos. El archivo y la obra, cada uno con su título y su fecha o su año (V15).
 
 **Orden** (acordado el 07/12/2026; el detalle y lo que hay que decidir antes de cada paso, en [MOD_VIDEO.md](MOD_VIDEO.md), parte II, «Orden de implementación»):
 
-1. **Películas, sin internet**: ~~`VID 4.1`~~, ~~`1.1`~~, ~~`1.2`~~, ~~`2.1`~~, `2.2`, ~~`2.3`~~, ~~`3.4`~~, ~~`3.5`~~, `3.1`, `3.2`, `3.3`, `5.1`, `8.1`, `6.6`, `6.1`, `6.2` a `6.5`, `6.7`, `4.2` y `5.2`.
+1. **Películas, sin internet**: ~~`VID 4.1`~~, ~~`1.1`~~, ~~`1.2`~~, ~~`2.1`~~, ~~`2.2`~~, ~~`2.3`~~, ~~`3.4`~~, ~~`3.5`~~, ~~`3.1`~~, ~~`3.2`~~, ~~`3.6`~~, ~~`3.3`~~, `5.1`, `8.1`, `6.6`, `6.1`, `6.2` a `6.5`, `6.7`, `4.2` y `5.2`.
 2. **Internet**: `GEN 19`, `GEN 15.4` (si hace falta), `VID 7.1` a `7.6` y `8.3`.
 3. **Series**: `VID 5.3`, `9.1`, `9.2` y `5.4`.
 4. **Extras**: `VID 5.5`, `10`, `11` y `12`. Hasta `VID 6` no hace falta internet.
-
-### Fase VID 2 — Obras
-
-- ~~**VID 2.2** Crear las obras y enlazar los archivos~~: hecho el 08/12/2026 (`core/catalog/video_works.py`; [MOD_VIDEO.md](MOD_VIDEO.md) §10.1 y §10.5, V25): `2.2a` y `2.2b` (al momento, tras quitar archivos y tras cambiar la biblioteca a mano), verificados.
-- ~~**VID 2.3** El tipo de obra~~: hecho el 08/12/2026 (`core/video/kinds.py` y el menú «Tipo de vídeo» de la cuadrícula; [MOD_VIDEO.md](MOD_VIDEO.md) V26), verificado. «Concierto», más adelante; los tipos propios desde las Opciones (idea del autor), por pensar ([MOD_VIDEO.md](MOD_VIDEO.md), «Abierto»).
-
-### Fase VID 3 — Verlas
-
-- ~~**VID 3.1** Secciones «Ficha» y «Vídeo» del inspector~~: hechas el 09/12/2026, de solo lectura (`ui_helpers/inspector/work_section.py` y `video_section.py`; [MOD_VIDEO.md](MOD_VIDEO.md) V30): `3.1a`, «Vídeo», los datos técnicos, y `3.1b`, «Ficha», verificadas.
-- ~~**VID 3.2** Orden propio~~: hecho el 09/12/2026 (`core/catalog/grid_orders.py` y `video_module.py`; [MOD_VIDEO.md](MOD_VIDEO.md) V31): «Título» (el de partida), «Año», «Duración» y «Resolución», sin «Hora de captura»; cada obra, junta y en su orden. Verificado.
-- **VID 3.3** Campos del grupo «Vídeo» en filtros y colecciones inteligentes (decididos con el autor el 09/12/2026, [MOD_VIDEO.md](MOD_VIDEO.md) V33): «Ficha» (el título, el de la obra o, sin obra, el del archivo, también en «Texto» > «Todos los campos disponibles»; el tipo de vídeo; el año; la versión), «Formato» (la resolución, por sus clases de `VID 3.6`; el códec; el contenedor; la profundidad de color; HDR, sí o no; la tasa de bits y la duración, en minutos) y «Pistas» (el idioma del audio, el de los subtítulos y el códec del audio: un vídeo cuenta en cada uno de los suyos); las columnas de partida de «Metadatos» en Vídeo, «Tipo de vídeo», «Resolución» e «Idioma del audio». En tres partes: ~~`3.3a`~~, los nombres de los formatos, a `core/video/codecs.py` (hecho y verificado el 09/12/2026); ~~`3.3b`~~, los campos de un solo valor, el título en «Texto» y las columnas de partida (hecho el 09/12/2026; falta verificarlo); `3.3c`, los de las pistas (un vídeo cuenta en varios valores, como con las palabras clave: servirá también para los géneros y las personas). Los campos sin datos todavía, con el paso que los rellene (`VID 6.1` a `6.3` y `VID 7`).
-- ~~**VID 3.4** La tarjeta con el título de la obra~~: hecho el 08/12/2026 (`ui_helpers/models/video_cards.py`; [MOD_VIDEO.md](MOD_VIDEO.md) §10.2, V27): `3.4a` (las filas de la cuadrícula traen su obra), verificado; `3.4b` (los textos: «Lucky · S01E01», «El Padrino 1 · 4K HDR»...) y `3.4c` (el episodio, sin recortar), verificados.
-- ~~**VID 3.6** La resolución por clases~~: hecho el 09/12/2026, idea del autor (`core/video/resolution.py` y la fila «Resolución» de la sección «Vídeo», entre «Vídeo» y «Color», con el tamaño y una insignia con su clase; [MOD_VIDEO.md](MOD_VIDEO.md) V32): 4K, FHD, HD y SD, por el ancho o el alto, el que dé más; con varios vídeos, la insignia solo si todos son de la misma clase. Verificado. Las mismas clases, en el filtro (`VID 3.3`).
-- ~~**VID 3.5** La vista de obras~~: hecha el 08/12/2026 (la vista «Títulos»: `core/catalog/work_rows.py` y `ui_helpers/models/work_cards.py`; [MOD_VIDEO.md](MOD_VIDEO.md) §10.2, V28 y V29): `3.5a` (la reorganización del controlador de las vistas) y `3.5b` (la vista, con la primera tarjeta seleccionada al entrar), verificados.
 
 ### Fase VID 4 — Miniaturas
 
@@ -320,7 +306,7 @@ Definido con el autor el 16/11/2026 y perfilándose desde el 06/12/2026. La arqu
 Antes de empezar: comprobar las condiciones de TMDb para el uso interno de la empresa (V2).
 
 - **VID 7.1** El proveedor de fichas (`core/video/providers/`) y Opciones > Vídeo.
-- **VID 7.2** «Identificar…» para una obra: candidatos, elegir, descargar la ficha, el reparto, el cartel y el fondo.
+- **VID 7.2** «Identificar…» para una obra: candidatos, elegir, descargar la ficha, el reparto, el cartel y el fondo. Con ella, «Puntuación» (la de la web) en los filtros (V33).
 - **VID 7.3** Por lotes, en segundo plano y cancelable.
 - **VID 7.4** «Actualizar la ficha» sin pisar lo editado a mano.
 - **VID 7.5** Las fotos del director y de los actores, para la ficha.

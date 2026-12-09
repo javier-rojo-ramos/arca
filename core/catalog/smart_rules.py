@@ -53,6 +53,10 @@ registra 'catalog_schema.configure_connection' en cada conexión.
 Todo es inmutable ('frozen' y tuplas), así que un 'RuleSet' se puede comparar con '==' y
 usar como clave de un diccionario (lo necesita 'GridSource').
 
+2.4.0 Los campos de VARIOS valores por archivo ('SmartField.multi': las pistas de un vídeo,
+      VID 3.3c): «es X», alguno de sus valores es X; «no es X», ninguno; «tiene valor» y
+      «está vacío», con o sin alguno. Por la consulta de sus valores, como las palabras
+      clave ('_multi_condition').
 2.3.0 Grupos de reglas (un nivel): validación, SQL con paréntesis por grupo, JSON versión 2
       (se sigue leyendo la 1) y texto legible con los grupos sangrados.
 2.2.0 «termina con» en las reglas de palabras clave (la barra de filtros busca con él en
@@ -66,7 +70,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.smart_rules
 """
 
-__version__ = "2.3.0"
+__version__ = "2.4.0"
 __all__ = [
     "FIELDS",
     "MATCH_ALL",
@@ -342,6 +346,22 @@ def _keyword_condition(op: str, value: Any) -> tuple[str, tuple[Any, ...]]:
     return f"m.id {negate}IN ({_KEYWORD_WITH_CHILDREN.format(base=base)})", params
 
 
+def _multi_condition(spec: SmartField, op: str, value: Any) -> tuple[str, tuple[Any, ...]]:
+    """SQL de una regla de un campo de VARIOS valores ('SmartField.multi'): 'spec.column' da
+    una fila (media_id, value) por valor. «es X» = alguno es X; «no es X» = ninguno (también
+    sin ninguno); «tiene valor» / «está vacío» = con alguno / sin ninguno. Como con las
+    palabras clave, una subconsulta NO correlacionada: SQLite la calcula una vez."""
+    values = f"SELECT v.media_id FROM ({spec.column}) AS v"
+    if op == "is_set":
+        return f"m.id IN ({values})", ()
+    if op == "is_not_set":
+        return f"m.id NOT IN ({values})", ()
+    if op in ("eq", "ne"):
+        negate = "NOT " if op == "ne" else ""
+        return f"m.id {negate}IN ({values} WHERE v.value = ?)", (value,)
+    raise ValueError(f"Operador {op!r} sin traducción a SQL para «{spec.label}».")
+
+
 def _condition(spec: SmartField, rule: Rule) -> tuple[str, tuple[Any, ...]]:
     """SQL de UNA regla ya validada (sin la restricción de tipo de medio)."""
     col = spec.column
@@ -351,6 +371,9 @@ def _condition(spec: SmartField, rule: Rule) -> tuple[str, tuple[Any, ...]]:
     # Palabras clave: van por sus tablas, no por una columna
     if spec.kind == KIND_KEYWORD:
         return _keyword_condition(op, value)
+    # Varios valores por archivo (las pistas de un vídeo): por la consulta de sus valores
+    if spec.multi:
+        return _multi_condition(spec, op, value)
 
     # Sin valor
     if op == "is_set":

@@ -82,7 +82,7 @@ Es el mismo en todos los módulos y depende solo de la selección ([FLUJOS.md](F
 ## 5. Filtros, orden y colecciones inteligentes
 
 - **Barra de filtros** (común; [FLUJOS.md](FLUJOS.md) §15; `controllers/filter_controller.py`): «Texto», «Atributos» (marcas, estrellas, colores, selección rápida, foto o vídeo), «Metadatos» (columnas en cascada) y los ajustes personalizados, entre ellos «Ubicación» y «Sin ubicación».
-- **Un solo motor** para filtros y colecciones inteligentes: las reglas (`RuleSet`) y los campos de `core/catalog/smart_fields.py` (grupos «Estándar» e «Imagen» y, por los vídeos del móvil, «Vídeo», desde `VID 3.3b`: su formato; los de la obra, vacíos); la lista y lo que se ve de cada campo, en [METADATOS.md](METADATOS.md).
+- **Un solo motor** para filtros y colecciones inteligentes: las reglas (`RuleSet`) y los campos de `core/catalog/smart_fields.py` (grupos «Estándar» e «Imagen» y, por los vídeos del móvil, «Vídeo», desde `VID 3.3`: su formato y sus pistas; los de la obra, vacíos); la lista y lo que se ve de cada campo, en [METADATOS.md](METADATOS.md).
 
 ## 6. Datos
 

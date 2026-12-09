@@ -19,6 +19,7 @@ Organización (lo que ve el usuario en el menú "campo" del editor):
     Vídeo ▸           solo vídeos (de las dos bibliotecas; los apartados del inspector)
         Ficha           Título, Tipo de vídeo, Año, Versión (los de la obra; VID 3.3b)
         Formato         Resolución, Códec, Contenedor, Profundidad de color, HDR...
+        Pistas          Códec del audio, Idioma del audio, Idioma de los subtítulos
     Audio ▸           solo canciones
         Etiquetas       Artista, Álbum, Año, Pista, Disco, Género, Artista del álbum...
         Formato         Formato, Tasa de bits, Frecuencia de muestreo, Canales...
@@ -43,11 +44,18 @@ Cómo añadir un campo:
        columna en «Metadatos» de la barra de filtros (solo campos con pocos valores y
        muy repetidos: no el nombre de archivo ni un tamaño). Los años, con
        'group_digits=False' («2016» y no «2.016» en el editor) y 'browse_descending=True'
-       (en la columna, del más reciente al más antiguo).
+       (en la columna, del más reciente al más antiguo). Un campo con VARIOS valores por
+       archivo (las pistas de un vídeo), con 'multi=True' y, en 'column', la consulta que
+       da sus valores (ver 'SmartField').
     2. Nada más: el motor, el editor y la descripción de la regla lo toman de aquí.
 Cómo añadir un grupo (p. ej. libros, cuando exista su tabla de detalles): una línea en
 'GROUPS' con sus 'media_types'; sus campos, con 'group=' su clave.
 
+1.10.0 Los campos de VARIOS valores por archivo ('SmartField.multi'; VID 3.3c): «Pistas»
+       de «Vídeo», «Códec del audio» (el primero, lo pidió el autor), «Idioma del audio»
+       e «Idioma de los subtítulos», también columnas de «Metadatos». Un vídeo cuenta en
+       cada uno de sus valores, como con las palabras clave; una pista sin idioma, «Sin
+       idioma definido» ('und').
 1.9.0 Grupo «Vídeo» (VID 3.3b; acordado con el autor el 09/12/2026, docs/MOD_VIDEO.md V33):
       «Ficha», los de la obra («Título», el de la tarjeta; «Tipo de vídeo», «Año» y
       «Versión»), y «Formato», los del archivo («Resolución», por las clases de
@@ -82,7 +90,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.smart_fields
 """
 
-__version__ = "1.9.0"
+__version__ = "1.10.0"
 # ruff: noqa: RUF022
 __all__ = [
     "KIND_BOOL",
@@ -92,6 +100,7 @@ __all__ = [
     "KIND_NUMBER",
     "KIND_RATING",
     "KIND_TEXT",
+    "UNDEFINED_LANGUAGE",
     "FIELDS",
     "GROUPS",
     "OPERATORS",
@@ -113,8 +122,9 @@ from core.audio.codecs import CODEC_NAMES
 from core.catalog.libraries import LIBRARY_NAMES, Library
 from core.catalog.media_types import MediaType
 from core.tracks.activities import ACTIVITIES
-from core.video.codecs import CONTAINER_NAMES, VIDEO_CODEC_NAMES
+from core.video.codecs import AUDIO_CODEC_NAMES, CONTAINER_NAMES, VIDEO_CODEC_NAMES
 from core.video.kinds import KINDS
+from core.video.languages import LANGUAGE_NAMES
 from core.video.resolution import RESOLUTION_CLASSES
 
 # -----------------------------------------------------------------------------
@@ -238,7 +248,8 @@ class SmartField:
         section: Subtítulo dentro del grupo ("Archivo", "Fechas"...).
         kind: Tipo de valor (KIND_*).
         column: Expresión SQL sobre 'media_items' (alias 'm'). Sale SIEMPRE de esta lista
-            cerrada: nunca de un texto que venga de fuera.
+            cerrada: nunca de un texto que venga de fuera. Con 'multi', una consulta que
+            da una fila por valor, con las columnas 'media_id' y 'value' (sin NULL).
         choices: KIND_ENUM: (valor, texto) de cada opción, en orden.
         unit: KIND_NUMBER: unidad que ve el usuario ("km", "MB", "mm"...).
         scale: KIND_NUMBER: cuántas unidades de la BD hay en una unidad del usuario (p. ej.
@@ -253,6 +264,12 @@ class SmartField:
         group_digits: KIND_NUMBER: el editor separa los miles («1.024 px»); no en los años.
         browse_descending: KIND_NUMBER: en la columna de «Metadatos», de mayor a menor (los
             años, del más reciente, como «Fecha de captura»).
+        multi: El archivo puede tener VARIOS valores (las pistas de un vídeo; después, sus
+            géneros y sus personas): solo KIND_ENUM, con «es», «no es», «tiene valor» y
+            «está vacío». «es X» = alguno de sus valores es X; «no es X», ninguno; «está
+            vacío», sin ninguno. Las reglas ('smart_rules') y los recuentos de «Metadatos»
+            ('metadata_values', un archivo en cada uno de sus valores) van por 'column',
+            como con las palabras clave.
     """
 
     key: str
@@ -270,6 +287,7 @@ class SmartField:
     browse: bool = False
     group_digits: bool = True
     browse_descending: bool = False
+    multi: bool = False
 
     @property
     def allowed_operators(self) -> tuple[str, ...]:
@@ -304,6 +322,15 @@ def _work(column: str) -> str:
     return (
         f"(SELECT w.{column} FROM video_details AS d JOIN video_works AS w ON w.id = d.work_id "
         "WHERE d.media_id = m.id)"
+    )
+
+
+def _track_values(kind: str, value: str) -> str:
+    """Los valores de las pistas de un tipo ('audio' o 'subtitle') de cada vídeo, para un
+    campo 'multi': una fila (media_id, value) por pista, sin las que no tienen el dato."""
+    return (
+        f"SELECT t.media_id AS media_id, {value} AS value FROM video_tracks AS t "
+        f"WHERE t.kind = '{kind}' AND ({value}) IS NOT NULL"
     )
 
 
@@ -362,6 +389,17 @@ _CONTAINER_CHOICES = tuple(CONTAINER_NAMES.items())
 _HDR_SQL = f"(COALESCE({_detail('video_details', 'hdr')}, '') <> '')"
 # Las listas que admiten «está vacío» (sin el dato)
 _ENUM_OPERATORS = ("eq", "ne", "is_set", "is_not_set")
+# Las pistas (VID 3.3c): los idiomas, con su nombre en español (un código que no esté en la
+# lista, p. ej. 'ast', no sale en la columna ni se puede elegir: para eso, añadirlo a
+# 'LANGUAGE_NAMES'); una pista que no lo dice, «Sin idioma definido», con el código de ISO
+# 639-2 para «indeterminado» ('und'), que el lector nunca guarda (lo guarda como NULL)
+UNDEFINED_LANGUAGE = "und"
+_LANGUAGE_CHOICES = (*LANGUAGE_NAMES.items(), (UNDEFINED_LANGUAGE, "Sin idioma definido"))
+# Los códecs de audio, por su nombre básico (sin la variante: «TrueHD», no «TrueHD Atmos»);
+# los PCM, juntos ('pcm_s16le', 'pcm_s24le'...), como en el inspector
+_AUDIO_CODEC_CHOICES = (*AUDIO_CODEC_NAMES.items(), ("pcm", "PCM"))
+_TRACK_LANGUAGE_SQL = f"COALESCE(t.language, '{UNDEFINED_LANGUAGE}')"
+_TRACK_CODEC_SQL = "CASE WHEN substr(t.codec, 1, 4) = 'pcm_' THEN 'pcm' ELSE t.codec END"
 
 # El año de una canción: solo el año de su fecha (casi nunca tiene más; docs/MOD_MUSICA.md §3.1)
 _YEAR_SQL = "CAST(substr(m.content_created_at, 1, 4) AS INTEGER)"
@@ -481,6 +519,18 @@ _FIELD_LIST: tuple[SmartField, ...] = (
     SmartField("video_duration", "Duración", "video", "Formato", KIND_NUMBER, "m.duration",
                unit="min", scale=60, operators=("gt", "gte", "lt", "lte", "between")),
 
+    # Las pistas (VID 3.3c): un vídeo cuenta en cada uno de sus valores. «Idioma del audio es
+    # Inglés» = alguna pista en inglés; «está vacío» = sin pistas de ese tipo («Ninguno»)
+    SmartField("video_audio_codec", "Códec del audio", "video", "Pistas", KIND_ENUM,
+               _track_values("audio", _TRACK_CODEC_SQL), choices=_AUDIO_CODEC_CHOICES,
+               operators=_ENUM_OPERATORS, browse=True, multi=True),
+    SmartField("video_audio_language", "Idioma del audio", "video", "Pistas", KIND_ENUM,
+               _track_values("audio", _TRACK_LANGUAGE_SQL), choices=_LANGUAGE_CHOICES,
+               operators=_ENUM_OPERATORS, browse=True, multi=True),
+    SmartField("video_subtitle_language", "Idioma de los subtítulos", "video", "Pistas",
+               KIND_ENUM, _track_values("subtitle", _TRACK_LANGUAGE_SQL),
+               choices=_LANGUAGE_CHOICES, operators=_ENUM_OPERATORS, browse=True, multi=True),
+
     # --- Audio (solo canciones), en el orden de la sección «Audio» del inspector ----------
     # «Título» y «Comentario» no se repiten: son «Título» y «Descripción» de Estándar.
     # El artista es el «Autor» de Estándar, con su nombre de música y solo en las canciones
@@ -585,6 +635,8 @@ if __name__ == "__main__":
             assert field.choices, field.key
         assert field.scale > 0, field.key
         assert field.clock in ("local", "utc"), field.key
+        if field.multi:  # varios valores: solo listas, con sus cuatro operadores
+            assert field.kind == KIND_ENUM and set(field.allowed_operators) <= set(_ENUM_OPERATORS)
     assert [g.key for g in visible_groups()] == ["standard", "image", "video", "audio", "track"]
     assert FIELDS["audio_album"].media_types == ("audio",)
     assert FIELDS["iso"].media_types == ("photo",)
@@ -595,9 +647,9 @@ if __name__ == "__main__":
     assert FIELDS["audio_codec"].choice_label("vorbis") == "Ogg Vorbis"
     # Solo los números tienen miles sin separar u orden inverso (los años)
     assert all(f.kind == KIND_NUMBER for f in _FIELD_LIST if not f.group_digits or f.browse_descending)
-    # Columnas de «Metadatos»: 48 campos; fuera los de casi un valor por archivo y los continuos
+    # Columnas de «Metadatos»: 51 campos; fuera los de casi un valor por archivo y los continuos
     browse = {field.key for field in browse_fields()}
-    assert len(browse) == 48, len(browse)
+    assert len(browse) == 51, len(browse)
     assert not browse & {"file_name", "title", "description", "folder", "file_size", "width",
                          "height", "track_distance", "track_gain", "track_loss",
                          "track_max_elevation", "audio_track", "audio_disc", "audio_bitrate",
@@ -606,7 +658,7 @@ if __name__ == "__main__":
     assert len(fields_in_group("audio")) == 15 and len(browse_fields("audio")) == 11
 
     # Vídeo (VID 3.3b): los de la obra y los del formato, solo de los vídeos
-    assert len(fields_in_group("video")) == 11 and len(browse_fields("video")) == 8
+    assert len(fields_in_group("video")) == 14 and len(browse_fields("video")) == 11
     assert FIELDS["video_kind"].media_types == ("video",)
     assert FIELDS["video_kind"].choice_label("series") == "Serie"
     assert FIELDS["video_codec"].choice_label("hevc") == "HEVC (H.265)"
@@ -629,6 +681,25 @@ if __name__ == "__main__":
         ).fetchone()
         expected = resolution_class(width, height)
         assert key == (expected.key if expected else None), (width, height, key)
+
+    # Las pistas (VID 3.3c): un valor por pista; sin idioma, 'und'; los PCM, juntos; sin
+    # códec, nada; los subtítulos, aparte
+    db.execute("CREATE TABLE video_tracks(media_id, kind, language, codec)")
+    db.executemany("INSERT INTO video_tracks VALUES (?, ?, ?, ?)", [
+        (1, "audio", "es", "ac3"), (1, "audio", "en", "truehd"), (2, "audio", None, "pcm_s16le"),
+        (2, "audio", "es", None), (1, "subtitle", "es", "subrip"),
+    ])  # fmt: skip
+    multi_fields = [field.key for field in _FIELD_LIST if field.multi]
+    assert multi_fields == ["video_audio_codec", "video_audio_language", "video_subtitle_language"]
+    for key, expected in (
+        ("video_audio_language", [(1, "en"), (1, "es"), (2, "es"), (2, "und")]),
+        ("video_subtitle_language", [(1, "es")]),
+        ("video_audio_codec", [(1, "ac3"), (1, "truehd"), (2, "pcm")]),
+    ):
+        assert sorted(db.execute(FIELDS[key].column).fetchall()) == expected, key
+    assert FIELDS["video_audio_language"].choice_label(UNDEFINED_LANGUAGE) == "Sin idioma definido"
+    assert FIELDS["video_audio_language"].choice_label("en") == "Inglés"
+    assert FIELDS["video_audio_codec"].choice_label("pcm") == "PCM"
     db.close()
     print(f"{len(FIELDS)} campos en {len(visible_groups())} grupos visibles.")
     print("Autoprueba finalizada correctamente.")

@@ -14,10 +14,11 @@ Decidido por el autor el 15/11/2026:
       09/12/2026 (VID 3.2), los suyos: «Título», «Año», «Duración» y «Resolución»
       delante de los de siempre, sin «Hora de captura»; de partida, «Título».
     - Filtros: el tipo «vídeo» en «Atributos»; en «Metadatos», de partida, fecha y palabras
-      clave, y desde el 09/12/2026 (VID 3.3b), «Tipo de vídeo» y «Resolución» (con VID 3.3c,
-      también «Idioma del audio»).
+      clave, y desde el 09/12/2026 (VID 3.3b y 3.3c), «Tipo de vídeo», «Resolución» e
+      «Idioma del audio».
     - Textos de la barra, provisionales hasta que se decidan los nombres ('_TEXTS').
 
+1.4.0 También «Idioma del audio» entre las columnas de partida de «Metadatos» (VID 3.3c).
 1.3.0 Las columnas de partida de «Metadatos»: «Tipo de vídeo» y «Resolución» (VID 3.3b).
 1.2.0 Su orden: «Título» (el de partida), «Año», «Duración» y «Resolución», y los de
       siempre sin «Hora de captura» (VID 3.2).
@@ -28,7 +29,7 @@ Decidido por el autor el 15/11/2026:
 1.0.0 Primera versión (15/11/2026): sustituye al módulo provisional.
 """
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 __all__ = ["VideoModule"]
 
 # Módulos del proyecto
@@ -74,9 +75,9 @@ class VideoModule(LibraryModule):
         return (MediaType.VIDEO,)
 
     def filter_metadata_fields(self) -> tuple[str, ...]:
-        """Columnas de partida de «Metadatos»: el tipo de vídeo y la resolución (VID 3.3b;
-        acordado con el autor, docs/MOD_VIDEO.md V33)."""
-        return ("video_kind", "video_resolution")
+        """Columnas de partida de «Metadatos»: el tipo de vídeo, la resolución y el idioma
+        del audio (VID 3.3b y 3.3c; acordado con el autor, docs/MOD_VIDEO.md V33)."""
+        return ("video_kind", "video_resolution", "video_audio_language")
 
     def sort_fields(self) -> tuple[str, ...]:
         """Los de la obra y del vídeo y, detrás, los de siempre (sin «Hora de captura»)."""

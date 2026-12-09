@@ -39,6 +39,8 @@ Uso (lo crea el panel de «Metadatos»):
     column.set_values(fetch_metadata_values(...), chosen)
     column.values_changed.connect(...)
 
+1.6.0 Las pistas de los vídeos (VID 3.3c): sin pistas de esa clase, «Ninguno»; una pista
+      sin idioma, «Sin idioma definido» (de la lista del campo).
 1.5.0 Los de los vídeos (VID 3.3b): «Sin año» (como el de las canciones) y «Sin versión».
 1.4.0 Los valores de las canciones (MUS 2.3): «Sin artista», «Sin álbum», «Sin año» y
       «Sin género» (los tres primeros, los de la barra de Música), la frecuencia de
@@ -62,7 +64,7 @@ Vista de ejemplo (abre una ventana y espera a que se cierre): tres columnas con 
     python -m ui_helpers.widgets.metadata_column --ventana
 """
 
-__version__ = "1.5.0"
+__version__ = "1.6.0"
 __all__ = [
     "ADD_COLUMN_TEXT",
     "ALL_TEXT",
@@ -143,6 +145,10 @@ _UNKNOWN_TEXTS: dict[str, str] = {
     # Los vídeos: casi ninguno tiene año (hasta la ficha, VID 6 y 7) ni es una versión
     "video_year": "Sin año",
     "video_edition": "Sin versión",
+    # Sin pistas de esa clase (una pista sin idioma es otra fila: «Sin idioma definido»)
+    "video_audio_language": "Ninguno",
+    "video_subtitle_language": "Ninguno",
+    "video_audio_codec": "Ninguno",
 }
 _NO_RATING_TEXT = "Sin valoración"  # la valoración 0 (no es «sin dato»: es su valor)
 _BOOL_TEXTS = {1: "Sí", 0: "No"}
@@ -551,6 +557,9 @@ if __name__ == "__main__":
     assert value_text("flag", 0) == "Sin marca" and value_text("flag", -1) == "Rechazada"
     assert value_text("has_gps", 1) == "Sí" and value_text("is_missing", 0) == "No"
     assert value_text("media_type", "video") == "Vídeo"
+    assert value_text("video_subtitle_language", None) == "Ninguno"
+    assert value_text("video_audio_language", "und") == "Sin idioma definido"
+    assert value_text("video_audio_codec", "pcm") == "PCM"
     assert value_text("iso", 100) == "ISO 100" and value_text("f_number", 1.78) == "f/1,78"
     assert value_text("f_number", 2.8) == "f/2,8" and value_text("focal_length", 26.0) == "26 mm"
     assert value_text("exposure_time", 1 / 121) == "1/121 s"
