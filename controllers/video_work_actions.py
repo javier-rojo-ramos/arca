@@ -4,13 +4,14 @@
         └─► VideoWorkActions.request_kind: guarda el tipo en segundo plano
             ('video_works.set_work_kind') → las tarjetas cargadas reciben el tipo nuevo
             (para que el submenú marque el actual) → «Tipo cambiado: 9 vídeos.» en la barra
-            de estado (o «No había nada que cambiar.»)
+            de estado (o «No había nada que cambiar.») → 'on_changed' (el inspector, para
+            la fila «Tipo» de «Ficha», VID 3.1b)
 
 El tipo es de la obra (V16): cambiarlo en un episodio lo cambia en toda su serie, así que el
 número de vídeos del mensaje puede ser mayor que el de los elegidos. Textos acordados con el
-autor el 08/12/2026, como los del menú «Biblioteca». Hoy el tipo no se ve en ningún otro sitio
-(ni en la tarjeta ni en un filtro): no hay que recargar nada. Cuando lo haya (la barra por
-tipos, VID 5.1; el filtro, VID 3.3), se pondrá al día aquí.
+autor el 08/12/2026, como los del menú «Biblioteca». El tipo no sale en la tarjeta ni en un
+filtro: no hay que recargar la cuadrícula; sí, la ficha del inspector ('on_changed'). Cuando
+salga en otro sitio (la barra por tipos, VID 5.1; el filtro, VID 3.3), se pondrá al día aquí.
 
 Aquí irán también, más adelante, «Visto», «Agrupar en una obra» y «Separar» (VID 6).
 
@@ -18,8 +19,10 @@ El controlador principal solo lo crea:
     self._video_work_actions = VideoWorkActions(
         self, self.grid_actions, self.mosaico_model, get_db=lambda: self.db,
         on_error=self._on_grid_save_error,
+        on_changed=...,   # vuelve a pedir el inspector
     )
 
+1.1.0 'on_changed': tras cambiar el tipo, el inspector se pone al día (VID 3.1b).
 1.0.2 La autoprueba, con la firma de 'set_work_kind_values' de nuevo sin None (VID 3.4a).
 1.0.1 La autoprueba, con la firma nueva de 'set_work_kind_values' (admite None).
 1.0.0 Primera versión (08/12/2026; docs/MOD_VIDEO.md, paso VID 2.3).
@@ -28,7 +31,7 @@ Prueba rápida (desde la raíz del proyecto; sin ventana):
     python -m controllers.video_work_actions
 """
 
-__version__ = "1.0.2"
+__version__ = "1.1.0"
 __all__ = ["NOTHING_CHANGED_TEXT", "VideoWorkActions", "kind_changed_text"]
 
 # Librerías estándar
@@ -66,6 +69,7 @@ class VideoWorkActions(QObject):
         *,
         get_db: Callable[[], Any],
         on_error: Callable[[Exception], None],
+        on_changed: Callable[[], None] | None = None,
     ) -> None:
         """Conecta las señales del menú de la cuadrícula.
 
@@ -76,12 +80,15 @@ class VideoWorkActions(QObject):
             get_db: Devuelve el gestor de la base de datos del catálogo abierto, o None.
             on_error: Qué hacer si no se puede guardar (el del controlador principal: avisa y
                 recarga la cuadrícula).
+            on_changed: Qué hacer tras cambiar el tipo de algo (volver a pedir el
+                inspector: la fila «Tipo» de «Ficha»). Sin cambios, no se llama.
         """
         super().__init__(window)
         self._window = window
         self._model = model
         self._get_db = get_db
         self._on_error = on_error
+        self._on_changed = on_changed
         grid_actions.work_kind_change_requested.connect(self.request_kind)
 
     def request_kind(self, media_ids: list, kind: str) -> None:
@@ -106,6 +113,8 @@ class VideoWorkActions(QObject):
             return
         self._model.set_work_kind_values(changes)
         message_bar(self._window, kind_changed_text(len(changes)), AppIcons.CHECK_CIRCLE)
+        if self._on_changed is not None:
+            self._on_changed()
 
 
 if __name__ == "__main__":
@@ -187,8 +196,10 @@ if __name__ == "__main__":
     model = FakeModel()
     db: FakeDb | None = FakeDb(conn)
     errors: list[Exception] = []
+    changed: list[bool] = []  # las veces que se avisa (al inspector)
     actions = VideoWorkActions(
-        window, grid, model, get_db=lambda: db, on_error=errors.append  # type: ignore[arg-type]
+        window, grid, model, get_db=lambda: db, on_error=errors.append,  # type: ignore[arg-type]
+        on_changed=lambda: changed.append(True),
     )
 
     def status_text() -> str:
@@ -199,9 +210,11 @@ if __name__ == "__main__":
     grid.work_kind_change_requested.emit([1], "documentary")
     assert model.received == [{1: "documentary", 2: "documentary"}], model.received
     assert status_text() == "Tipo cambiado: 2 vídeos.", status_text()
-    # Otra vez lo mismo: nada que cambiar
+    assert changed == [True]  # el inspector, avisado
+    # Otra vez lo mismo: nada que cambiar (ni que avisar)
     grid.work_kind_change_requested.emit([2], "documentary")
     assert len(model.received) == 1 and status_text() == NOTHING_CHANGED_TEXT
+    assert changed == [True]
     # Uno solo, en singular
     grid.work_kind_change_requested.emit([3], "documentary")
     assert model.received[-1] == {3: "documentary"} and status_text() == "Tipo cambiado: 1 vídeo."
@@ -209,6 +222,7 @@ if __name__ == "__main__":
     # Un tipo que no está en la lista: al 'on_error' del controlador principal, sin cambios
     grid.work_kind_change_requested.emit([3], "Documental")
     assert len(errors) == 1 and isinstance(errors[0], ValueError) and len(model.received) == 2
+    assert len(changed) == 2  # con el error, no se avisa
     # Con el catálogo cerrado, nada
     db = None
     grid.work_kind_change_requested.emit([1], "movie")

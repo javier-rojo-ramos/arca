@@ -10,10 +10,14 @@ Decidido por el autor el 15/11/2026:
     - Vistas: cuadrícula y vista individual (sin mapa: las películas no tienen ubicación).
       Desde el 08/12/2026, también «Títulos», una tarjeta por obra, la de partida
       (VID 3.5).
-    - Orden: los campos de siempre más «Duración»; de partida, por nombre.
+    - Orden: los campos de siempre más «Duración»; de partida, por nombre. Desde el
+      09/12/2026 (VID 3.2), los suyos: «Título», «Año», «Duración» y «Resolución»
+      delante de los de siempre, sin «Hora de captura»; de partida, «Título».
     - Filtros: el tipo «vídeo» en «Atributos»; en «Metadatos», fecha y palabras clave.
     - Textos de la barra, provisionales hasta que se decidan los nombres ('_TEXTS').
 
+1.2.0 Su orden: «Título» (el de partida), «Año», «Duración» y «Resolución», y los de
+      siempre sin «Hora de captura» (VID 3.2).
 1.1.0 La vista «Títulos» (una tarjeta por obra), entre la cuadrícula y la individual, y
       la de partida (VID 3.5b). La cabecera, con VID 5 en lugar del «paso A.6».
 1.0.1 Su clave, título, icono y biblioteca, de 'config/app_modules.py' (docs/PENDIENTE.md,
@@ -21,14 +25,14 @@ Decidido por el autor el 15/11/2026:
 1.0.0 Primera versión (15/11/2026): sustituye al módulo provisional.
 """
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 __all__ = ["VideoModule"]
 
 # Módulos del proyecto
 from config.app_modules import module_spec
 from controllers.app_modules.center_views import CenterView
 from controllers.app_modules.library_module import LibraryModule
-from core.catalog.grid_orders import NAME_ORDER, VIDEO_AUDIO_SORT_FIELDS, GridOrder
+from core.catalog.grid_orders import VIDEO_SORT_FIELDS, VIDEO_TITLE_ORDER, GridOrder
 from core.catalog.media_types import MediaType
 from ui_helpers.helpers.mode_toolbar import MODE_VIDEO
 from ui_helpers.sidebars.library_sidebar import LibraryTexts
@@ -71,9 +75,9 @@ class VideoModule(LibraryModule):
         return ("captured_at", "keyword")
 
     def sort_fields(self) -> tuple[str, ...]:
-        """Los de siempre más «Duración»."""
-        return VIDEO_AUDIO_SORT_FIELDS
+        """Los de la obra y del vídeo y, detrás, los de siempre (sin «Hora de captura»)."""
+        return VIDEO_SORT_FIELDS
 
     def default_order(self) -> GridOrder:
-        """Por nombre."""
-        return NAME_ORDER
+        """Por título: los archivos de cada obra, juntos y en orden (VID 3.2)."""
+        return VIDEO_TITLE_ORDER

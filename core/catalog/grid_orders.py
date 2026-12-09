@@ -29,6 +29,13 @@ Reglas del ORDER BY (ver 'order_by_sql'):
     - Los textos de la música se comparan sin mayúsculas ni acentos ('SortColumn.folded',
       con la función SQL 'arca_fold'), como las secciones «Artistas» y «Años»: «Álvaro»
       va entre «Alberto» y «Ana», no detrás de la Z.
+    - Los campos de Vídeo (VID 3.2), como los de la música: el título (el de ordenar, si lo
+      tiene) y el año de la obra ('video_works', por 'video_details.work_id'; sin obra, el
+      título del archivo) y la resolución (ancho × alto). Detrás, siempre hacia arriba, el
+      sitio de cada archivo en su obra: así los de una obra van juntos y en orden (los
+      episodios por temporada y número, los especiales al final; las partes; de las
+      versiones, primero la que no tiene marca: como dentro de una obra en «Títulos»).
+      Los artículos cuentan («El Padrino», en la E) y los números se comparan como texto.
 
 Añadir un campo: una línea en '_FIELD_LIST'. Si ordena por una columna de una tabla de
 detalles ('track_details', 'photo_details'...), se dice en 'SortColumn.table': sale como
@@ -37,8 +44,11 @@ Las claves son las de las colecciones inteligentes ('smart_fields.py') cuando ex
 
 No todos los campos valen para todos los módulos: 'COMMON_SORT_FIELDS' son los de cualquier
 archivo (los que ofrecen el Catálogo e Imagen), 'TRACK_SORT_FIELDS', los del módulo Tracks,
-'VIDEO_AUDIO_SORT_FIELDS', los de Vídeo, y 'AUDIO_SORT_FIELDS', los de Música.
+'VIDEO_SORT_FIELDS', los de Vídeo, y 'AUDIO_SORT_FIELDS', los de Música.
 
+1.5.0 Los campos de Vídeo (VID 3.2; acordados con el autor el 09/12/2026): «Título» y «Año»
+      de la obra y «Resolución»; 'VIDEO_SORT_FIELDS' (sin «Hora de captura», como en
+      Música) sustituye a 'VIDEO_AUDIO_SORT_FIELDS', y 'VIDEO_TITLE_ORDER', el de partida.
 1.4.0 «Tasa de bits» en Música (MUS 2.3; pedido por el autor el 26/11/2026: la tasa no es
       columna de «Metadatos», y así se ven las canciones de mejor y de peor calidad).
 1.3.0 Los campos de la música (MUS 2.2): «Artista» (artista del álbum o, sin él, el
@@ -58,7 +68,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.grid_orders
 """
 
-__version__ = "1.4.0"
+__version__ = "1.5.0"
 __all__ = [
     "ARTIST_ORDER",
     "AUDIO_SORT_FIELDS",
@@ -67,7 +77,8 @@ __all__ = [
     "NAME_ORDER",
     "SORT_FIELDS",
     "TRACK_SORT_FIELDS",
-    "VIDEO_AUDIO_SORT_FIELDS",
+    "VIDEO_SORT_FIELDS",
+    "VIDEO_TITLE_ORDER",
     "GridOrder",
     "SortColumn",
     "SortField",
@@ -143,6 +154,52 @@ _ALBUM = SortColumn("album", nullable=True, table="audio_details", folded=True)
 _DISC = SortColumn("disc_number", nullable=True, table="audio_details")
 _TRACK = SortColumn("track_number", nullable=True, table="audio_details")
 
+# Las columnas de Vídeo (VID 3.2). La obra de un archivo, por 'video_details.work_id'
+_WORK_JOIN = (
+    "FROM video_details AS d JOIN video_works AS w ON w.id = d.work_id "
+    "WHERE d.media_id = {alias}.id"
+)
+# El título: el de ordenar («Padrino, El»), si lo tiene; si no, el de la obra; sin obra, el
+# del archivo ('media_items.title', nunca NULL)
+_VIDEO_TITLE = SortColumn(
+    "video_title",
+    expression=(
+        f"COALESCE((SELECT COALESCE(NULLIF(w.sort_title, ''), w.title) {_WORK_JOIN}), "
+        "{alias}.title)"
+    ),
+    folded=True,
+)
+_VIDEO_YEAR = SortColumn("video_year", nullable=True, expression=f"(SELECT w.year {_WORK_JOIN})")
+# Los píxeles (ancho × alto, ya girados): 4K, Full HD, HD... aunque el recorte varíe
+_RESOLUTION = SortColumn(
+    "video_resolution", nullable=True, expression="{alias}.width * {alias}.height"
+)
+# El sitio del archivo en su obra (como '_file_order' de 'work_rows.py'): la obra (dos con
+# el mismo título y año no se mezclan); los episodios por temporada y número, con los
+# especiales (temporada 0) detrás; las partes; de las versiones, primero la que no tiene
+# marca. Lo que no tiene el dato, detrás ('nullable'): una película entre episodios, al final
+_FILE_IN_WORK: tuple[SortColumn, ...] = (
+    SortColumn("work_id", nullable=True, table="video_details"),
+    SortColumn(
+        "is_special",
+        nullable=True,
+        expression=(
+            "(SELECT d.season_number = 0 FROM video_details AS d WHERE d.media_id = {alias}.id)"
+        ),
+    ),
+    SortColumn("season_number", nullable=True, table="video_details"),
+    SortColumn("episode_number", nullable=True, table="video_details"),
+    SortColumn("part_number", nullable=True, table="video_details"),
+    SortColumn(
+        "has_edition",
+        nullable=True,
+        expression=(
+            "(SELECT COALESCE(d.edition, '') <> '' FROM video_details AS d "
+            "WHERE d.media_id = {alias}.id)"
+        ),
+    ),
+)
+
 # Registro de campos, en el orden del desplegable
 _FIELD_LIST: tuple[SortField, ...] = (
     # Hora de captura (EXIF; hora local), como la de Lightroom. Sin ella (aún sin leer
@@ -178,6 +235,14 @@ _FIELD_LIST: tuple[SortField, ...] = (
     # La media de los VBR; hacia arriba, la peor calidad primero
     SortField("audio_bitrate", "Tasa de bits",
               (SortColumn("bitrate", nullable=True, table="audio_details"),)),
+    # --- Vídeo (VID 3.2). Como en la música, la flecha invierte solo el primer criterio:
+    # cada obra, con sus archivos en orden
+    SortField("video_title", "Título", (_VIDEO_TITLE, _VIDEO_YEAR, *_FILE_IN_WORK),
+              reverse_first_only=True),
+    SortField("video_year", "Año", (_VIDEO_YEAR, _VIDEO_TITLE, *_FILE_IN_WORK),
+              reverse_first_only=True),
+    SortField("video_resolution", "Resolución",
+              (_RESOLUTION, _VIDEO_TITLE, _VIDEO_YEAR, *_FILE_IN_WORK), reverse_first_only=True),
 )  # fmt: skip
 
 SORT_FIELDS: dict[str, SortField] = {field.key: field for field in _FIELD_LIST}
@@ -194,11 +259,12 @@ TRACK_SORT_FIELDS: tuple[str, ...] = (
     "file_name", "file_size", "file_modified_at", "added_at",
 )  # fmt: skip
 
-# Los de Vídeo (antes, también los de Audio): los de cualquier archivo y la duración, detrás
-# del nombre (con su navegación propia tendrá los suyos)
-VIDEO_AUDIO_SORT_FIELDS: tuple[str, ...] = (
-    "captured_at", "file_name", "duration", "file_extension", "file_size",
-    "file_modified_at", "added_at",
+# Los de Vídeo (VID 3.2; acordados con el autor el 09/12/2026): primero los de la obra y
+# del vídeo; sin «Hora de captura» (en una película es la fecha del archivo, no la de la
+# obra), como en Música
+VIDEO_SORT_FIELDS: tuple[str, ...] = (
+    "video_title", "video_year", "duration", "video_resolution",
+    "file_name", "file_extension", "file_size", "file_modified_at", "added_at",
 )  # fmt: skip
 
 # Los de Música (decidido por el autor el 26/11/2026): primero los de las canciones; sin
@@ -264,6 +330,8 @@ NAME_ORDER = GridOrder("file_name")
 CAPTURE_TIME_ORDER = GridOrder("captured_at")
 # El de Música: por artista (así un álbum elegido en la barra sale por disco y pista)
 ARTIST_ORDER = GridOrder("audio_album_artist")
+# El de Vídeo: por título (así los archivos de una obra salen juntos y en orden)
+VIDEO_TITLE_ORDER = GridOrder("video_title")
 
 
 def order_by_sql(order: GridOrder, alias: str = "m") -> str:
@@ -379,10 +447,11 @@ if __name__ == "__main__":
     assert names(GridOrder("added_at")) == ["A.dng", "b.jpg", "c.mp4"]
 
     # Las listas por módulo solo nombran campos que existen, sin repetir
-    for keys in (COMMON_SORT_FIELDS, TRACK_SORT_FIELDS, VIDEO_AUDIO_SORT_FIELDS, AUDIO_SORT_FIELDS):
+    for keys in (COMMON_SORT_FIELDS, TRACK_SORT_FIELDS, VIDEO_SORT_FIELDS, AUDIO_SORT_FIELDS):
         assert set(keys) <= set(SORT_FIELDS) and len(set(keys)) == len(keys), keys
     assert not {"track_distance", "track_gain", "duration"} & set(COMMON_SORT_FIELDS)
     assert ARTIST_ORDER.field in AUDIO_SORT_FIELDS and "captured_at" not in AUDIO_SORT_FIELDS
+    assert VIDEO_TITLE_ORDER.field in VIDEO_SORT_FIELDS and "captured_at" not in VIDEO_SORT_FIELDS
 
     # Campos de los tracks: de 'track_details' (subconsulta) y la duración; sin dato, al final
     assert order_by_sql(GridOrder("track_distance", descending=True)) == (
@@ -466,5 +535,82 @@ if __name__ == "__main__":
     assert by_bitrate[:2] == ["x1.mp3", "w1.mp3"] and by_bitrate[-1] == "z1.mp3", by_bitrate
     assert by_bitrate_desc[:2] == ["w1.mp3", "x1.mp3"] and by_bitrate_desc[-1] == "a2.mp3"
     assert "arca_fold(" in order_by_sql(ARTIST_ORDER) and "DESC" not in order_by_sql(ARTIST_ORDER)
+
+    # --- Vídeo (VID 3.2): el título y el año de la obra, la resolución; cada obra, junta y
+    # en su orden. Los nombres de archivo NO siguen ese orden: así se ve que no ordena por ellos
+    db.execute("DELETE FROM media_items")
+
+    def work(title: str, year: int | None, sort_title: str | None = None) -> int:
+        return db.execute(
+            "INSERT INTO video_works(kind, title, year, sort_title) VALUES ('movie', ?, ?, ?)",
+            (title, year, sort_title),
+        ).lastrowid
+
+    def movie(name: str, work_id: int | None, size: tuple[int, int] | None = None,
+              title: str | None = None, **place: Any) -> None:  # fmt: skip
+        """Un vídeo con su obra y su sitio en ella (temporada, episodio, parte, versión)."""
+        width, height = size or (None, None)
+        media_id = db.execute(
+            "INSERT INTO media_items(storage_location_id, relative_path, file_name, title, "
+            "file_extension, media_type, mime_type, file_size, file_mtime_ns, width, height) "
+            "VALUES (1, ?, ?, ?, 'mkv', 'video', 'video/x-matroska', 1, 1, ?, ?)",
+            (name, name, title or name, width, height),
+        ).lastrowid
+        columns = {"work_id": work_id, **place}
+        db.execute(
+            f"INSERT INTO video_details(media_id, {', '.join(columns)}) "
+            f"VALUES (?{', ?' * len(columns)})",
+            (media_id, *columns.values()),
+        )
+
+    bb, padrino, ben_hur = work("Breaking Bad", 2008), work("El Padrino 1", 1972), work("Ben-Hur", 1959)
+    dune_old, dune_new = work("Dune", 1984), work("Dune", 2021)
+    faro = work("El Faro", 2019, sort_title="Faro, El")  # el título de ordenar manda
+    movie("BB especial.mkv", bb, season_number=0, episode_number=1)  # los especiales, detrás
+    movie("Breaking_Bad_1x02.mkv", bb, season_number=1, episode_number=2)
+    movie("bb pilot.mkv", bb, season_number=1, episode_number=1)
+    movie("El Padrino 1 - 4K HDR.mkv", padrino, (3840, 2160), edition="4K HDR")
+    movie("El Padrino 1.mkv", padrino, (1920, 1080))  # sin marca: delante de su versión
+    movie("Ben-Hur CD2.avi", ben_hur, part_number=2)
+    movie("Ben-Hur CD1.avi", ben_hur, part_number=1)
+    movie("Dune 2021.mkv", dune_new, (1920, 800))
+    movie("Dune 1984.mkv", dune_old)  # el mismo título: por año, sin mezclarse
+    movie("El Faro.avi", faro, (1280, 720))
+    movie("Álvaro.mkv", None, title="Ábaco")  # sin obra: el título del archivo, sin acento
+
+    by_title = [
+        "Álvaro.mkv", "Ben-Hur CD1.avi", "Ben-Hur CD2.avi", "bb pilot.mkv",
+        "Breaking_Bad_1x02.mkv", "BB especial.mkv", "Dune 1984.mkv", "Dune 2021.mkv",
+        "El Padrino 1.mkv", "El Padrino 1 - 4K HDR.mkv", "El Faro.avi",
+    ]  # fmt: skip
+    assert names(VIDEO_TITLE_ORDER) == by_title, names(VIDEO_TITLE_ORDER)
+    # La flecha invierte solo el título: cada obra, con sus archivos en orden
+    assert names(VIDEO_TITLE_ORDER.reversed()) == [
+        "El Faro.avi", "El Padrino 1.mkv", "El Padrino 1 - 4K HDR.mkv", "Dune 1984.mkv",
+        "Dune 2021.mkv", "bb pilot.mkv", "Breaking_Bad_1x02.mkv", "BB especial.mkv",
+        "Ben-Hur CD1.avi", "Ben-Hur CD2.avi", "Álvaro.mkv",
+    ], names(VIDEO_TITLE_ORDER.reversed())  # fmt: skip
+    # Año: sin él (aquí, el que no tiene obra), al final en las dos direcciones
+    assert names(GridOrder("video_year")) == [
+        "Ben-Hur CD1.avi", "Ben-Hur CD2.avi", "El Padrino 1.mkv", "El Padrino 1 - 4K HDR.mkv",
+        "Dune 1984.mkv", "bb pilot.mkv", "Breaking_Bad_1x02.mkv", "BB especial.mkv",
+        "El Faro.avi", "Dune 2021.mkv", "Álvaro.mkv",
+    ], names(GridOrder("video_year"))  # fmt: skip
+    assert names(GridOrder("video_year", descending=True)) == [
+        "Dune 2021.mkv", "El Faro.avi", "bb pilot.mkv", "Breaking_Bad_1x02.mkv",
+        "BB especial.mkv", "Dune 1984.mkv", "El Padrino 1.mkv", "El Padrino 1 - 4K HDR.mkv",
+        "Ben-Hur CD1.avi", "Ben-Hur CD2.avi", "Álvaro.mkv",
+    ], names(GridOrder("video_year", descending=True))  # fmt: skip
+    # Resolución: por los píxeles; sin tamaño, al final y por título
+    without_size = [
+        "Álvaro.mkv", "Ben-Hur CD1.avi", "Ben-Hur CD2.avi", "bb pilot.mkv",
+        "Breaking_Bad_1x02.mkv", "BB especial.mkv", "Dune 1984.mkv",
+    ]  # fmt: skip
+    sized = ["El Faro.avi", "Dune 2021.mkv", "El Padrino 1.mkv", "El Padrino 1 - 4K HDR.mkv"]
+    assert names(GridOrder("video_resolution")) == sized + without_size
+    assert names(GridOrder("video_resolution", descending=True)) == sized[::-1] + without_size
+    assert "arca_fold(COALESCE((SELECT COALESCE(NULLIF(w.sort_title, ''), w.title)" in (
+        order_by_sql(VIDEO_TITLE_ORDER)
+    )
 
     print("Autoprueba finalizada correctamente.")

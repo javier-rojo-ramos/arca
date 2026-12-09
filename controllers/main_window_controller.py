@@ -513,6 +513,8 @@ class MainWindowController(QMainWindow, Ui_MainWindow, WindowSnapMixin):
             self.mosaico_model,
             get_db=lambda: self.db,
             on_error=self._on_grid_save_error,
+            # Tras cambiar el tipo, la fila «Tipo» de «Ficha» (VID 3.1b)
+            on_changed=lambda: self.inspector.refresh() if self.inspector is not None else None,
         )
         # "Eliminar..." (menú de la tarjeta y Supr fuera de las colecciones estáticas)
         self.grid_actions.remove_requested.connect(self.remove_actions.request_remove)

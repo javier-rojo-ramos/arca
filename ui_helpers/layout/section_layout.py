@@ -326,7 +326,7 @@ if __name__ == "__main__":
     assert _ids(app, "image") == ["library", "folders", "dates", "keywords"]
     assert _ids(app, "image", Sidebar.RIGHT) == [
         "selection", "keyword_editor", "keyword_list", "metadata", "track", "audio", "cover",
-        "video",
+        "work", "video",
     ]  # fmt: skip
     assert all(e.visible and e.expanded for e in app.entries("image", Sidebar.LEFT))
     assert app.entries("no_existe", Sidebar.LEFT) == ()

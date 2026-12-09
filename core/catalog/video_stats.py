@@ -1,4 +1,4 @@
-"""Datos técnicos de los vídeos seleccionados, para la sección «Vídeo» del inspector.
+"""Datos de los vídeos seleccionados, para las secciones «Vídeo» y «Ficha» del inspector.
 
 Este módulo NO depende de Qt. Como todas las funciones que tocan la base de datos, recibe
 la conexión como primer parámetro y no hace 'commit' (solo lee).
@@ -30,6 +30,13 @@ Claves de 'VideoStats.fields' ('FIELD_KEYS'): 'container', 'video_codec', 'dimen
 (ancho y alto, ya girados), 'frame_rate', 'bit_depth', 'hdr', 'video_bitrate' y
 'overall_bitrate'. El valor de cada una, con VALUE, es la tupla de sus columnas.
 
+La FICHA (VID 3.1b, 'fetch_work_stats') es lo de la obra de cada vídeo ('video_works', por
+'video_details.work_id'; la de 'video_works.fetch_file_works') y lo suyo en ella, con las
+mismas reglas; un vídeo sin obra cuenta como sin valor. Claves ('WORK_FIELD_KEYS'):
+'title', 'kind' y 'year' (de la obra) y 'episode' (la temporada, el número, el último y el
+título del episodio, juntos: solo si tiene temporada y número, como en la tarjeta), 'part' y
+'edition' (del archivo).
+
 Uso (el inspector lo lanza con 'execute_async'):
     stats = fetch_video_stats(conn, [12, 15])
     stats.count, stats.read, stats.duration_s
@@ -37,20 +44,28 @@ Uso (el inspector lo lanza con 'execute_async'):
     for track in stats.tracks_of("audio"):
         track.position, track.present, track.value("language")
 
+    work = fetch_work_stats(conn, [12, 15])
+    work.count, work.with_work
+    work.value("episode")              # FieldValue(VALUE, (1, 1, None, 'Pilot'))
+
+1.1.0 'fetch_work_stats': la ficha de los vídeos seleccionados (VID 3.1b).
 1.0.0 Primera versión (09/12/2026; docs/MOD_VIDEO.md, paso VID 3.1a).
 
 Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.video_stats
 """
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 __all__ = [
     "FIELD_KEYS",
     "TRACK_COLUMNS",
     "TRACK_KINDS",
+    "WORK_FIELD_KEYS",
     "TrackStats",
     "VideoStats",
+    "WorkStats",
     "fetch_video_stats",
+    "fetch_work_stats",
 ]
 
 # Librerías estándar
@@ -69,6 +84,7 @@ from core.catalog.selection_metadata import (
     FieldValue,
     fetch_field_values,
 )
+from core.catalog.video_works import FileWork, fetch_file_works
 
 # De dónde sale cada campo (ver 'selection_metadata': 'm.' es 'media_items' y 'video.',
 # 'video_details'). Solo de los vídeos
@@ -99,6 +115,10 @@ TRACK_COLUMNS: tuple[str, ...] = (
     "is_default",
     "title",
 )
+
+# Los campos de la ficha (VID 3.1b), en el orden de sus filas: los de la obra y los del
+# archivo en ella (ver el docstring del archivo)
+WORK_FIELD_KEYS: tuple[str, ...] = ("title", "kind", "year", "episode", "part", "edition")
 
 # SQLite limita las variables de una sentencia (999 en versiones antiguas)
 _CHUNK = 500
@@ -153,6 +173,26 @@ class VideoStats:
     def tracks_of(self, kind: str) -> tuple[TrackStats, ...]:
         """Las pistas de un tipo ('audio' o 'subtitle'), por su número."""
         return tuple(track for track in self.tracks if track.kind == kind)
+
+
+@dataclass(frozen=True, slots=True)
+class WorkStats:
+    """La ficha de uno o varios vídeos, junta (ver el docstring del archivo).
+
+    Attributes:
+        count: Vídeos entre los 'id' pedidos.
+        with_work: De ellos, cuántos tienen obra.
+        fields: Clave del campo ('WORK_FIELD_KEYS') -> su valor en la selección (con
+            VALUE, la tupla de sus columnas: ('Pilot',); el episodio, (1, 1, None, 'Pilot')).
+    """
+
+    count: int = 0
+    with_work: int = 0
+    fields: Mapping[str, FieldValue] = field(default_factory=dict)
+
+    def value(self, key: str) -> FieldValue:
+        """El valor de un campo (vacío si no hay vídeos)."""
+        return self.fields.get(key, FieldValue())
 
 
 def fetch_video_stats(conn: sqlite3.Connection, media_ids: Sequence[int]) -> VideoStats:
@@ -256,6 +296,58 @@ def _fetch_tracks(conn: sqlite3.Connection, videos: Sequence[int]) -> tuple[Trac
         )
         for kind, position in keys
     )
+
+
+def fetch_work_stats(conn: sqlite3.Connection, media_ids: Sequence[int]) -> WorkStats:
+    """La ficha, junta, de los vídeos que haya entre esos 'id' (ver el docstring del
+    archivo). Sin ninguno, un 'WorkStats' vacío ('count' = 0)."""
+    ids = list(dict.fromkeys(int(media_id) for media_id in media_ids))  # sin repetidos
+    videos: list[int] = []
+    for start in range(0, len(ids), _CHUNK):
+        chunk = ids[start : start + _CHUNK]
+        marks = ",".join("?" * len(chunk))
+        videos.extend(
+            row[0]
+            for row in conn.execute(
+                f"SELECT id FROM media_items WHERE media_type = ? AND id IN ({marks})",
+                (_VIDEO, *chunk),
+            )
+        )
+    if not videos:
+        return WorkStats()
+
+    works = fetch_file_works(conn, videos)
+    tallies = {key: _ColumnTally() for key in WORK_FIELD_KEYS}
+    for work in works.values():
+        for key, value in _work_fields(work).items():
+            tallies[key].add(value)
+    fields: dict[str, FieldValue] = {}
+    for key, tally in tallies.items():
+        result = tally.result(len(videos))
+        # Cada valor ya es la tupla de sus columnas: VALUE la lleva tal cual
+        fields[key] = FieldValue(VALUE, result.value[0]) if result.state == VALUE else result
+    return WorkStats(count=len(videos), with_work=len(works), fields=fields)
+
+
+def _work_fields(work: FileWork) -> dict[str, tuple[Any, ...] | None]:
+    """Los campos de la ficha de un archivo, cada uno como la tupla de sus columnas (None
+    sin valor). El episodio, solo con temporada y número (como en la tarjeta); un texto
+    vacío, como sin valor."""
+    episode = None
+    if work.season is not None and work.episode is not None:
+        episode = (work.season, work.episode, work.episode_end, work.episode_title or None)
+    values: dict[str, Any] = {
+        "title": work.title or None,
+        "kind": work.kind or None,
+        "year": work.year,
+        "part": work.part,
+        "edition": work.edition or None,
+    }
+    fields: dict[str, tuple[Any, ...] | None] = {
+        key: (value,) if value is not None else None for key, value in values.items()
+    }
+    fields["episode"] = episode
+    return fields
 
 
 if __name__ == "__main__":
@@ -374,6 +466,67 @@ if __name__ == "__main__":
 
     # --- Muchos 'id' (más de los que caben en una consulta)
     assert fetch_video_stats(db, [*range(1000, 2500), 1, 2]) == fetch_video_stats(db, [1, 2])
+
+    # === La ficha (VID 3.1b) =================================================
+    def work(work_id: int, kind: str, title: str, year: int | None = None) -> None:
+        db.execute(
+            "INSERT INTO video_works(id, kind, title, year) VALUES (?, ?, ?, ?)",
+            (work_id, kind, title, year),
+        )
+
+    def link(media_id: int, work_id: int, **columns: Any) -> None:
+        """Enlaza el vídeo con su obra, con lo suyo en ella (temporada, episodio...)."""
+        sets = "".join(f", {name} = ?" for name in columns)
+        db.execute(
+            f"UPDATE video_details SET work_id = ?{sets} WHERE media_id = ?",
+            (work_id, *columns.values(), media_id),
+        )
+
+    work(1, "movie", "Skyfall", 2012)
+    work(2, "series", "Breaking Bad", 2008)
+    link(1, 1, edition="4K HDR")
+    link(2, 2, season_number=1, episode_number=1, episode_title="Pilot")
+    link(3, 2, season_number=1, episode_number=2, episode_end=3)
+    # 4: un vídeo sin obra; 5: sin 'video_details' (sin leer); 6: una foto
+
+    # --- Una película: lo de su obra y su versión; sin episodio ni parte
+    movie = fetch_work_stats(db, [1])
+    assert (movie.count, movie.with_work) == (1, 1) and set(movie.fields) == set(WORK_FIELD_KEYS)
+    assert movie.value("title") == FieldValue(VALUE, ("Skyfall",))
+    assert movie.value("kind") == FieldValue(VALUE, ("movie",))
+    assert movie.value("year") == FieldValue(VALUE, (2012,))
+    assert movie.value("edition") == FieldValue(VALUE, ("4K HDR",))
+    assert movie.value("episode") == FieldValue(EMPTY) and movie.value("part") == FieldValue(EMPTY)
+
+    # --- Un episodio: sus cuatro columnas en una tupla; uno doble, sin título
+    pilot = fetch_work_stats(db, [2])
+    assert pilot.value("episode") == FieldValue(VALUE, (1, 1, None, "Pilot")), pilot.value("episode")
+    assert fetch_work_stats(db, [3]).value("episode") == FieldValue(VALUE, (1, 2, 3, None))
+
+    # --- Dos episodios de la serie: la obra, común; el episodio, «Varios»
+    series = fetch_work_stats(db, [2, 3, 2])  # los repetidos no cuentan dos veces
+    assert (series.count, series.with_work) == (2, 2)
+    assert series.value("title") == FieldValue(VALUE, ("Breaking Bad",))
+    assert series.value("year") == FieldValue(VALUE, (2008,))
+    assert series.value("episode").state == MIXED and series.value("edition") == FieldValue(EMPTY)
+
+    # --- Una película y un episodio: todo «Varios» (la versión, solo uno la tiene)
+    both = fetch_work_stats(db, [1, 2])
+    assert all(both.value(key).state == MIXED for key in WORK_FIELD_KEYS if key != "part")
+    assert both.value("part") == FieldValue(EMPTY)
+
+    # --- Un vídeo sin obra: cuenta, sin valores; con uno con obra, «Varios»
+    lone = fetch_work_stats(db, [4])
+    assert (lone.count, lone.with_work) == (1, 0)
+    assert all(lone.value(key) == FieldValue(EMPTY) for key in WORK_FIELD_KEYS)
+    assert fetch_work_stats(db, [1, 4]).value("title").state == MIXED
+
+    # --- Un vídeo sin leer cuenta (sin obra); lo demás se ignora; sin nada, vacío
+    assert fetch_work_stats(db, [1, 5]).count == 2
+    assert fetch_work_stats(db, [1, 6, 999]) == movie
+    for nothing in ([], [6], [999]):
+        assert fetch_work_stats(db, nothing) == WorkStats(), nothing
+    assert fetch_work_stats(db, [*range(1000, 2500), 2, 3]) == series
 
     db.close()
     print("Autoprueba finalizada correctamente.")

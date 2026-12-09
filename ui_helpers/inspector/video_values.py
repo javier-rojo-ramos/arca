@@ -1,9 +1,9 @@
-"""Los textos de la sección «Vídeo» del inspector: una fila por dato técnico y por pista.
+"""Los textos de las secciones «Vídeo» y «Ficha» del inspector: una fila por dato.
 
-Este módulo NO depende de Qt ni de la base de datos: la sección ('video_section.py') le
-pasa los datos de los vídeos seleccionados ('core/catalog/video_stats.VideoStats') y
-recibe el texto de cada fila, con su texto emergente y si va en gris. Así las reglas se
-prueban sin ventana.
+Este módulo NO depende de Qt ni de la base de datos: cada sección ('video_section.py',
+'work_section.py') le pasa los datos de los vídeos seleccionados
+('core/catalog/video_stats': 'VideoStats', 'WorkStats') y recibe el texto de cada fila,
+con su texto emergente y si va en gris. Así las reglas se prueban sin ventana.
 
 Las filas (acordadas con el autor el 09/12/2026, docs/MOD_VIDEO.md, VID 3.1):
 
@@ -26,18 +26,30 @@ lee ffprobe y, sin él, no hay ninguno. Sin pistas de un tipo, una fila sin núm
 En el texto emergente de una pista, lo que no cabe en la línea: su nombre («Español AC3 5.1
 @ 640 Kbps»), si es la predeterminada y cuántos vídeos la tienen.
 
+«Ficha» ('work_rows', VID 3.1b): lo de la obra y, debajo de una raya, lo del archivo en
+ella. Con varios vídeos, el valor común o «Varios» en gris; sin el dato, en blanco:
+
+    Título         Breaking Bad
+    Tipo           Serie
+    Año            2008
+    ─────────────────────────
+    Episodio       S01E01 · Pilot                        («S01E02-E03»)
+    Parte          1
+    Versión        4K HDR
+
 Los nombres: los códecs de vídeo, de 'formatting.format_codec'; el idioma, de
 'core/video/languages.language_name'; los contenedores, los códecs de audio y los formatos
 de subtítulos, aquí (las claves son las de ffprobe, como las guarda 'technical.py'; una que
 no está, en mayúsculas).
 
+1.1.0 'work_rows': los textos de «Ficha» (VID 3.1b).
 1.0.0 Primera versión (09/12/2026; docs/MOD_VIDEO.md, paso VID 3.1a).
 
 Prueba rápida (sin Qt):
     python -m ui_helpers.inspector.video_values
 """
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 __all__ = [
     "NOT_AVAILABLE_TEXT",
     "NO_TRACKS_TEXT",
@@ -49,6 +61,7 @@ __all__ = [
     "subtitle_format_name",
     "technical_rows",
     "track_rows",
+    "work_rows",
 ]
 
 # Librerías estándar
@@ -58,7 +71,8 @@ from typing import Any
 
 # Módulos del proyecto
 from core.catalog.selection_metadata import MIXED, VALUE, FieldValue
-from core.catalog.video_stats import TRACK_KINDS, TrackStats, VideoStats
+from core.catalog.video_stats import TRACK_KINDS, TrackStats, VideoStats, WorkStats
+from core.video.kinds import kind_label
 from core.video.languages import language_name
 from ui_helpers.inspector.formatting import (
     format_bitrate,
@@ -68,6 +82,7 @@ from ui_helpers.inspector.formatting import (
     format_sample_rate,
 )
 from ui_helpers.inspector.metadata_fields import MIXED_TEXT
+from ui_helpers.models.video_cards import episode_code
 
 # Sin el dato (sin ffprobe, o el archivo no lo dice)
 NOT_AVAILABLE_TEXT = "No disponible"
@@ -348,6 +363,39 @@ def track_rows(stats: VideoStats) -> list[tuple[str, RowText]]:
     return rows
 
 
+def _episode_text(season: int, episode: int, episode_end: int | None, title: str | None) -> str:
+    """«S01E01 · Pilot», como dentro de su serie en la tarjeta; sin título, «S01E02-E03»."""
+    code = episode_code(season, episode, episode_end)
+    return f"{code}{_SEPARATOR}{title}" if title else code
+
+
+# Cómo se escribe el valor común de cada campo de la ficha (la tupla de sus columnas)
+_WORK_TEXTS: dict[str, Callable[..., str]] = {
+    "title": str,
+    "kind": kind_label,
+    "year": str,
+    "episode": _episode_text,
+    "part": str,
+    "edition": str,
+}
+
+
+def work_rows(stats: WorkStats) -> dict[str, RowText]:
+    """Las filas de «Ficha», por la clave de su campo ('WORK_FIELD_KEYS'): el valor común,
+    «Varios» en gris si los vídeos difieren (o unos lo tienen y otros no) y, sin el dato,
+    en blanco (una película no tiene episodio; aún no hay fichas descargadas)."""
+    rows: dict[str, RowText] = {}
+    for key, text in _WORK_TEXTS.items():
+        value = stats.value(key)
+        if value.state == MIXED:
+            rows[key] = RowText(MIXED_TEXT, secondary=True)
+        elif value.state == VALUE and value.value:
+            rows[key] = RowText(text(*value.value))
+        else:
+            rows[key] = RowText("")
+    return rows
+
+
 if __name__ == "__main__":
     # Autoprueba (sin Qt). Ejecutar desde la raíz del proyecto:
     #   python -m ui_helpers.inspector.video_values
@@ -477,4 +525,31 @@ if __name__ == "__main__":
 
     # --- Sin vídeos: nada
     assert track_rows(VideoStats()) == [] and technical_rows(VideoStats())["video"] == RowText("")
+
+    # === «Ficha» (VID 3.1b) ===================================================
+    from core.catalog.video_stats import WORK_FIELD_KEYS
+
+    def ficha(**fields: FieldValue) -> dict[str, str]:
+        """Los textos de las filas (con un "*" delante si van en gris)."""
+        rows = work_rows(WorkStats(1, 1, fields))
+        assert set(rows) == set(WORK_FIELD_KEYS)
+        return {key: ("*" if row.secondary else "") + row.text for key, row in rows.items()}
+
+    # Una película con versión
+    movie = ficha(title=fv("Skyfall"), kind=fv("movie"), year=fv(2012), edition=fv("4K HDR"))
+    assert movie == {
+        "title": "Skyfall", "kind": "Película", "year": "2012", "episode": "", "part": "",
+        "edition": "4K HDR",
+    }, movie  # fmt: skip
+    # Un episodio con título; uno doble, sin él; un especial; una parte
+    assert ficha(kind=fv("series"), episode=fv(1, 1, None, "Pilot"))["episode"] == "S01E01 · Pilot"
+    assert ficha(kind=fv("series"))["kind"] == "Serie"
+    assert ficha(episode=fv(1, 2, 3, None))["episode"] == "S01E02-E03"
+    assert ficha(episode=fv(0, 1, 1, None))["episode"] == "S00E01"
+    assert ficha(part=fv(2))["part"] == "2"
+    # Un tipo que no está en la lista (de una versión más nueva), tal cual
+    assert ficha(kind=fv("anime"))["kind"] == "anime"
+    # Varios: «Varios» en gris; sin datos, en blanco
+    assert ficha(title=varios, episode=varios)["title"] == "*Varios"
+    assert set(ficha().values()) == {""} and set(work_rows(WorkStats()).values()) == {RowText("")}
     print("Autoprueba finalizada correctamente.")

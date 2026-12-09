@@ -17,6 +17,9 @@ textos. Lo usa el modelo de la cuadrícula ('MediaGridModel'), en todos los mód
     card_tooltip(row)   el texto emergente, en dos líneas: el título completo, con el año si
                         lo tiene, y el nombre del archivo:
                         «El Faro (2020)» / «El Faro (2020) [BluRay RIP].avi»
+    episode_code(1, 2, 3)
+                        el código de un episodio, «S01E02-E03» (también la fila
+                        «Episodio» de la ficha del inspector, VID 3.1b)
 
 Sin obra (una foto, una canción, un vídeo de Imagen o uno de Vídeos sin obra), los dos
 devuelven None: la tarjeta sigue con el nombre del archivo y sin texto emergente.
@@ -29,6 +32,7 @@ El delegado lo recorta por el final y sin la extensión ('ROLE_IS_TITLE'), sin
 cortar nunca el episodio ('ROLE_TITLE_KEEP'): con la serie delante, cortar por el final
 lo tapaba («Fernando Alonso - Alonso · …»; visto por el autor el 08/12/2026).
 
+1.3.0 'episode_code', público: el mismo código en la ficha del inspector (VID 3.1b).
 1.2.0 'with_series=False': el texto de un episodio dentro de su obra, sin el nombre de
       la serie («S01E01 · Pilot»; la vista «Títulos», VID 3.5b).
 1.1.0 'episode_span': dónde está el episodio en el texto de la tarjeta, para no
@@ -39,8 +43,8 @@ Prueba rápida (desde la raíz del proyecto):
     python -m ui_helpers.models.video_cards
 """
 
-__version__ = "1.2.0"
-__all__ = ["card_name", "card_tooltip", "episode_span"]
+__version__ = "1.3.0"
+__all__ = ["card_name", "card_tooltip", "episode_code", "episode_span"]
 
 # Librerías estándar
 from collections.abc import Mapping
@@ -103,7 +107,7 @@ def _parts(work: FileWork, title: str, with_series: bool = True) -> tuple[str, s
     code = ""
     rest = []
     if work.season is not None and work.episode is not None:
-        code = _SEPARATOR + _episode_code(work)
+        code = _SEPARATOR + episode_code(work.season, work.episode, work.episode_end)
         if work.episode_title:
             rest.append(work.episode_title)
     if work.part is not None:
@@ -115,11 +119,11 @@ def _parts(work: FileWork, title: str, with_series: bool = True) -> tuple[str, s
     return title, code, "".join(_SEPARATOR + part for part in rest)
 
 
-def _episode_code(work: FileWork) -> str:
+def episode_code(season: int, episode: int, episode_end: int | None = None) -> str:
     """«S01E01»; con varios episodios en el archivo, «S01E02-E03» (0, los especiales)."""
-    code = f"S{work.season:02d}E{work.episode:02d}"
-    if work.episode_end is not None and work.episode_end != work.episode:
-        code += f"-E{work.episode_end:02d}"
+    code = f"S{season:02d}E{episode:02d}"
+    if episode_end is not None and episode_end != episode:
+        code += f"-E{episode_end:02d}"
     return code
 
 
@@ -173,6 +177,9 @@ if __name__ == "__main__":
     assert card_name(special) == "Alonso · S00E01", card_name(special)
     big = row("a.mkv", FileWork(7, SERIES, "One Piece", None, 21, 1071))
     assert card_name(big) == "One Piece · S21E1071", card_name(big)
+    # El código solo (la ficha del inspector)
+    assert episode_code(1, 2, 3) == "S01E02-E03" and episode_code(0, 1) == "S00E01"
+    assert episode_code(1, 4, 4) == "S01E04"
 
     # Dentro de su obra (la vista «Títulos»): un episodio, sin la serie; lo demás, igual
     inside = row("Breaking_Bad_1x01_Pilot.mkv", pilot)

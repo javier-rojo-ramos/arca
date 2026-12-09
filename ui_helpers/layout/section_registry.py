@@ -45,6 +45,8 @@ Uso:
     SECTION_REGISTRY.defaults("image", Sidebar.LEFT)  # sus secciones, en el orden de partida
     SECTION_REGISTRY.get("folders").title_for("image")
 
+1.12.0 Sección «Ficha» del inspector (la obra de los vídeos), delante de «Vídeo»
+       (VID 3.1b).
 1.11.0 Sección «Vídeo» del inspector (los datos técnicos), detrás de «Carátula», con
        un hueco delante para «Ficha» (VID 3.1).
 1.10.0 Sección «Carátula» del inspector, detrás de «Audio» (MUS 9.1).
@@ -74,7 +76,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m ui_helpers.layout.section_registry
 """
 
-__version__ = "1.11.0"
+__version__ = "1.12.0"
 __all__ = [
     "LEFT",
     "RIGHT",
@@ -283,8 +285,9 @@ def _build_default_registry() -> SectionRegistry:
     registry.register(SectionSpec("audio", "Audio", RIGHT, 600))
     # La carátula, en grande: también solo con canciones, detrás de «Audio» (MUS 9.1)
     registry.register(SectionSpec("cover", "Carátula", RIGHT, 700))
-    # Los datos técnicos de los vídeos: solo con vídeos de Vídeos seleccionados (en
-    # cualquier modo). La 800 queda para «Ficha», que irá delante (VID 3.1b)
+    # La obra de los vídeos y, detrás, sus datos técnicos: solo con vídeos de Vídeos
+    # seleccionados (en cualquier modo; VID 3.1)
+    registry.register(SectionSpec("work", "Ficha", RIGHT, 800))
     registry.register(SectionSpec("video", "Vídeo", RIGHT, 900))
     return registry
 
@@ -314,7 +317,7 @@ if __name__ == "__main__":
     assert reg.get("library").title_for("tracks") == "Biblioteca - Tracks"
     inspector = [
         "selection", "keyword_editor", "keyword_list", "metadata", "track", "audio", "cover",
-        "video",
+        "work", "video",
     ]
     for mode_key in reg.mode_keys():
         assert _ids(reg, mode_key, Sidebar.RIGHT) == inspector, mode_key
