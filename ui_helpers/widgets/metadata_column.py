@@ -39,6 +39,7 @@ Uso (lo crea el panel de «Metadatos»):
     column.set_values(fetch_metadata_values(...), chosen)
     column.values_changed.connect(...)
 
+1.5.0 Los de los vídeos (VID 3.3b): «Sin año» (como el de las canciones) y «Sin versión».
 1.4.0 Los valores de las canciones (MUS 2.3): «Sin artista», «Sin álbum», «Sin año» y
       «Sin género» (los tres primeros, los de la barra de Música), la frecuencia de
       muestreo («44,1 kHz») y los canales («Mono», «Estéreo»).
@@ -61,7 +62,7 @@ Vista de ejemplo (abre una ventana y espera a que se cierre): tres columnas con 
     python -m ui_helpers.widgets.metadata_column --ventana
 """
 
-__version__ = "1.4.0"
+__version__ = "1.5.0"
 __all__ = [
     "ADD_COLUMN_TEXT",
     "ALL_TEXT",
@@ -139,6 +140,9 @@ _UNKNOWN_TEXTS: dict[str, str] = {
     "audio_album": "Sin álbum",
     "audio_year": "Sin año",
     "audio_genre": "Sin género",
+    # Los vídeos: casi ninguno tiene año (hasta la ficha, VID 6 y 7) ni es una versión
+    "video_year": "Sin año",
+    "video_edition": "Sin versión",
 }
 _NO_RATING_TEXT = "Sin valoración"  # la valoración 0 (no es «sin dato»: es su valor)
 _BOOL_TEXTS = {1: "Sí", 0: "No"}
@@ -631,7 +635,9 @@ if __name__ == "__main__":
     # 5. Menú de campos: solo los grupos del módulo; elegir uno lo pide
     column.set_media_types(("photo", "video"))
     groups = [a.text() for a in column._field_menu.actions()]
-    assert groups == ["Estándar", "Imagen"], groups
+    assert groups == ["Estándar", "Imagen", "Vídeo"], groups  # Vídeo, por los del móvil
+    column.set_media_types(("video",))
+    assert [a.text() for a in column._field_menu.actions()] == ["Estándar", "Vídeo"]
     column.set_media_types(("photo", "video", "audio", "track"))
     assert [a.text() for a in column._field_menu.actions()][-1] == "Tracks GPS"
     image = next(a.menu() for a in column._field_menu.actions() if a.text() == "Imagen")

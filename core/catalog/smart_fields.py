@@ -16,7 +16,9 @@ Organización (lo que ve el usuario en el menú "campo" del editor):
         Ubicación       Ciudad, Región, País, Lugar, Coordenadas GPS
         Palabras clave  Palabra clave (cualquier tipo de archivo)
     Imagen ▸          solo fotos (cámara, objetivo, ISO...)
-    Vídeo ▸           (previsto)
+    Vídeo ▸           solo vídeos (de las dos bibliotecas; los apartados del inspector)
+        Ficha           Título, Tipo de vídeo, Año, Versión (los de la obra; VID 3.3b)
+        Formato         Resolución, Códec, Contenedor, Profundidad de color, HDR...
     Audio ▸           solo canciones
         Etiquetas       Artista, Álbum, Año, Pista, Disco, Género, Artista del álbum...
         Formato         Formato, Tasa de bits, Frecuencia de muestreo, Canales...
@@ -43,9 +45,15 @@ Cómo añadir un campo:
        'group_digits=False' («2016» y no «2.016» en el editor) y 'browse_descending=True'
        (en la columna, del más reciente al más antiguo).
     2. Nada más: el motor, el editor y la descripción de la regla lo toman de aquí.
-Cómo añadir un grupo (p. ej. vídeo, cuando exista 'video_details'): una línea en
+Cómo añadir un grupo (p. ej. libros, cuando exista su tabla de detalles): una línea en
 'GROUPS' con sus 'media_types'; sus campos, con 'group=' su clave.
 
+1.9.0 Grupo «Vídeo» (VID 3.3b; acordado con el autor el 09/12/2026, docs/MOD_VIDEO.md V33):
+      «Ficha», los de la obra («Título», el de la tarjeta; «Tipo de vídeo», «Año» y
+      «Versión»), y «Formato», los del archivo («Resolución», por las clases de
+      'core/video/resolution.py'; «Códec», «Contenedor», «Profundidad de color», «HDR»,
+      «Tasa de bits» y «Duración»). Todos menos el título, la tasa y la duración, también
+      columnas de «Metadatos».
 1.8.0 Grupo «Audio» completo (MUS 2.3; acordado con el autor el 26/11/2026): «Artista»,
       «Año» (un número, no la fecha: en las canciones solo hay año), «Pista», «Disco»,
       «Género», «Compositor», «Formato», «Tasa de bits», «Frecuencia de muestreo»,
@@ -74,7 +82,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.smart_fields
 """
 
-__version__ = "1.8.0"
+__version__ = "1.9.0"
 # ruff: noqa: RUF022
 __all__ = [
     "KIND_BOOL",
@@ -105,6 +113,9 @@ from core.audio.codecs import CODEC_NAMES
 from core.catalog.libraries import LIBRARY_NAMES, Library
 from core.catalog.media_types import MediaType
 from core.tracks.activities import ACTIVITIES
+from core.video.codecs import CONTAINER_NAMES, VIDEO_CODEC_NAMES
+from core.video.kinds import KINDS
+from core.video.resolution import RESOLUTION_CLASSES
 
 # -----------------------------------------------------------------------------
 # Tipos de valor (cada uno tiene sus operadores y su editor en la interfaz)
@@ -287,6 +298,30 @@ def _detail(table: str, column: str) -> str:
     return f"(SELECT d.{column} FROM {table} AS d WHERE d.media_id = m.id)"
 
 
+def _work(column: str) -> str:
+    """Columna de la obra de un vídeo ('video_works', por 'video_details.work_id'); NULL sin
+    obra. Como en el orden de Vídeo ('grid_orders._WORK_JOIN')."""
+    return (
+        f"(SELECT w.{column} FROM video_details AS d JOIN video_works AS w ON w.id = d.work_id "
+        "WHERE d.media_id = m.id)"
+    )
+
+
+def _resolution_sql() -> str:
+    """La clase de resolución ('uhd', 'fhd', 'hd' o 'sd'), con los límites de
+    'core/video/resolution.py' (la tabla de la insignia del inspector): la primera clase a la
+    que llega el ancho o el alto; sin el tamaño entero, NULL ('resolution_class' da None)."""
+    *larger, smallest = RESOLUTION_CLASSES
+    whens = " ".join(
+        f"WHEN m.width >= {item.min_width} OR m.height >= {item.min_height} THEN '{item.key}'"
+        for item in larger
+    )
+    return (
+        "(CASE WHEN m.width > 0 AND m.height > 0 THEN "
+        f"(CASE {whens} ELSE '{smallest.key}' END) END)"
+    )
+
+
 # Opciones de los campos de tipo lista
 _ACTIVITY_CHOICES = tuple((activity.key, activity.label) for activity in ACTIVITIES)
 _MEDIA_TYPE_CHOICES = (
@@ -316,6 +351,17 @@ _ORIENTATION_SQL = (
 )
 
 _MB = 1024 * 1024  # bytes en un MB (como el Explorador de Windows)
+
+# Vídeo: los tipos de obra, las clases de resolución (4K, FHD, HD, SD), los códecs y los
+# contenedores, con los nombres del inspector y en su orden
+_VIDEO_KIND_CHOICES = tuple((kind.key, kind.label) for kind in KINDS)
+_RESOLUTION_CHOICES = tuple((item.key, item.label) for item in RESOLUTION_CLASSES)
+_VIDEO_CODEC_CHOICES = tuple(VIDEO_CODEC_NAMES.items())
+_CONTAINER_CHOICES = tuple(CONTAINER_NAMES.items())
+# HDR: 'video_details.hdr' dice cuál («HDR10», «Dolby Vision; HDR10+; HDR10»); vacío, SDR
+_HDR_SQL = f"(COALESCE({_detail('video_details', 'hdr')}, '') <> '')"
+# Las listas que admiten «está vacío» (sin el dato)
+_ENUM_OPERATORS = ("eq", "ne", "is_set", "is_not_set")
 
 # El año de una canción: solo el año de su fecha (casi nunca tiene más; docs/MOD_MUSICA.md §3.1)
 _YEAR_SQL = "CAST(substr(m.content_created_at, 1, 4) AS INTEGER)"
@@ -402,6 +448,38 @@ _FIELD_LIST: tuple[SmartField, ...] = (
                choices=_ORIENTATION_CHOICES, browse=True),
     SmartField("width", "Ancho", "image", "Imagen", KIND_NUMBER, "m.width", unit="px"),
     SmartField("height", "Alto", "image", "Imagen", KIND_NUMBER, "m.height", unit="px"),
+
+    # --- Vídeo (VID 3.3), con los apartados del inspector ---------------------------------
+    # La ficha: lo de la obra. El título, el de la tarjeta (sin obra, el del archivo; el
+    # «Título» de Estándar es siempre el del archivo)
+    SmartField("video_title", "Título", "video", "Ficha", KIND_TEXT,
+               f"COALESCE({_work('title')}, m.title)"),
+    SmartField("video_kind", "Tipo de vídeo", "video", "Ficha", KIND_ENUM, _work("kind"),
+               choices=_VIDEO_KIND_CHOICES, operators=_ENUM_OPERATORS, browse=True),
+    SmartField("video_year", "Año", "video", "Ficha", KIND_NUMBER, _work("year"),
+               browse=True, group_digits=False, browse_descending=True),
+    SmartField("video_edition", "Versión", "video", "Ficha", KIND_TEXT,
+               _detail("video_details", "edition"), browse=True),
+
+    # El formato: lo del archivo (los datos de ffprobe; el tamaño, del extractor)
+    SmartField("video_resolution", "Resolución", "video", "Formato", KIND_ENUM,
+               _resolution_sql(), choices=_RESOLUTION_CHOICES, operators=_ENUM_OPERATORS,
+               browse=True),
+    SmartField("video_codec", "Códec", "video", "Formato", KIND_ENUM,
+               _detail("video_details", "video_codec"), choices=_VIDEO_CODEC_CHOICES,
+               operators=_ENUM_OPERATORS, browse=True),
+    SmartField("video_container", "Contenedor", "video", "Formato", KIND_ENUM,
+               _detail("video_details", "container"), choices=_CONTAINER_CHOICES,
+               operators=_ENUM_OPERATORS, browse=True),
+    SmartField("video_bit_depth", "Profundidad de color", "video", "Formato", KIND_NUMBER,
+               _detail("video_details", "bit_depth"), unit="bits", browse=True),
+    SmartField("video_hdr", "HDR", "video", "Formato", KIND_BOOL, _HDR_SQL, browse=True),
+    # No son columnas: casi un valor por vídeo. La duración, en minutos y sin «es» (se guarda
+    # en segundos, con decimales: «es 120 min» no encontraría casi nada)
+    SmartField("video_bitrate", "Tasa de bits", "video", "Formato", KIND_NUMBER,
+               _detail("video_details", "video_bitrate"), unit="kbps", scale=1000),
+    SmartField("video_duration", "Duración", "video", "Formato", KIND_NUMBER, "m.duration",
+               unit="min", scale=60, operators=("gt", "gte", "lt", "lte", "between")),
 
     # --- Audio (solo canciones), en el orden de la sección «Audio» del inspector ----------
     # «Título» y «Comentario» no se repiten: son «Título» y «Descripción» de Estándar.
@@ -507,7 +585,7 @@ if __name__ == "__main__":
             assert field.choices, field.key
         assert field.scale > 0, field.key
         assert field.clock in ("local", "utc"), field.key
-    assert [g.key for g in visible_groups()] == ["standard", "image", "audio", "track"]
+    assert [g.key for g in visible_groups()] == ["standard", "image", "video", "audio", "track"]
     assert FIELDS["audio_album"].media_types == ("audio",)
     assert FIELDS["iso"].media_types == ("photo",)
     assert FIELDS["rating"].media_types == ()
@@ -517,14 +595,40 @@ if __name__ == "__main__":
     assert FIELDS["audio_codec"].choice_label("vorbis") == "Ogg Vorbis"
     # Solo los números tienen miles sin separar u orden inverso (los años)
     assert all(f.kind == KIND_NUMBER for f in _FIELD_LIST if not f.group_digits or f.browse_descending)
-    # Columnas de «Metadatos»: 40 campos; fuera los de casi un valor por archivo y los continuos
+    # Columnas de «Metadatos»: 48 campos; fuera los de casi un valor por archivo y los continuos
     browse = {field.key for field in browse_fields()}
-    assert len(browse) == 40, len(browse)
+    assert len(browse) == 48, len(browse)
     assert not browse & {"file_name", "title", "description", "folder", "file_size", "width",
                          "height", "track_distance", "track_gain", "track_loss",
                          "track_max_elevation", "audio_track", "audio_disc", "audio_bitrate",
-                         "audio_cover_side"}
+                         "audio_cover_side", "video_title", "video_bitrate", "video_duration"}
     assert [f.key for f in browse_fields("track")] == ["track_activity", "track_creator_app"]
     assert len(fields_in_group("audio")) == 15 and len(browse_fields("audio")) == 11
+
+    # Vídeo (VID 3.3b): los de la obra y los del formato, solo de los vídeos
+    assert len(fields_in_group("video")) == 11 and len(browse_fields("video")) == 8
+    assert FIELDS["video_kind"].media_types == ("video",)
+    assert FIELDS["video_kind"].choice_label("series") == "Serie"
+    assert FIELDS["video_codec"].choice_label("hevc") == "HEVC (H.265)"
+    assert FIELDS["video_container"].choice_label("matroska") == "Matroska (MKV)"
+    assert [label for _key, label in FIELDS["video_resolution"].choices] == ["4K", "FHD", "HD", "SD"]
+    # La clase de resolución en SQL, la misma que la de la insignia ('resolution_class'),
+    # también en los límites y sin el tamaño entero
+    import sqlite3
+
+    from core.video.resolution import resolution_class
+
+    db = sqlite3.connect(":memory:")
+    sizes = [(3840, 2160), (3840, 1600), (3199, 1799), (2880, 2160), (1920, 800), (1600, 1),
+             (1, 900), (1440, 1080), (1599, 899), (1280, 536), (1100, 1), (1099, 619),
+             (720, 576), (384, 288), (None, 720), (1280, None), (0, 720), (1280, -1)]
+    for width, height in sizes:
+        (key,) = db.execute(
+            f"SELECT {FIELDS['video_resolution'].column} FROM (SELECT ? AS width, ? AS height) AS m",
+            (width, height),
+        ).fetchone()
+        expected = resolution_class(width, height)
+        assert key == (expected.key if expected else None), (width, height, key)
+    db.close()
     print(f"{len(FIELDS)} campos en {len(visible_groups())} grupos visibles.")
     print("Autoprueba finalizada correctamente.")

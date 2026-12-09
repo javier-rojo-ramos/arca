@@ -53,8 +53,9 @@ Ejemplo:
 de «no contiene»); con los demás operadores, «alguno» (MATCH_ANY). Son los campos de texto
 comunes (nombre, título, descripción, palabras clave, autor, copyright y ubicación) y los
 propios de cada tipo de archivo (decidido por el autor el 26/11/2026): la cámara y el
-objetivo de las fotos, las etiquetas de las canciones y el programa que creó un track. Una
-sola lista para todos los módulos: un campo de un tipo solo coincide con los archivos de
+objetivo de las fotos, las etiquetas de las canciones, el programa que creó un track y el
+título de la obra de los vídeos (el de su tarjeta; VID 3.3b).
+Una sola lista para todos los módulos: un campo de un tipo solo coincide con los archivos de
 ese tipo (como en las colecciones inteligentes) y cada módulo solo muestra los de su
 biblioteca, así que cada uno busca, en la práctica, en sus campos (el Catálogo, en todos).
 Por eso, con «No contiene», un campo de un tipo va en un grupo, «no es una canción» O «el
@@ -63,6 +64,8 @@ Por eso, con «No contiene», un campo de un tipo va en un grupo, «no es una ca
 Todo es inmutable ('frozen'): un filtro se compara con '==' y se cambia creando otro
 ('with_panel', 'cleared', 'toggled', 'dataclasses.replace').
 
+1.6.0 «Todos los campos disponibles», también en el título de la obra de los vídeos
+      ('video_title': el de su tarjeta, que no siempre es el del archivo; VID 3.3b).
 1.5.0 «Todos los campos disponibles», también en el autor, el copyright y la ubicación
       (ciudad, región, país y lugar), en la cámara y el objetivo de las fotos y en «Creado
       con» de los tracks (pedido por el autor el 26/11/2026); el artista de las canciones,
@@ -79,7 +82,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.grid_filter
 """
 
-__version__ = "1.5.0"
+__version__ = "1.6.0"
 __all__ = [
     "COLOR_NONE",
     "FILTER_ATTRIBUTES",
@@ -144,6 +147,8 @@ TEXT_FIELDS: dict[str, tuple[str, ...]] = {
         # Los tracks: el programa o el dispositivo que creó el GPX (la actividad es una lista:
         # se guarda su clave en inglés; se filtra con su columna de «Metadatos»)
         "track_creator_app",
+        # Los vídeos: el título de su obra, el que se ve en la tarjeta (VID 3.3b)
+        "video_title",
     ),
     TEXT_FILE_NAME: ("file_name",),
 }  # fmt: skip

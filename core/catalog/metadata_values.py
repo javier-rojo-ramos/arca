@@ -43,6 +43,7 @@ Reglas:
 Los textos que ve el usuario («Todo (8)», «Desconocido», «Junio»...) no están aquí: los
 pone la interfaz.
 
+1.1.1 La autoprueba, también con vídeos: los campos del grupo «Vídeo» (VID 3.3b).
 1.1.0 Los números de 'SmartField.browse_descending', de mayor a menor (el «Año» de las
       canciones, MUS 2.3).
 1.0.0 Primera versión (paso A.3, «Metadatos», subpaso 1).
@@ -51,7 +52,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.metadata_values
 """
 
-__version__ = "1.1.0"
+__version__ = "1.1.1"
 __all__ = ["MetadataValue", "MetadataValues", "fetch_metadata_values"]
 
 # Librerías estándar
@@ -456,6 +457,43 @@ if __name__ == "__main__":
     assert rows("audio_codec") == [("mp3", 2), ("flac", 1), (None, 1)]  # en el orden de la lista
     assert rows("audio_has_cover") == [(1, 2), (0, 2)]  # sin detalles = no
     assert rows("audio_sample_rate") == [(44100, 3), (None, 1)]
+
+    # 5c. Vídeos (VID 3.3b; después de lo anterior): los de la obra y los del formato. «e.mov»
+    # (de arriba) no tiene obra ni datos técnicos: «Desconocido» en todos, «no» en HDR
+    db.execute("INSERT INTO video_works(id, kind, title, year) VALUES (1, 'movie', 'Dune', 2021)")
+    db.execute("INSERT INTO video_works(id, kind, title) VALUES (2, 'series', 'Lucky')")
+    for name, width, height, work, edition, codec, bits, hdr in (
+        ("dune.mkv", 1920, 1080, 1, None, "h264", 8, None),
+        ("dune 4k.mkv", 3840, 2160, 1, "4K HDR", "hevc", 10, "Dolby Vision; HDR10+; HDR10"),
+        ("lucky 1x01.mkv", 1920, 804, 2, None, "hevc", 10, ""),
+    ):
+        video = add(name, "video", width=width, height=height, duration=3600 + width)
+        db.execute(
+            "INSERT INTO video_details(media_id, work_id, edition, video_codec, container, "
+            "bit_depth, hdr) VALUES (?, ?, ?, ?, 'matroska', ?, ?)",
+            (video, work, edition, codec, bits, hdr),
+        )
+    assert rows("video_kind") == [("movie", 2), ("series", 1), (None, 1)], rows("video_kind")
+    assert rows("video_year") == [(2021, 2), (None, 2)]
+    assert rows("video_edition") == [("4K HDR", 1), (None, 3)]
+    assert rows("video_resolution") == [("uhd", 1), ("fhd", 2), (None, 1)]
+    assert rows("video_codec") == [("h264", 1), ("hevc", 2), (None, 1)]  # en el orden de la lista
+    assert rows("video_container") == [("matroska", 3), (None, 1)]
+    assert rows("video_bit_depth") == [(8, 1), (10, 2), (None, 1)]
+    assert rows("video_hdr") == [(1, 1), (0, 3)]  # sin datos o vacío, SDR: «no»
+
+    # Los que no son columnas: el título (el de la obra; sin obra, el del archivo) y la duración
+    def count(*rules: Rule) -> int:
+        where, params = source_condition(ALL_ITEMS, (RuleSet(MATCH_ANY, rules),))
+        return db.execute(f"SELECT COUNT(*) FROM media_items AS m WHERE {where}", params).fetchone()[0]
+
+    assert count(Rule("video_title", "eq", "dune")) == 2
+    assert count(Rule("video_title", "contains", "luck")) == 1
+    assert count(Rule("video_title", "eq", "e.mov")) == 1  # sin obra: su título
+    assert count(Rule("video_title", "eq", "a.jpg")) == 0  # solo los vídeos
+    # Las duraciones, 3600 s + el ancho: 92, 124 y 92 minutos (la regla, en segundos)
+    assert count(Rule("video_duration", "gt", 100 * 60)) == 1
+    assert count(Rule("video_duration", "between", (90 * 60, 100 * 60))) == 2
 
     # 6. Lo importante: elegir una fila filtra EXACTAMENTE los archivos que cuenta
     def check(spec_key: str, value: MetadataValue) -> None:
