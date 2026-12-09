@@ -8,7 +8,8 @@ con su texto emergente y si va en gris. Así las reglas se prueban sin ventana.
 Las filas (acordadas con el autor el 09/12/2026, docs/MOD_VIDEO.md, VID 3.1):
 
     Contenedor     Matroska (MKV)
-    Vídeo          HEVC (H.265) · 1920 × 818 · 23,976 fps
+    Vídeo          HEVC (H.265) · 23,976 fps
+    Resolución     1920 × 818                                         [FHD]
     Color          10 bits · HDR10                       («8 bits · SDR»)
     Tasa de bits   1.557 kbps · 2.007 kbps en total
     Duración       2:10:00
@@ -26,6 +27,11 @@ lee ffprobe y, sin él, no hay ninguno. Sin pistas de un tipo, una fila sin núm
 En el texto emergente de una pista, lo que no cabe en la línea: su nombre («Español AC3 5.1
 @ 640 Kbps»), si es la predeterminada y cuántos vídeos la tienen.
 
+La insignia de «Resolución» ('resolution_badge', VID 3.6): la clase de resolución de los
+vídeos (4K, FHD, HD o SD; 'core/video/resolution.py'), con su nombre en el emergente. Con
+varios vídeos de tamaños distintos pero de la misma clase, el tamaño es «Varios» y la
+insignia sale; de clases distintas, o sin el tamaño de alguno, no sale.
+
 «Ficha» ('work_rows', VID 3.1b): lo de la obra y, debajo de una raya, lo del archivo en
 ella. Con varios vídeos, el valor común o «Varios» en gris; sin el dato, en blanco:
 
@@ -42,6 +48,8 @@ Los nombres: los códecs de vídeo, de 'formatting.format_codec'; el idioma, de
 de subtítulos, aquí (las claves son las de ffprobe, como las guarda 'technical.py'; una que
 no está, en mayúsculas).
 
+1.2.0 La fila «Resolución» (el tamaño, que deja la fila «Vídeo») y su insignia,
+      'resolution_badge' (VID 3.6).
 1.1.0 'work_rows': los textos de «Ficha» (VID 3.1b).
 1.0.0 Primera versión (09/12/2026; docs/MOD_VIDEO.md, paso VID 3.1a).
 
@@ -49,7 +57,7 @@ Prueba rápida (sin Qt):
     python -m ui_helpers.inspector.video_values
 """
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 __all__ = [
     "NOT_AVAILABLE_TEXT",
     "NO_TRACKS_TEXT",
@@ -58,6 +66,7 @@ __all__ = [
     "audio_codec_name",
     "channel_layout",
     "container_name",
+    "resolution_badge",
     "subtitle_format_name",
     "technical_rows",
     "track_rows",
@@ -74,6 +83,7 @@ from core.catalog.selection_metadata import MIXED, VALUE, FieldValue
 from core.catalog.video_stats import TRACK_KINDS, TrackStats, VideoStats, WorkStats
 from core.video.kinds import kind_label
 from core.video.languages import language_name
+from core.video.resolution import RESOLUTION_CLASSES
 from ui_helpers.inspector.formatting import (
     format_bitrate,
     format_codec,
@@ -235,22 +245,25 @@ def _field_row(
 
 
 def technical_rows(stats: VideoStats) -> dict[str, RowText]:
-    """Las filas de los datos del vídeo: 'container', 'video', 'color', 'bitrate' y
-    'duration' (ver el docstring del módulo). Sin vídeos, todas vacías."""
+    """Las filas de los datos del vídeo: 'container', 'video', 'resolution', 'color',
+    'bitrate' y 'duration' (ver el docstring del módulo). Sin vídeos, todas vacías."""
     if stats.count == 0:
-        return {key: RowText("") for key in ("container", "video", "color", "bitrate", "duration")}
+        keys = ("container", "video", "resolution", "color", "bitrate", "duration")
+        return {key: RowText("") for key in keys}
     rows: dict[str, RowText] = {}
     rows["container"] = _field_row(stats, ("container",), container_name)
 
-    codec, dimensions, fps = (stats.value(key) for key in ("video_codec", "dimensions", "frame_rate"))
-    size = dimensions.value if dimensions.state == VALUE and dimensions.value else None
+    codec, fps = stats.value("video_codec"), stats.value("frame_rate")
     rows["video"] = _join(
-        [
-            format_codec(_common(codec)),
-            f"{size[0]} × {size[1]}" if size and size[0] and size[1] else "",
-            _frame_rate(_common(fps)) if _common(fps) else "",
-        ],
-        [codec, dimensions, fps],
+        [format_codec(_common(codec)), _frame_rate(_common(fps)) if _common(fps) else ""],
+        [codec, fps],
+    )
+
+    # El tamaño, en su fila (VID 3.6): su clase va en la insignia ('resolution_badge')
+    dimensions = stats.value("dimensions")
+    size = dimensions.value if dimensions.state == VALUE and dimensions.value else None
+    rows["resolution"] = _join(
+        [f"{size[0]} × {size[1]}" if size and size[0] and size[1] else ""], [dimensions]
     )
 
     bits, hdr = stats.value("bit_depth"), stats.value("hdr")
@@ -294,6 +307,22 @@ def technical_rows(stats: VideoStats) -> dict[str, RowText]:
         RowText(duration, tooltip) if duration else RowText(NOT_AVAILABLE_TEXT, secondary=True)
     )
     return rows
+
+
+def resolution_badge(stats: VideoStats) -> RowText | None:
+    """La insignia de la fila «Resolución»: la clase común de los vídeos («FHD») y, en su
+    emergente, su nombre («Full HD (1080p)»; con varios, «Los 9 vídeos son HD (720p)»).
+    None si no es la misma en todos o no se sabe (sin el tamaño de alguno)."""
+    value = stats.resolution_class
+    if value.state != VALUE or not value.value:
+        return None
+    found = next((item for item in RESOLUTION_CLASSES if item.key == value.value[0]), None)
+    if found is None:
+        return None
+    if stats.count > 1:
+        tooltip = f"Los {format_count(stats.count)} vídeos son {found.description}"
+        return RowText(found.label, tooltip)
+    return RowText(found.label, found.description)
 
 
 def _track_text(track: TrackStats) -> RowText:
@@ -446,7 +475,13 @@ if __name__ == "__main__":
     )  # fmt: skip
     rows = technical_rows(skyfall)
     assert rows["container"] == RowText("Matroska (MKV)")
-    assert rows["video"] == RowText("HEVC (H.265) · 1916 × 800 · 23,976 fps")
+    assert rows["video"] == RowText("HEVC (H.265) · 23,976 fps")
+    assert rows["resolution"] == RowText("1916 × 800")
+    from dataclasses import replace
+
+    skyfall_fhd = replace(skyfall, resolution_class=fv("fhd"))
+    assert resolution_badge(skyfall_fhd) == RowText("FHD", "Full HD (1080p)")
+    assert resolution_badge(skyfall) is None  # sin la clase (no se ha pedido)
     assert rows["color"].text == "10 bits · SDR" and not rows["color"].secondary
     assert rows["bitrate"].text == "1.836 kbps · 2.478 kbps en total"
     assert rows["bitrate"].tooltip.startswith("Del vídeo: 1.836 kbps\n")
@@ -471,6 +506,7 @@ if __name__ == "__main__":
     rows = technical_rows(joker)
     assert rows["color"].text == "10 bits · Dolby Vision, HDR10+, HDR10"
     assert rows["video"].text == "AV1" and rows["bitrate"].text == "15.000 kbps en total"
+    assert rows["resolution"] == RowText(NOT_AVAILABLE_TEXT, secondary=True)  # sin tamaño
     assert rows["duration"] == RowText(NOT_AVAILABLE_TEXT, secondary=True)
     tracks = track_rows(joker)
     assert tracks[0] == ("Audio 1", RowText("TrueHD Atmos 7.1", "El archivo no dice su idioma"))
@@ -489,8 +525,17 @@ if __name__ == "__main__":
     )  # fmt: skip
     rows = technical_rows(several)
     assert rows["container"] == RowText(MIXED_TEXT, secondary=True)
-    assert rows["video"].text == "HEVC (H.265) · 23,976 fps"
-    assert rows["video"].tooltip == "Lo que no es igual en todos los vídeos no sale"
+    # El tamaño ya no está en «Vídeo»: lo que se ve en ella es igual en todos
+    assert rows["video"] == RowText("HEVC (H.265) · 23,976 fps")
+    assert rows["resolution"] == RowText(MIXED_TEXT, secondary=True)
+    # La insignia: de la misma clase todos, aunque el tamaño sea «Varios»; si no, nada
+    several_hd = VideoStats(count=9, read=9, resolution_class=fv("hd"))
+    assert resolution_badge(several_hd) == RowText("HD", "Los 9 vídeos son HD (720p)")
+    assert resolution_badge(VideoStats(count=2, resolution_class=varios)) is None
+    assert resolution_badge(VideoStats(count=1, resolution_class=fv("sd"))) == RowText(
+        "SD", "SD (definición estándar)"
+    )
+    assert resolution_badge(VideoStats(count=1, resolution_class=fv("8k"))) is None  # desconocida
     assert rows["color"].text == MIXED_TEXT and rows["color"].secondary
     assert rows["bitrate"] == RowText(MIXED_TEXT, "", secondary=True)
     assert rows["duration"].text == "8:20:00"
@@ -511,7 +556,8 @@ if __name__ == "__main__":
     unread = VideoStats(count=1, read=0, fields={"dimensions": fv(1280, 720), "hdr": fv()})
     rows = technical_rows(unread)
     assert rows["container"] == RowText(NOT_AVAILABLE_TEXT, secondary=True)
-    assert rows["video"] == RowText("1280 × 720") and rows["color"].text == NOT_AVAILABLE_TEXT
+    assert rows["resolution"] == RowText("1280 × 720") and rows["color"].text == NOT_AVAILABLE_TEXT
+    assert rows["video"] == RowText(NOT_AVAILABLE_TEXT, secondary=True)
     assert track_rows(unread) == [
         ("Audio", RowText(NOT_AVAILABLE_TEXT, secondary=True)),
         ("Subtítulos", RowText(NOT_AVAILABLE_TEXT, secondary=True)),
@@ -525,6 +571,8 @@ if __name__ == "__main__":
 
     # --- Sin vídeos: nada
     assert track_rows(VideoStats()) == [] and technical_rows(VideoStats())["video"] == RowText("")
+    assert technical_rows(VideoStats())["resolution"] == RowText("")
+    assert resolution_badge(VideoStats()) is None
 
     # === «Ficha» (VID 3.1b) ===================================================
     from core.catalog.video_stats import WORK_FIELD_KEYS

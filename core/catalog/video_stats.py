@@ -28,7 +28,11 @@ qué sección lo enseña lo decide la interfaz.
 
 Claves de 'VideoStats.fields' ('FIELD_KEYS'): 'container', 'video_codec', 'dimensions'
 (ancho y alto, ya girados), 'frame_rate', 'bit_depth', 'hdr', 'video_bitrate' y
-'overall_bitrate'. El valor de cada una, con VALUE, es la tupla de sus columnas.
+'overall_bitrate'. El valor de cada una, con VALUE, es la tupla de sus columnas. Aparte,
+'VideoStats.resolution_class': la clase de resolución de los vídeos (4K, FHD, HD, SD;
+'core/video/resolution.py', VID 3.6), con las mismas reglas: con VALUE, (su clave,); un
+vídeo sin tamaño cuenta como sin valor. Así, con tamaños distintos de la misma clase
+(1920 × 800 y 1920 × 1080), la clase sale común aunque el tamaño sea «Varios».
 
 La FICHA (VID 3.1b, 'fetch_work_stats') es lo de la obra de cada vídeo ('video_works', por
 'video_details.work_id'; la de 'video_works.fetch_file_works') y lo suyo en ella, con las
@@ -48,6 +52,7 @@ Uso (el inspector lo lanza con 'execute_async'):
     work.count, work.with_work
     work.value("episode")              # FieldValue(VALUE, (1, 1, None, 'Pilot'))
 
+1.2.0 'VideoStats.resolution_class': la clase de resolución común (VID 3.6).
 1.1.0 'fetch_work_stats': la ficha de los vídeos seleccionados (VID 3.1b).
 1.0.0 Primera versión (09/12/2026; docs/MOD_VIDEO.md, paso VID 3.1a).
 
@@ -55,7 +60,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.video_stats
 """
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 __all__ = [
     "FIELD_KEYS",
     "TRACK_COLUMNS",
@@ -85,6 +90,7 @@ from core.catalog.selection_metadata import (
     fetch_field_values,
 )
 from core.catalog.video_works import FileWork, fetch_file_works
+from core.video.resolution import resolution_class
 
 # De dónde sale cada campo (ver 'selection_metadata': 'm.' es 'media_items' y 'video.',
 # 'video_details'). Solo de los vídeos
@@ -157,6 +163,8 @@ class VideoStats:
         duration_s: Duración sumada, en segundos (None si ninguno la tiene).
         with_duration: Cuántos tienen duración.
         tracks: Las pistas de audio y después las de subtítulos, cada tipo por su número.
+        resolution_class: La clase de resolución de los vídeos (con VALUE, (su clave,):
+            'fhd'...; MIXED si difieren o unos no tienen tamaño).
     """
 
     count: int = 0
@@ -165,6 +173,7 @@ class VideoStats:
     duration_s: float | None = None
     with_duration: int = 0
     tracks: tuple[TrackStats, ...] = ()
+    resolution_class: FieldValue = field(default_factory=FieldValue)
 
     def value(self, key: str) -> FieldValue:
         """El valor de un campo (vacío si no se ha pedido o no hay vídeos)."""
@@ -203,19 +212,23 @@ def fetch_video_stats(conn: sqlite3.Connection, media_ids: Sequence[int]) -> Vid
     read = 0
     duration: float | None = None
     with_duration = 0
+    classes = _ColumnTally()  # la clase de resolución de cada uno
     for start in range(0, len(ids), _CHUNK):
         chunk = ids[start : start + _CHUNK]
         marks = ",".join("?" * len(chunk))
         rows = conn.execute(
             f"""SELECT m.id, m.duration,
-                       d.container IS NOT NULL OR d.video_codec IS NOT NULL
+                       d.container IS NOT NULL OR d.video_codec IS NOT NULL,
+                       m.width, m.height
                   FROM media_items AS m
                   JOIN video_details AS d ON d.media_id = m.id
                  WHERE m.media_type = ? AND m.id IN ({marks})""",  # solo se interpolan '?'
             (_VIDEO, *chunk),
         )
-        for media_id, row_duration, technical in rows:
+        for media_id, row_duration, technical, width, height in rows:
             videos.append(media_id)
+            found = resolution_class(width, height)
+            classes.add(found.key if found is not None else None)
             read += 1 if technical else 0
             if row_duration is not None and row_duration > 0:
                 with_duration += 1
@@ -229,6 +242,7 @@ def fetch_video_stats(conn: sqlite3.Connection, media_ids: Sequence[int]) -> Vid
         duration_s=duration,
         with_duration=with_duration,
         tracks=_fetch_tracks(conn, videos),
+        resolution_class=classes.result(len(videos)),
     )
 
 
@@ -466,6 +480,18 @@ if __name__ == "__main__":
 
     # --- Muchos 'id' (más de los que caben en una consulta)
     assert fetch_video_stats(db, [*range(1000, 2500), 1, 2]) == fetch_video_stats(db, [1, 2])
+
+    # --- La clase de resolución (VID 3.6): tamaños distintos de la misma clase, común
+    assert one.resolution_class == FieldValue(VALUE, ("fhd",))
+    assert two.value("dimensions").state == MIXED
+    assert two.resolution_class == FieldValue(VALUE, ("fhd",))
+    assert hdr.resolution_class == FieldValue(VALUE, ("uhd",))
+    assert unread.resolution_class == FieldValue(VALUE, ("hd",))  # el tamaño, de ExifTool
+    assert fetch_video_stats(db, [1, 3]).resolution_class.state == MIXED  # FHD y 4K
+    db.execute("UPDATE media_items SET width = NULL WHERE id = 4")
+    assert fetch_video_stats(db, [4]).resolution_class == FieldValue(EMPTY)
+    assert fetch_video_stats(db, [1, 4]).resolution_class.state == MIXED  # uno, sin tamaño
+    assert VideoStats().resolution_class == FieldValue(EMPTY)
 
     # === La ficha (VID 3.1b) =================================================
     def work(work_id: int, kind: str, title: str, year: int | None = None) -> None:

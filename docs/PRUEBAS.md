@@ -130,6 +130,7 @@ python -m core.video.kinds                                    (los tipos de obra
 python -m core.video.languages                                (los códigos de idioma: dos y tres letras, IETF, sin idioma y desconocidos; el nombre en español de todos)
 python -m core.video.name_parser                              (nombres de la colección del autor y de las convenciones habituales: películas, versiones, partes, descargas y episodios)
 python -m core.video.name_parser carpeta                      (diagnóstico: lo que se lee del nombre de cada vídeo de la carpeta; solo los nombres, no abre los archivos)
+python -m core.video.resolution                               (las clases de resolución: los tamaños de la muestra, los límites de cada clase, un 4:3 y un recorte ancho, un 8K, sin tamaño)
 
 # core.maps
 python -m core.maps.tile_layers                                (capas del mapa: claves, direcciones, teselas válidas; sin red)
@@ -224,8 +225,8 @@ python -m ui_helpers.inspector.editable_row                    (cajas editables;
 python -m ui_helpers.inspector.unapplied_edit                  (salir de una caja con un cambio sin aplicar: aplicar, preguntar o nada según por qué y a dónde va el foco; la pregunta con su opción, «Varios» y «No volver a mostrar»; sin ventana ni settings.json)
 python -m ui_helpers.inspector.cover_section                   (la sección «Carátula»: el «+» y su menú, lo que sale en gris y por qué, pegar, borrar y soltar una imagen; copiar y extraer, de la que se enseña; sin ventana)
 python -m ui_helpers.inspector.work_section                    (la sección «Ficha» con un catálogo en memoria: una película, episodios, dos, «Varios» en gris y de vuelta, sin datos; sin ventana)
-python -m ui_helpers.inspector.video_values                    (los textos de «Vídeo» y de «Ficha»: los nombres, una película, HDR, varios vídeos, sin ffprobe; sin Qt)
-python -m ui_helpers.inspector.video_section                   (la sección «Vídeo» con un catálogo en memoria: una película, dos, las filas de pista que sobran, sin datos, el emergente de una línea recortada; sin ventana)
+python -m ui_helpers.inspector.video_values                    (los textos de «Vídeo» y de «Ficha»: los nombres, una película, HDR, varios vídeos, sin ffprobe, la insignia de la resolución; sin Qt)
+python -m ui_helpers.inspector.video_section                   (la sección «Vídeo» con un catálogo en memoria: una película, dos (con la insignia de la resolución), las filas de pista que sobran, sin datos, el emergente de una línea recortada; sin ventana)
 python -m ui_helpers.inspector.choice_value                    (la caja con lista: las sugerencias sin mayúsculas ni acentos, con «;» las del valor que se escribe, Intro, Tab, Esc, lo escrito tal cual, la lista entera con su raya y el actual, el clic en una fila, F4, la flecha que cierra, «Varios»; sin ventana)
 python -m ui_helpers.inspector.formatting
 python -m ui_helpers.inspector.keyword_editor_section         (las sugerencias; salir con un cambio sin aplicar: preguntar, «Cancelar», Tab, otro programa, solo la forma; sin ventana)

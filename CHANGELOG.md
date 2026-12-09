@@ -8,6 +8,8 @@
 
 ### Añadido
 
+- En el inspector, en la sección «Vídeo», la fila «Resolución»: el tamaño y, a la derecha, una insignia con su clase, 4K, FHD, HD o SD (al pasar el ratón, «Full HD (1080p)», «SD (definición estándar)»...); con varios vídeos, la de todos si son de la misma clase. La fila «Vídeo» ya no lleva el tamaño (09/12/2026).
+- En Vídeo, el orden propio: «Título» (el de partida), «Año», «Duración» y «Resolución». Los episodios de una serie y las versiones de una película salen juntos y en su orden, también al invertir el orden (09/12/2026).
 - En el inspector, la sección «Ficha», para las películas y series de la biblioteca Vídeos: el título, el tipo y el año de la película o de la serie y, en un episodio, cuál es («S01E01 · Pilot»); también la parte y la versión («4K HDR»). Con varios vídeos, lo que tienen en común; al cambiar el «Tipo de vídeo», se pone al día (09/12/2026).
 - En el inspector, la sección «Vídeo», para las películas y series de la biblioteca Vídeos: el contenedor, el códec, el tamaño, los fotogramas, el color (los bits y si es HDR), la tasa de bits y la duración y, debajo, cada pista de audio y de subtítulos, con su idioma y su formato («Español · AC-3 5.1 · 640 kbps · 48 kHz», «Español · Forzados · SRT»); con varios vídeos, lo que tienen en común (09/12/2026).
 - En Vídeo, la vista «Títulos» (el botón de la claqueta; es con la que se abre el módulo): una tarjeta por película o serie, con su título y, en la insignia, sus episodios o lo que dura; al pasar el ratón, el año, el tipo, sus versiones o partes y la duración. Doble clic o Intro entra en ella (los episodios, «S01E01 · Pilot»), y Esc vuelve; una película de un solo archivo se abre en la vista individual (08/12/2026).

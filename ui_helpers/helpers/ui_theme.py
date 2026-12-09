@@ -21,6 +21,8 @@ arrancar. Al ser una hoja de estilos de aplicación, también afecta a las
 ventanas que se creen después (ajustes, diálogos...) sin que sus controladores
 tengan que hacer nada.
 
+1.29.0 La insignia de la clase de resolución de «Vídeo» ('#lbl_inspector_resolution',
+       VID 3.6), con el aspecto de la extensión de «Selección».
 1.28.1 Fuera 'GRID_LINE', sin uso (docs/AUDITORIA.md, AUD 6.1).
 1.28.0 El «+» de la sección «Carátula» del inspector ('#btn_inspector_cover_add', MUS 9.3b),
        como el de «Colecciones».
@@ -87,7 +89,7 @@ tengan que hacer nada.
       (QSS) se repasa en T2 y las tarjetas en T3.
 """
 
-__version__ = "1.28.1"
+__version__ = "1.29.0"
 __all__ = [
     "ACCENT_COLOR",
     "BAR_ICON_SIZE",
@@ -520,7 +522,7 @@ QLabel#lbl_inspector_name {{
     font-weight: {SEMIBOLD_CSS};
     font-size: {FONT_SIZES.inspector_name}px;
 }}
-QLabel#lbl_inspector_extension {{
+QLabel#lbl_inspector_extension, QLabel#lbl_inspector_resolution {{
     border: 1px solid palette(mid);
     border-radius: 3px;
     padding: 0px 4px;
