@@ -23,6 +23,7 @@
 
 ### Cambiado
 
+- En Vídeo, en la vista «Títulos», la tarjeta de una película con varias versiones o partes lleva, a la derecha de la duración, cuántas tiene («2»); las series siguen con sus episodios (09/12/2026).
 - Al entrar en un álbum de la vista «Álbumes», queda seleccionada la primera canción que se ve (antes, la primera pista, aunque el orden fuera otro) (08/12/2026).
 - Los avisos de las carátulas y el texto emergente de la duración (en la sección «Audio» del inspector) escriben el número de canciones con el punto de los miles, como el resto de la aplicación: «¿Asignar esta carátula a 1.204 canciones?», «Suma de las 1.204 canciones» (antes, «1204») (05/12/2026).
 - Las miniaturas se generan más deprisa en los equipos con más de 8 núcleos (en uno de 16, casi el doble de rápido) (04/12/2026).

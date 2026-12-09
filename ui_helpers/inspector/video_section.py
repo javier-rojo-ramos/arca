@@ -30,10 +30,14 @@ y, como ella, en una caja de la fila entera (no en la columna de los iconos, que
 ensancharía); con varios vídeos, solo si todos son de la misma clase.
 
 Las filas de arriba son siempre las mismas; las de las pistas, las que haya (las que
-sobran de un vídeo anterior se ocultan y se reutilizan). Una línea que no cabe se recorta
+sobran de un vídeo anterior se ocultan y se reutilizan), en la misma rejilla, debajo de
+la raya. Una línea que no cabe se recorta
 por el final y su texto emergente la lleva entera, delante del suyo (p. ej. «Pista
 predeterminada»).
 
+1.1.1 Las pistas, en la misma rejilla que lo demás, detrás de la raya: debajo de ella, los
+      mismos 6 px que en las demás secciones ('ROW_SPACING'); en otra rejilla quedaban solo
+      los 2 de su margen inferior (visto por el autor el 09/12/2026).
 1.1.0 La fila «Resolución», con la insignia de su clase (VID 3.6); el tamaño deja la fila
       «Vídeo».
 1.0.0 Primera versión (09/12/2026; docs/MOD_VIDEO.md, paso VID 3.1a).
@@ -42,7 +46,7 @@ Prueba rápida (sin ventana; necesita PySide6):
     python -m ui_helpers.inspector.video_section
 """
 
-__version__ = "1.1.0"
+__version__ = "1.1.1"
 __all__ = ["VideoSection"]
 
 # Librerías estándar
@@ -112,10 +116,10 @@ class VideoSection(InspectorSection):
             row.value.set_full_text_first()  # recortada, la línea entera en el emergente
         self._grid.add_separator()
 
-        # Las pistas, en otra rejilla (el panel iguala su columna de etiquetas con las
-        # demás): sus filas se crean cuando hacen falta y se reutilizan
-        self._tracks_grid = InfoGrid(self)
-        layout.addWidget(self._tracks_grid)
+        # Las pistas, en la misma rejilla, detrás de la raya (así la separan de ella los
+        # mismos 6 px que en las demás secciones; en otra rejilla solo quedaban los 2 de su
+        # margen inferior): sus filas se crean cuando hacen falta, al final, y se reutilizan
+        # (las que sobran, ocultas: la rejilla no les deja sitio)
         self._track_rows: list[InfoRow] = []
 
     # -------------------------------------------------------------------------
@@ -149,7 +153,7 @@ class VideoSection(InspectorSection):
 
         tracks = track_rows(stats)
         while len(self._track_rows) < len(tracks):
-            row = self._tracks_grid.add_row("")
+            row = self._grid.add_row("")
             row.value.set_full_text_first()
             self._track_rows.append(row)
         for index, row in enumerate(self._track_rows):
