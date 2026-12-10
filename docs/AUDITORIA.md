@@ -40,7 +40,7 @@ Cada hallazgo, con este formato (el número no se reutiliza):
 | 2 | El catálogo: base de datos, transacciones y trabajos | Robustez | Revisado: 8 hallazgos; hechos y verificados AUD 2.1 a 2.7; AUD 2.8 descartado | 03/12/2026 · 26.12 · `4a54a1e` |
 | 3 | Ingesta: recorrer, detectar, metadatos y miniaturas | Rendimiento y robustez | Revisado: 3 hallazgos; hechos y verificados AUD 3.1 a 3.3 | 04/12/2026 · 26.12 · `f6017d8` |
 | 4 | Fluidez del hilo principal | Rendimiento | Revisado y medido (con el vigilante y la sesión del autor): 1 hallazgo opcional, AUD 4.1, aplazado al bloque 6 (hecho allí) | 05/12/2026 · 26.12 · `7e021cb` |
-| 5 | Capas y acoplamiento | Modularidad | Revisado: 5 hallazgos; hechos y verificados AUD 5.1 y 5.2; AUD 5.3, aplazado; AUD 5.4, hecho el 10/12/2026; AUD 5.5, descartado (salvo las claves de los módulos, con `EBK 1.1`) | 05/12/2026 · 26.12 · `de54925` |
+| 5 | Capas y acoplamiento | Modularidad | Revisado: 5 hallazgos; hechos y verificados AUD 5.1, 5.2 y 5.4 (este, el 10/12/2026); AUD 5.3, aplazado; AUD 5.5, descartado (salvo las claves de los módulos, con `EBK 1.1`) | 05/12/2026 · 26.12 · `de54925` |
 | 6 | Duplicación, código sin uso y abstracciones prematuras | Simplicidad | Revisado: 7 hallazgos y AUD 4.1 (del bloque 4); hechos y verificados AUD 6.1 a 6.3 y 4.1; AUD 6.5 y 6.7, aplazados; AUD 6.4 y 6.6, descartados como paso propio (se pueden hacer al tocar esos módulos). Cerrado el 05/12/2026 | 05/12/2026 · 26.12 · `c721f7e` |
 | 7 | Periferia: configuración, programas externos, red y empaquetado | Robustez y seguridad | Revisado: 6 hallazgos; hechos y verificados AUD 7.1 a 7.6 | 06/12/2026 · 26.12 · `546a776` |
 | 8 | Cierre: línea base final y lo que queda abierto | — | Hecho; verificado por el autor el 06/12/2026 | 06/12/2026 · 26.12 · `6dc9736` |
@@ -459,7 +459,7 @@ Al cerrar, avisar: el asistente lee el registro más reciente (`%LOCALAPPDATA%\a
 | Grafo de importaciones (en el bloque 5, el 05/12/2026) | 310 módulos; ningún ciclo al importar; uno dentro de una función, a propósito (`writers` ↔ `audio_writer`); 13 pares de carpetas que se importan en los dos sentidos | 308 módulos; igual |
 
 **Lo que queda abierto**:
-- Aplazados, en su paso de [PENDIENTE.md](PENDIENTE.md): AUD 1.6 (`GEN 5`, al probar en macOS y Linux), AUD 5.3 (antes de `GEN 1.2`), AUD 5.4 (antes de `VID 8.1` o de `GEN 18.1`; hecho el 10/12/2026), AUD 6.5 («Mejoras menores» de CATÁLOGO) y AUD 6.7 (antes de `CAT 4.5`); y las claves de los módulos de AUD 5.5, con `EBK 1.1`.
+- Aplazados, en su paso de [PENDIENTE.md](PENDIENTE.md): AUD 1.6 (`GEN 5`, al probar en macOS y Linux), AUD 5.3 (antes de `GEN 1.2`), AUD 5.4 (antes de `VID 8.1` o de `GEN 18.1`; hecho y verificado el 10/12/2026), AUD 6.5 («Mejoras menores» de CATÁLOGO) y AUD 6.7 (antes de `CAT 4.5`); y las claves de los módulos de AUD 5.5, con `EBK 1.1`.
 - Descartados como paso propio, para hacerlos al tocar esos módulos: AUD 6.4 y 6.6, en «Mejoras menores» de GENERAL.
 - Los riesgos aceptados, en cada bloque; los que pueden sorprender al usar la aplicación, también en [TRAMPAS.md](TRAMPAS.md) (una foto de más de unos 179 megapíxeles, sin miniatura; otro programa que guarda una foto mientras ExifTool la escribe).
 

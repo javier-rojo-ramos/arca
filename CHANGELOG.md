@@ -40,6 +40,7 @@
 
 ### Corregido
 
+- En la cuadrícula, pulsar G (ya en la cuadrícula) u otra letra que no es un atajo ya no elige otra tarjeta: antes elegía la siguiente cuyo nombre empieza por esa letra y la cuadrícula se desplazaba hasta ella (10/12/2026).
 - La barra lateral izquierda y el inspector ya no cambian de ancho al entrar en la vista «Mapa» o al cambiar de módulo con la zona central estrecha: la zona central tiene ahora un ancho mínimo, y la ventana no se puede estrechar por debajo de unos 1270 px (09/12/2026).
 - Al pasar de la vista «Mapa» a «Cuadrícula», la barra lateral izquierda y el inspector ya no cambian de ancho un instante (09/12/2026).
 - En el inspector, en la sección «Vídeo», la raya que separa los datos del vídeo de sus pistas deja debajo el mismo espacio que las de las demás secciones (antes, menos) (09/12/2026).

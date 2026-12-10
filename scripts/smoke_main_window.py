@@ -50,8 +50,11 @@ Uso (desde la raíz del proyecto, con el Python de .venv; necesita ExifTool para
     python scripts/smoke_main_window.py              # unos 5 segundos
     python scripts/smoke_main_window.py --conservar  # no borra la carpeta temporal
 
-Termina con código 0 si todo va bien y 1 si algo falla.
+Termina con código 0 si todo va bien y 1 si algo falla. Escribe en UTF-8 también con la
+salida redirigida (a un archivo o a otra orden).
 
+1.9.1 La salida, siempre en UTF-8: redirigida, en Windows iba en 'cp1252' y el «→» del
+      paso 9 la hacía fallar («FALLO: error inesperado» detrás del paso 8; 10/12/2026).
 1.9.0 Paso nuevo: las barras del centro caben en su mínimo fijo en todos los módulos y
       vistas, y las barras laterales no se mueven al cambiar de vista ni de módulo.
 1.8.1 «Crear nueva carpeta...», el nombre nuevo de la opción del menú (solo comentarios).
@@ -74,7 +77,7 @@ Termina con código 0 si todo va bien y 1 si algo falla.
 1.0.0 Primera versión (18/11/2026), con GEN 15.1.
 """
 
-__version__ = "1.9.0"
+__version__ = "1.9.1"
 __all__ = ["main", "run"]
 
 # Librerías estándar
@@ -578,6 +581,13 @@ def main(argv: list[str] | None = None) -> int:
         "--conservar", action="store_true", help="no borrar la carpeta temporal al terminar"
     )
     args = parser.parse_args(argv)
+
+    # La salida, siempre en UTF-8 (como 'run_selftests.py'): redirigida a un archivo o a otra
+    # orden, en Windows iría en 'cp1252', y el «→» del paso 9 daba 'UnicodeEncodeError' (la
+    # prueba fallaba sin que fallara nada; docs/TRAMPAS.md)
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
 
     work_dir = Path(tempfile.mkdtemp(prefix="arca_humo_")).resolve()
     try:

@@ -32,6 +32,13 @@ individual). Solo cuando el modelo ha terminado de cargar sin nada ('rows_loaded
 se han quitado todas las tarjetas: no mientras carga ni sin catálogo (al vaciarse la lista
 con 'modelReset' se esconde hasta que el modelo diga cuántas hay).
 
+Sin «búsqueda al teclear» ('keyboardSearch'), como las barras ('SidebarTreeView'): las
+letras son atajos o no hacen nada; no eligen otra tarjeta.
+
+1.6.0 Sin «búsqueda al teclear»: una letra sin atajo elegía la siguiente tarjeta cuyo
+      nombre empieza por ella y la cuadrícula se desplazaba hasta ella (lo vio el autor el
+      10/12/2026: «G» en la cuadrícula, con «Google.psd» en la carpeta). Las flechas,
+      Inicio, Fin y las páginas siguen funcionando.
 1.5.1 El número de la insignia al arrastrar, con el tamaño de 'theme_fonts' (10 px, en
       SemiBold), en lugar del 85 % de la fuente normal: con la fuente en px,
       'pointSizeF()' es -1 (GEN 21.1).
@@ -46,7 +53,7 @@ con 'modelReset' se esconde hasta que el modelo diga cuántas hay).
       sobre el ámbar no se leía).
 """
 
-__version__ = "1.5.1"
+__version__ = "1.6.0"
 __all__ = ["MediaGridView"]
 
 # Librerías de terceros
@@ -223,6 +230,15 @@ class MediaGridView(QListView):
             event.accept()
             return
         super().mouseReleaseEvent(event)
+
+    # -------------------------------------------------------------------------
+    # Teclado
+    # -------------------------------------------------------------------------
+
+    def keyboardSearch(self, search: str) -> None:  # nombre de Qt
+        """Sin «búsqueda al teclear»: en Qt, una letra con el foco en la cuadrícula elige la
+        siguiente tarjeta cuyo nombre empieza por ella. Aquí las letras sin atajo (la «G» ya
+        en la cuadrícula, p. ej.) llegan a la vista y no deben mover la selección."""
 
     # -------------------------------------------------------------------------
     # Arrastre
