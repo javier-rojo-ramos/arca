@@ -12,6 +12,12 @@ Flujo: pulsar un botón -> 'ModuleHost.set_view' (lo recuerda por módulo y por 
 -> 'view_changed' -> aquí: página, botones, deslizador y foco. Lo mismo al cambiar de
 módulo o al abrir y cerrar un catálogo (el host emite 'view_changed').
 
+Lo que hace cada vista al entrar y al salir lo decide su clase, no su nombre (AUD 5.4): cada
+una dice en 'center_views.py' para qué sirve ('CenterView.role': recorrer, un archivo o el
+mapa), qué página usa ('page') y si lleva el deslizador ('shows_slider'). Aquí solo se
+nombran las vistas a las que llevan las teclas y los botones: G, la cuadrícula; M, el mapa;
+Intro, la vista individual.
+
 Teclado y ratón (sin Ctrl, Alt ni Mayús; decidido por el autor el 08/11 y el 13/11/2026):
     cuadrícula         doble clic o Intro -> vista individual del archivo pulsado / actual;
                        en un módulo sin ella pero con mapa (Tracks), ese archivo en el
@@ -80,6 +86,11 @@ Uso (en el controlador principal, que solo lo crea):
         map_page=pagina_del_mapa, parent=window,
     )
 
+1.11.0 Cada vista, por su clase y no por su nombre (AUD 5.4): la página, el deslizador, el
+       foco, Esc, las flechas y los botones laterales del ratón salen de 'CenterView.role',
+       'page' y 'shows_slider'. Esc desde la vista individual vuelve a la vista de la que se
+       vino (antes, «el mapa o una que agrupa; si no, la cuadrícula»: lo mismo con las vistas
+       de hoy). Nada cambia.
 1.10.5 El deslizador se muestra en la vuelta siguiente del bucle ('_show_slider'): de Mapa
        a Cuadrícula salía cuando los controles del mapa, en la misma barra, aún se veían,
        y las barras laterales se encogían un instante (el autor, 09/12/2026).
@@ -122,7 +133,7 @@ Uso (en el controlador principal, que solo lo crea):
 1.0.0 Primera versión (paso A.1, subpaso 3): botones, páginas y deslizador.
 """
 
-__version__ = "1.10.5"
+__version__ = "1.11.0"
 __all__ = ["CenterViewController"]
 
 # Librerías estándar
@@ -147,7 +158,7 @@ from qtpy.QtWidgets import QAbstractItemView, QListView, QStackedWidget, QWidget
 
 # Módulos del proyecto
 from config.app_constants import AppIcons
-from controllers.app_modules.center_views import CenterView
+from controllers.app_modules.center_views import CenterView, ViewRole
 from controllers.app_modules.module_host import ModuleHost
 from ui_helpers.helpers import grid_selection  # la autoprueba tiene su propia 'selected_rows'
 from ui_helpers.widgets.view_buttons import ViewButtons
@@ -182,10 +193,9 @@ def _is_grouped(view: CenterView | None) -> bool:
     return view is not None and view.grouping is not None
 
 
-def _shows_slider(view: CenterView | None) -> bool:
-    """Si la vista lleva el deslizador del tamaño de las tarjetas: la cuadrícula y las
-    vistas que agrupan, que usan su página."""
-    return view == CenterView.GRID or _is_grouped(view)
+def _has_role(view: CenterView | None, role: ViewRole) -> bool:
+    """Si la vista es de esa clase (None, ninguna: aún no hay vista en pantalla)."""
+    return view is not None and view.role is role
 
 
 class CenterViewController(QObject):
@@ -378,9 +388,7 @@ class CenterViewController(QObject):
              for v in self._host.active_views()],
             view.value,
         )  # fmt: skip
-        page = self._pages.get(view)
-        if page is None and view.grouping is not None:
-            page = self._pages[CenterView.GRID]  # una vista que agrupa: la cuadrícula
+        page = self._pages.get(view.page)  # las que agrupan, la de la cuadrícula
         if page is None:
             logger.warning(f"La vista {view.value!r} todavía no tiene página: se ve la cuadrícula.")
             page = self._pages[CenterView.GRID]
@@ -395,36 +403,36 @@ class CenterViewController(QObject):
         # Cuadrícula; docs/TRAMPAS.md). Desde el mínimo fijo del centro (860 px, en el .ui) el
         # divisor ya no mira lo que pide la barra; esto evita, además, que se coloque dos
         # veces. Antes de pintar ya está a la vista
-        if not _shows_slider(view):
+        if not view.shows_slider:
             self._slider.setVisible(False)
         elif self._slider.isHidden():
             QTimer.singleShot(0, self, self._show_slider)
 
         previous, self._shown = self._shown, view
-        if view == CenterView.SINGLE:
-            if previous != CenterView.SINGLE:
+        if view.role is ViewRole.SINGLE:
+            if not _has_role(previous, ViewRole.SINGLE):
                 # Esc volverá a la vista de la que se viene (el mapa, una que agrupa, como
-                # los álbumes, o la cuadrícula)
-                came_back = previous == CenterView.MAP or _is_grouped(previous)
-                self._single_back = previous if came_back else CenterView.GRID
+                # los álbumes, o la cuadrícula; al empezar, la cuadrícula)
+                self._single_back = previous if previous is not None else CenterView.GRID
                 # Al entrar (también con el botón): solo el archivo que se ve, seleccionado
                 row = self._current_row()
                 if row >= 0:
                     self._select_only(row)
             self._single.setFocus()
-        elif view == CenterView.MAP and self._map_page is not None:
+        elif view.role is ViewRole.MAP and self._map_page is not None:
             # El mapa no coge el teclado: lo coge su página, para los atajos y la G
             self._map_page.setFocus()
-        elif (view == CenterView.GRID or _is_grouped(view)) and previous in (
-            CenterView.SINGLE, CenterView.MAP,
+        elif view.role is ViewRole.BROWSE and previous is not None and (
+            previous.role is not ViewRole.BROWSE
         ):
+            # De vuelta de un archivo o del mapa: el teclado, a la cuadrícula
             self._grid.setFocus()
             self._grid.scrollTo(self._grid.currentIndex(), QAbstractItemView.ScrollHint.EnsureVisible)
 
     def _show_slider(self) -> None:
         """Muestra el deslizador, pedido por '_show' una vuelta antes, si la vista que se ve
         lo sigue llevando (pudo cambiar otra vez entretanto)."""
-        if _shows_slider(self._shown):
+        if self._shown is not None and self._shown.shows_slider:
             self._slider.setVisible(True)
 
     # -------------------------------------------------------------------------
@@ -447,13 +455,13 @@ class CenterViewController(QObject):
                 return self._show_view(CenterView.GRID)
             return key == _MAP_KEY and self._show_view(CenterView.MAP)
         if (watched is self._map_page and self._map_page is not None) or watched in self._map_widgets:
-            if self._shown != CenterView.MAP:
+            if not _has_role(self._shown, ViewRole.MAP):
                 return False
             if key in _OPEN_KEYS:
                 self.open_single()
                 return True
             return key == _GRID_KEY and self._show_view(CenterView.GRID)
-        if watched is not self._single or self._shown != CenterView.SINGLE:
+        if watched is not self._single or not _has_role(self._shown, ViewRole.SINGLE):
             return False
         if key == _GRID_KEY:
             self._host.set_view(CenterView.GRID)
@@ -484,15 +492,15 @@ class CenterViewController(QObject):
             return True
         view = self._shown
         if event.button() == _BACK_BUTTON:
-            if view == CenterView.SINGLE:
+            if _has_role(view, ViewRole.SINGLE):
                 self._leave_single()
-            elif view == CenterView.MAP:
+            elif _has_role(view, ViewRole.MAP):
                 self._show_view(CenterView.GRID)
-            elif view == CenterView.GRID:
-                self._leave_group()
-        elif view == CenterView.GRID or _is_grouped(view):
+            elif _has_role(view, ViewRole.BROWSE) and not _is_grouped(view):
+                self._leave_group()  # en un grupo en el que se entró: su vista
+        elif _has_role(view, ViewRole.BROWSE):
             self._open_from_grid()
-        elif view == CenterView.MAP:
+        elif _has_role(view, ViewRole.MAP):
             self.open_single()
         return True
 
@@ -514,7 +522,7 @@ class CenterViewController(QObject):
 
     def _on_step_requested(self, step: int) -> None:
         """La rueda en la vista individual: tantos archivos atrás o adelante."""
-        if self._shown == CenterView.SINGLE:
+        if _has_role(self._shown, ViewRole.SINGLE):
             self._move_to(self._current_row() + step)
 
     def _move_to(self, row: int) -> None:
@@ -583,9 +591,9 @@ class CenterViewController(QObject):
     def focus_view(self) -> None:
         """El teclado, a la vista del centro que se ve (la individual, el mapa o la
         cuadrícula): ahí van los atajos de las fotos."""
-        if self._shown == CenterView.SINGLE:
+        if _has_role(self._shown, ViewRole.SINGLE):
             self._single.setFocus()
-        elif self._shown == CenterView.MAP and self._map_page is not None:
+        elif _has_role(self._shown, ViewRole.MAP) and self._map_page is not None:
             self._map_page.setFocus()
         else:
             self._grid.setFocus()
@@ -610,7 +618,7 @@ class CenterViewController(QObject):
         if select_first:
             self._select_only(0)  # recién elegido en una barra (el módulo lo apunta)
             return
-        if same_source and self._shown != CenterView.SINGLE:
+        if same_source and not _has_role(self._shown, ViewRole.SINGLE):
             # (sin repetir: varios archivos seleccionados pueden ser una sola tarjeta de
             # grupo, como las canciones de un álbum)
             rows = sorted({row for row in map(self._row_of_id, selected) if row is not None})
