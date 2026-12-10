@@ -4,14 +4,17 @@
         └─► VideoWorkActions.request_kind: guarda el tipo en segundo plano
             ('video_works.set_work_kind') → las tarjetas cargadas reciben el tipo nuevo
             (para que el submenú marque el actual) → «Tipo cambiado: 9 vídeos.» en la barra
-            de estado (o «No había nada que cambiar.») → 'on_changed' (el inspector, para
-            la fila «Tipo» de «Ficha», VID 3.1b)
+            de estado (o «No había nada que cambiar.») → la cuadrícula o la barra lateral,
+            al día (ver abajo) → 'on_changed' (el inspector, para la fila «Tipo» de «Ficha»,
+            VID 3.1b)
 
 El tipo es de la obra (V16): cambiarlo en un episodio lo cambia en toda su serie, así que el
 número de vídeos del mensaje puede ser mayor que el de los elegidos. Textos acordados con el
-autor el 08/12/2026, como los del menú «Biblioteca». El tipo no sale en la tarjeta ni en un
-filtro: no hay que recargar la cuadrícula; sí, la ficha del inspector ('on_changed'). Cuando
-salga en otro sitio (la barra por tipos, VID 5.1; el filtro, VID 3.3), se pondrá al día aquí.
+autor el 08/12/2026, como los del menú «Biblioteca». El tipo no sale en la tarjeta, pero sí
+en la barra de Vídeo («Tipos» y, sin contar el tipo, «Sin ficha»; VID 5.1a): como con el menú
+«Biblioteca», si la cuadrícula muestra una colección fija (una fila de «Tipos») se vuelve a
+leer, para que los vídeos salgan o entren (al terminar, la barra se pone al día sola); si
+muestra otra cosa, solo se ponen al día los contadores de la barra ('refresh_sidebar').
 
 Aquí irán también, más adelante, «Visto», «Agrupar en una obra» y «Separar» (VID 6).
 
@@ -20,8 +23,11 @@ El controlador principal solo lo crea:
         self, self.grid_actions, self.mosaico_model, get_db=lambda: self.db,
         on_error=self._on_grid_save_error,
         on_changed=...,   # vuelve a pedir el inspector
+        refresh_sidebar=...,   # los contadores de la barra lateral
     )
 
+1.2.0 Tras cambiar el tipo, la barra de Vídeo al día (VID 5.1a): con una colección fija
+      en la cuadrícula (una fila de «Tipos»), se vuelve a leer; si no, 'refresh_sidebar'.
 1.1.0 'on_changed': tras cambiar el tipo, el inspector se pone al día (VID 3.1b).
 1.0.2 La autoprueba, con la firma de 'set_work_kind_values' de nuevo sin None (VID 3.4a).
 1.0.1 La autoprueba, con la firma nueva de 'set_work_kind_values' (admite None).
@@ -31,7 +37,7 @@ Prueba rápida (desde la raíz del proyecto; sin ventana):
     python -m controllers.video_work_actions
 """
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 __all__ = ["NOTHING_CHANGED_TEXT", "VideoWorkActions", "kind_changed_text"]
 
 # Librerías estándar
@@ -44,6 +50,7 @@ from qtpy.QtWidgets import QWidget
 
 # Módulos del proyecto
 from config.app_constants import AppIcons
+from core.catalog.grid_source import SourceKind
 from core.catalog.video_works import set_work_kind
 from ui_helpers.helpers.grid_actions import GridActions
 from ui_helpers.helpers.ui_status import message_bar
@@ -70,6 +77,7 @@ class VideoWorkActions(QObject):
         get_db: Callable[[], Any],
         on_error: Callable[[Exception], None],
         on_changed: Callable[[], None] | None = None,
+        refresh_sidebar: Callable[[], None] | None = None,
     ) -> None:
         """Conecta las señales del menú de la cuadrícula.
 
@@ -82,6 +90,8 @@ class VideoWorkActions(QObject):
                 recarga la cuadrícula).
             on_changed: Qué hacer tras cambiar el tipo de algo (volver a pedir el
                 inspector: la fila «Tipo» de «Ficha»). Sin cambios, no se llama.
+            refresh_sidebar: Pone al día los contadores de la barra lateral (los de «Tipos»),
+                si no se vuelve a leer la cuadrícula. Sin cambios, no se llama.
         """
         super().__init__(window)
         self._window = window
@@ -89,6 +99,7 @@ class VideoWorkActions(QObject):
         self._get_db = get_db
         self._on_error = on_error
         self._on_changed = on_changed
+        self._refresh_sidebar = refresh_sidebar
         grid_actions.work_kind_change_requested.connect(self.request_kind)
 
     def request_kind(self, media_ids: list, kind: str) -> None:
@@ -113,6 +124,13 @@ class VideoWorkActions(QObject):
             return
         self._model.set_work_kind_values(changes)
         message_bar(self._window, kind_changed_text(len(changes)), AppIcons.CHECK_CIRCLE)
+        # La barra de Vídeo cuenta por tipo (VID 5.1a). Con una colección fija en la
+        # cuadrícula (una fila de «Tipos»), los vídeos pueden salir o entrar: se vuelve a leer
+        # (al terminar, la barra se pone al día sola, como con el menú «Biblioteca»)
+        if self._model.source.kind == SourceKind.SMART:
+            self._model.reload()
+        elif self._refresh_sidebar is not None:
+            self._refresh_sidebar()
         if self._on_changed is not None:
             self._on_changed()
 
@@ -167,14 +185,23 @@ if __name__ == "__main__":
     class FakeGridActions(QObject):
         work_kind_change_requested = Signal(list, str)
 
+    from core.catalog.grid_source import GridSource, folder_source
+    from core.catalog.video_browse import kind_source
+
     class FakeModel:
-        """Apunta lo que recibe 'set_work_kind_values' (con su firma)."""
+        """Apunta lo que recibe 'set_work_kind_values' y las veces que se vuelve a leer
+        (con sus firmas); 'source', lo que muestra."""
 
         def __init__(self) -> None:
             self.received: list[dict[int, str]] = []
+            self.reloads = 0
+            self.source: GridSource = folder_source(1, "")
 
         def set_work_kind_values(self, changes: dict[int, str]) -> None:
             self.received.append(dict(changes))
+
+        def reload(self) -> None:
+            self.reloads += 1
 
     conn = sqlite3.connect(":memory:")
     configure_connection(conn)
@@ -197,9 +224,11 @@ if __name__ == "__main__":
     db: FakeDb | None = FakeDb(conn)
     errors: list[Exception] = []
     changed: list[bool] = []  # las veces que se avisa (al inspector)
+    sidebar_refreshes: list[bool] = []
     actions = VideoWorkActions(
         window, grid, model, get_db=lambda: db, on_error=errors.append,  # type: ignore[arg-type]
         on_changed=lambda: changed.append(True),
+        refresh_sidebar=lambda: sidebar_refreshes.append(True),
     )
 
     def status_text() -> str:
@@ -211,13 +240,18 @@ if __name__ == "__main__":
     assert model.received == [{1: "documentary", 2: "documentary"}], model.received
     assert status_text() == "Tipo cambiado: 2 vídeos.", status_text()
     assert changed == [True]  # el inspector, avisado
+    # Con una carpeta en la cuadrícula, solo los contadores de la barra (VID 5.1a)
+    assert sidebar_refreshes == [True] and model.reloads == 0
     # Otra vez lo mismo: nada que cambiar (ni que avisar)
     grid.work_kind_change_requested.emit([2], "documentary")
     assert len(model.received) == 1 and status_text() == NOTHING_CHANGED_TEXT
-    assert changed == [True]
-    # Uno solo, en singular
+    assert changed == [True] and sidebar_refreshes == [True] and model.reloads == 0
+    # Uno solo, en singular. Con una fila de «Tipos» en la cuadrícula, se vuelve a leer (la
+    # barra, al terminar), sin pedir aparte los contadores
+    model.source = kind_source("video", "movie")
     grid.work_kind_change_requested.emit([3], "documentary")
     assert model.received[-1] == {3: "documentary"} and status_text() == "Tipo cambiado: 1 vídeo."
+    assert model.reloads == 1 and sidebar_refreshes == [True]
     assert kind_changed_text(1204) == "Tipo cambiado: 1.204 vídeos."
     # Un tipo que no está en la lista: al 'on_error' del controlador principal, sin cambios
     grid.work_kind_change_requested.emit([3], "Documental")

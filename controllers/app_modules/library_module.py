@@ -11,7 +11,8 @@ Qué hace (la barra no sabe nada de la base de datos):
     - Pasa al 'ModuleHost' lo que se elige en la barra ('source_selected').
     - 'refresh' lee en segundo plano, en una sola visita a la base de datos, los contadores
       de la biblioteca, el árbol de carpetas con archivos suyos, los años, meses y días
-      ('timeline.fetch_timeline') y lo de cada sección de más ('ExtraSection.fetch').
+      ('timeline.fetch_timeline'), lo de cada sección de más ('ExtraSection.fetch') y lo de
+      cada fila de más de «Biblioteca» ('LibraryRow.fetch').
     - Si lo elegido (una carpeta, una fecha, una fila de una sección de más) ya no existe
       (se borró, o ya no tiene nada de la biblioteca), vuelve a la primera fila («Todos los
       …»); salvo que una sección esté ocultando filas (un filtro escrito: 'hides_rows').
@@ -24,8 +25,11 @@ Uso (una subclase por módulo):
         library = Library.TRACKS.value
         texts = LibraryTexts("Biblioteca - Tracks", "Todos los tracks", ...)
         extra_sections = (ExtraSection("keywords", "Lista de palabras clave", ...),)  # si las tiene
+        library_rows = (LibraryRow("Sin ficha", ...),)                  # si las tiene
         def views(self): ...          # y el orden, los filtros, el mapa...
 
+1.4.0 'library_rows': filas de más en «Biblioteca», leídas con lo demás (la de «Sin
+      ficha» de Vídeo, VID 5.1a).
 1.3.0 'with_dates': un módulo puede no llevar «Fechas» (Música; MUS 4.1): ni la sección
       ni su lectura.
 1.2.0 'folder_renamed': la barra, al día tras renombrar una carpeta (CAT 4.3).
@@ -39,7 +43,7 @@ Prueba rápida (desde la raíz del proyecto; sin ventana, con un catálogo en me
     python -m controllers.app_modules.library_module
 """
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 __all__ = ["LibraryModule", "fetch_library_sidebar_data"]
 
 # Librerías estándar
@@ -63,7 +67,12 @@ from core.catalog.grid_source import GridSource, library_source, quick_source
 from core.catalog.media_queries import count_grid_items
 from core.catalog.timeline import fetch_timeline
 from ui_helpers.helpers.ui_file_manager import FILE_MANAGER_NAME, reveal_in_file_manager
-from ui_helpers.sidebars.library_sidebar import ExtraSection, LibrarySidebar, LibraryTexts
+from ui_helpers.sidebars.library_sidebar import (
+    ExtraSection,
+    LibraryRow,
+    LibrarySidebar,
+    LibraryTexts,
+)
 
 
 def fetch_library_sidebar_data(
@@ -87,13 +96,19 @@ def fetch_library_sidebar_data(
 
 
 def _fetch_sidebar_data(
-    conn: Any, library: str, fetchers: Sequence[Callable[[Any, str], Any]], dates: bool
-) -> tuple[tuple[int, int, tuple, tuple], tuple[Any, ...]]:
+    conn: Any,
+    library: str,
+    fetchers: Sequence[Callable[[Any, str], Any]],
+    dates: bool,
+    row_fetchers: Sequence[Callable[[Any, str], tuple[int, str]]] = (),
+) -> tuple[tuple[int, int, tuple, tuple], tuple[Any, ...], tuple[tuple[int, str], ...]]:
     """Todo lo de la barra en una sola visita al hilo de la base de datos: lo común
-    ('fetch_library_sidebar_data') y, en su orden, lo de cada sección de más."""
+    ('fetch_library_sidebar_data') y, en su orden, lo de cada sección de más y lo de cada
+    fila de más de «Biblioteca»."""
     return (
         fetch_library_sidebar_data(conn, library, dates=dates),
         tuple(fetch(conn, library) for fetch in fetchers),
+        tuple(fetch(conn, library) for fetch in row_fetchers),
     )
 
 
@@ -112,6 +127,8 @@ class LibraryModule(AppModule):
     extra_sections: ClassVar[tuple[ExtraSection, ...]] = ()
     # Si su barra lleva «Fechas» (Música no: en su lugar, «Artistas» y «Años»)
     with_dates: ClassVar[bool] = True
+    # Filas de más en «Biblioteca», debajo de «Selección rápida» («Sin ficha» en Vídeo)
+    library_rows: ClassVar[tuple[LibraryRow, ...]] = ()
 
     def __init__(
         self, context: ModuleContext, *, button: QToolButton, parent: QObject | None = None
@@ -125,6 +142,7 @@ class LibraryModule(AppModule):
             self.texts,
             extra_sections=self.extra_sections,
             dates=self.with_dates,
+            library_rows=self.library_rows,
         )
         # El orden de sus secciones, si se ven y si están plegadas: como las tenga el
         # usuario en este modo
@@ -183,6 +201,7 @@ class LibraryModule(AppModule):
             self.library,
             tuple(spec.fetch for spec in self.extra_sections),
             self.with_dates,
+            tuple(row.fetch for row in self.library_rows),
             on_result=partial(self._on_sidebar_data, self._generation),
             on_error=lambda error: logger.warning(
                 f"No se pudo leer la barra del módulo {self.title}: {error}"
@@ -223,7 +242,9 @@ class LibraryModule(AppModule):
             self.context.message_box.warning(f"No se pudo abrir {FILE_MANAGER_NAME}:\n{folder}")
 
     def _on_sidebar_data(
-        self, generation: int, data: tuple[tuple[int, int, tuple, tuple], tuple[Any, ...]]
+        self,
+        generation: int,
+        data: tuple[tuple[int, int, tuple, tuple], tuple[Any, ...], tuple[tuple[int, str], ...]],
     ) -> None:
         """Pone los contadores y los árboles (si siguen siendo del catálogo abierto).
 
@@ -234,8 +255,10 @@ class LibraryModule(AppModule):
         """
         if generation != self._generation or self._db is None:
             return
-        (count, quick_count, folders, dates), extra = data
+        (count, quick_count, folders, dates), extra, rows = data
         self.sidebar.set_library_count(count, quick_count)
+        for row, (row_count, row_tooltip) in zip(self.library_rows, rows, strict=True):
+            self.sidebar.set_library_row(row.source, row_count, row_tooltip)
         self.sidebar.set_folder_tree(folders)
         self.sidebar.set_date_tree(dates)
         for spec, section_data in zip(self.extra_sections, extra, strict=True):
@@ -399,6 +422,46 @@ if __name__ == "__main__":
     no_dates.refresh()
     assert "expanded_dates" not in no_dates.save_state()
     no_dates.detach()
+
+    # 6. Una fila de más en «Biblioteca» (como «Sin ficha» de Vídeo): debajo de «Selección
+    #    rápida», con su número y su texto emergente al leer la barra; se elige, se guarda y
+    #    se recupera; sin catálogo, sin número y con su texto de partida
+    from core.catalog.grid_source import smart_source, source_to_dict
+    from core.catalog.smart_rules import Rule
+    from ui_helpers.widgets.sidebar_tree_view import ROLE_COUNT
+
+    add("rutas/aneto.gpx", "track", "tracks", "2024-08-01 08:00:00")
+    add("rutas/perdido.gpx", "track", "tracks", "2024-08-02 08:00:00")
+    conn.execute("UPDATE media_items SET rating = 4 WHERE file_name = 'aneto.gpx'")
+    rated = smart_source(Rule("library", "eq", "tracks"), Rule("rating", "gte", 3))
+
+    def fetch_rated(conn: Any, library: str) -> tuple[int, str]:
+        count = count_grid_items(conn, [rated])[rated]
+        return count, f"Valorados: {count}"
+
+    class _WithRow(_Module):
+        library_rows = (LibraryRow("Valorados", "Los valorados", rated, fetch_rated),)
+
+    with_row = _WithRow(context, button=QToolButton(window))
+    sidebar = with_row.sidebar
+    texts = [sidebar._library_model.item(row).text() for row in range(3)]
+    assert texts == ["Todos los tracks", "Selección rápida", "Valorados"], texts
+    row_item = sidebar._library_model.item(2)
+    assert row_item.toolTip() == "Los valorados" and row_item.data(ROLE_COUNT) is None
+    with_row.attach(_Db(), Path("/tmp"))
+    with_row.refresh()
+    assert row_item.data(ROLE_COUNT) == 1 and row_item.toolTip() == "Valorados: 1"
+    sidebar.select_source(rated, emit=False)
+    with_row.refresh()  # sigue existiendo: sigue elegida
+    assert with_row.current_source() == rated
+    state = with_row.save_state()
+    assert state["selected"] == source_to_dict(rated)
+    sidebar.select_source(sidebar.all_source, emit=False)
+    with_row.restore_state(state)
+    assert with_row.current_source() == rated and sidebar._library_view.currentIndex().row() == 2
+    with_row.detach()
+    assert row_item.data(ROLE_COUNT) is None and row_item.toolTip() == "Los valorados"
+    assert with_row.current_source() == library_source("tracks")
 
     module.detach()
     print("Autoprueba finalizada correctamente.")

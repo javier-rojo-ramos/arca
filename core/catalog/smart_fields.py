@@ -17,7 +17,8 @@ Organización (lo que ve el usuario en el menú "campo" del editor):
         Palabras clave  Palabra clave (cualquier tipo de archivo)
     Imagen ▸          solo fotos (cámara, objetivo, ISO...)
     Vídeo ▸           solo vídeos (de las dos bibliotecas; los apartados del inspector)
-        Ficha           Título, Tipo de vídeo, Año, Versión (los de la obra; VID 3.3b)
+        Ficha           Título, Tipo de vídeo, Año, Versión (los de la obra; VID 3.3b),
+                        Tiene ficha (VID 5.1a)
         Formato         Resolución, Códec, Contenedor, Profundidad de color, HDR...
         Pistas          Códec del audio, Idioma del audio, Idioma de los subtítulos
     Audio ▸           solo canciones
@@ -51,6 +52,10 @@ Cómo añadir un campo:
 Cómo añadir un grupo (p. ej. libros, cuando exista su tabla de detalles): una línea en
 'GROUPS' con sus 'media_types'; sus campos, con 'group=' su clave.
 
+1.11.0 «Tiene ficha» ('video_has_record', en «Vídeo» > «Ficha»; VID 5.1a): la obra se ha
+       identificado en internet o se ha editado a mano algún campo de su ficha, sin
+       contar el tipo (acordado con el autor el 10/12/2026). También columna de
+       «Metadatos»; la usa la fila «Sin ficha» de la barra de Vídeo.
 1.10.0 Los campos de VARIOS valores por archivo ('SmartField.multi'; VID 3.3c): «Pistas»
        de «Vídeo», «Códec del audio» (el primero, lo pidió el autor), «Idioma del audio»
        e «Idioma de los subtítulos», también columnas de «Metadatos». Un vídeo cuenta en
@@ -90,7 +95,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m core.catalog.smart_fields
 """
 
-__version__ = "1.10.0"
+__version__ = "1.11.0"
 # ruff: noqa: RUF022
 __all__ = [
     "KIND_BOOL",
@@ -121,6 +126,7 @@ from typing import Any
 from core.audio.codecs import CODEC_NAMES
 from core.catalog.libraries import LIBRARY_NAMES, Library
 from core.catalog.media_types import MediaType
+from core.catalog.video_works import EDITED_KIND
 from core.tracks.activities import ACTIVITIES
 from core.video.codecs import AUDIO_CODEC_NAMES, CONTAINER_NAMES, VIDEO_CODEC_NAMES
 from core.video.kinds import KINDS
@@ -387,6 +393,14 @@ _VIDEO_CODEC_CHOICES = tuple(VIDEO_CODEC_NAMES.items())
 _CONTAINER_CHOICES = tuple(CONTAINER_NAMES.items())
 # HDR: 'video_details.hdr' dice cuál («HDR10», «Dolby Vision; HDR10+; HDR10»); vacío, SDR
 _HDR_SQL = f"(COALESCE({_detail('video_details', 'hdr')}, '') <> '')"
+# Tiene ficha: su obra se ha identificado en internet ('provider') o tiene algún campo de la
+# ficha editado a mano ('edited_mask'), sin contar el tipo: elegirlo con el menú no es hacerle
+# la ficha (el autor, 10/12/2026). Sin obra, NULL («no», para la regla). Qué edición cuenta
+# como ficha se revisará al poder editarla (VID 6.2)
+_HAS_RECORD_SQL = (
+    f"(SELECT w.provider IS NOT NULL OR (w.edited_mask & ~{EDITED_KIND}) <> 0 "
+    "FROM video_details AS d JOIN video_works AS w ON w.id = d.work_id WHERE d.media_id = m.id)"
+)
 # Las listas que admiten «está vacío» (sin el dato)
 _ENUM_OPERATORS = ("eq", "ne", "is_set", "is_not_set")
 # Las pistas (VID 3.3c): los idiomas, con su nombre en español (un código que no esté en la
@@ -498,6 +512,8 @@ _FIELD_LIST: tuple[SmartField, ...] = (
                browse=True, group_digits=False, browse_descending=True),
     SmartField("video_edition", "Versión", "video", "Ficha", KIND_TEXT,
                _detail("video_details", "edition"), browse=True),
+    SmartField("video_has_record", "Tiene ficha", "video", "Ficha", KIND_BOOL, _HAS_RECORD_SQL,
+               browse=True),
 
     # El formato: lo del archivo (los datos de ffprobe; el tamaño, del extractor)
     SmartField("video_resolution", "Resolución", "video", "Formato", KIND_ENUM,
@@ -647,9 +663,9 @@ if __name__ == "__main__":
     assert FIELDS["audio_codec"].choice_label("vorbis") == "Ogg Vorbis"
     # Solo los números tienen miles sin separar u orden inverso (los años)
     assert all(f.kind == KIND_NUMBER for f in _FIELD_LIST if not f.group_digits or f.browse_descending)
-    # Columnas de «Metadatos»: 51 campos; fuera los de casi un valor por archivo y los continuos
+    # Columnas de «Metadatos»: 52 campos; fuera los de casi un valor por archivo y los continuos
     browse = {field.key for field in browse_fields()}
-    assert len(browse) == 51, len(browse)
+    assert len(browse) == 52, len(browse)
     assert not browse & {"file_name", "title", "description", "folder", "file_size", "width",
                          "height", "track_distance", "track_gain", "track_loss",
                          "track_max_elevation", "audio_track", "audio_disc", "audio_bitrate",
@@ -658,7 +674,7 @@ if __name__ == "__main__":
     assert len(fields_in_group("audio")) == 15 and len(browse_fields("audio")) == 11
 
     # Vídeo (VID 3.3b): los de la obra y los del formato, solo de los vídeos
-    assert len(fields_in_group("video")) == 14 and len(browse_fields("video")) == 11
+    assert len(fields_in_group("video")) == 15 and len(browse_fields("video")) == 12
     assert FIELDS["video_kind"].media_types == ("video",)
     assert FIELDS["video_kind"].choice_label("series") == "Serie"
     assert FIELDS["video_codec"].choice_label("hevc") == "HEVC (H.265)"
@@ -700,6 +716,22 @@ if __name__ == "__main__":
     assert FIELDS["video_audio_language"].choice_label(UNDEFINED_LANGUAGE) == "Sin idioma definido"
     assert FIELDS["video_audio_language"].choice_label("en") == "Inglés"
     assert FIELDS["video_audio_codec"].choice_label("pcm") == "PCM"
+
+    # Tiene ficha (VID 5.1a): identificada en internet o con algún campo editado a mano;
+    # el tipo elegido con el menú no cuenta; sin obra, NULL (la regla lo toma como «no»)
+    db.execute("CREATE TABLE video_works(id, provider, edited_mask)")
+    db.execute("CREATE TABLE video_details(media_id, work_id)")
+    db.executemany("INSERT INTO video_works VALUES (?, ?, ?)", [
+        (1, None, 0), (2, None, EDITED_KIND), (3, "tmdb", 0), (4, None, 1 << 3),
+        (5, None, EDITED_KIND | 1 << 3),
+    ])  # fmt: skip
+    db.executemany("INSERT INTO video_details VALUES (?, ?)", [(n, n) for n in range(1, 6)])
+    for media_id, expected in ((1, 0), (2, 0), (3, 1), (4, 1), (5, 1), (6, None)):
+        (value,) = db.execute(
+            f"SELECT {FIELDS['video_has_record'].column} FROM (SELECT ? AS id) AS m", (media_id,)
+        ).fetchone()
+        assert value == expected, (media_id, value)
+    assert FIELDS["video_has_record"].kind == KIND_BOOL
     db.close()
     print(f"{len(FIELDS)} campos en {len(visible_groups())} grupos visibles.")
     print("Autoprueba finalizada correctamente.")

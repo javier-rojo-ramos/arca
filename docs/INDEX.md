@@ -50,7 +50,7 @@ Al cambiar una de estas versiones, actualizar esta tabla.
 | Lector de GPX | versión 5 (`TRACK_EXTRACTOR_VERSION`; umbral de desnivel 8 m; con el contorno simplificado del recorrido, como mucho 1 000 puntos; la actividad, como clave de la lista) |
 | Lista de campos de audio | versión 2 (`AUDIO_FIELDS_VERSION`, en `core/metadata/audio/extractor.py`; desde el 28/11/2026, los saltos de línea de Windows de los textos, como «\n»; las etiquetas con mutagen, la tabla de `core/audio/tag_map.py`; el año con su precisión y, sin año, sin fecha; los datos técnicos y la carátula con su huella) |
 | Motor de miniaturas | versión 2 (`THUMBNAIL_VERSION`) |
-| Reglas de las colecciones inteligentes | versión 2 (`collections.rules_json`; con grupos de un nivel; se sigue leyendo la 1); 69 campos en `core/catalog/smart_fields.py` (23 Estándar, 11 Imagen, 14 Vídeo, 15 Audio, 6 Tracks GPS; el grupo Ebooks, aún vacío); 51 también como columnas de «Metadatos» (`browse`); 3 de varios valores por archivo (`multi`, las pistas de los vídeos) |
+| Reglas de las colecciones inteligentes | versión 2 (`collections.rules_json`; con grupos de un nivel; se sigue leyendo la 1); 70 campos en `core/catalog/smart_fields.py` (23 Estándar, 11 Imagen, 15 Vídeo, 15 Audio, 6 Tracks GPS; el grupo Ebooks, aún vacío); 52 también como columnas de «Metadatos» (`browse`); 3 de varios valores por archivo (`multi`, las pistas de los vídeos) |
 
 ## Al retomar el proyecto
 

@@ -23,7 +23,7 @@ Una línea por categoría: lo último hecho y lo siguiente. El detalle, en cada 
 - **CATÁLOGO**: hechas `CAT 3` a `CAT 5` y casi toda `CAT 6` (19 y 20/11/2026), y el resumen de `CAT 7` (01/12/2026). Quedan `CAT 4.5` (mover entre discos) y `4.6` (renombrado múltiple); en espera, `CAT 6.4`; aparcado, el mantenimiento de `CAT 7` (el autor lo planificará).
 - **IMAGEN**: nada en marcha (`IMG 2`, terminada el 21/11/2026); quedan `IMG 1` (con `GEN 16`) e `IMG 3`.
 - **MÚSICA**: hechas `MUS 1`, `2`, `6` y `9`, y lo principal de `3`, `4`, `5` y `7` (del 25 al 29/11/2026). Lo siguiente, por decidir con el autor (lo más grande que queda, `MUS 8`, las herramientas por lotes).
-- **VÍDEO**: el módulo muestra su biblioteca, con la barra de Tracks (15/11/2026). Plan cerrado con el autor el 07/12/2026: [MOD_VIDEO.md](MOD_VIDEO.md) es la guía para desarrollarlo (el orden y, en cada paso, lo que hay que decidir antes y su aceptación, en su parte II). En curso, el hito 1 (películas, sin internet): hechos y verificados, del 07 al 09/12/2026, `VID 4.1` (el fotograma) y las fases `VID 1` (los datos técnicos, con `ffprobe`, y leer el nombre), `VID 2` (las obras: el esquema, crearlas y enlazar los archivos, también al momento, y su tipo) y `VID 3` (verlas: la tarjeta con el título de la obra, la vista «Títulos», las secciones «Ficha» y «Vídeo» del inspector, el orden, la resolución por clases y los filtros y las colecciones inteligentes). Siguiente, `VID 5.1` («Biblioteca - Vídeos» por tipo, «Sin ficha» y «Años»).
+- **VÍDEO**: el módulo muestra su biblioteca, con la barra de Tracks (15/11/2026). Plan cerrado con el autor el 07/12/2026: [MOD_VIDEO.md](MOD_VIDEO.md) es la guía para desarrollarlo (el orden y, en cada paso, lo que hay que decidir antes y su aceptación, en su parte II). En curso, el hito 1 (películas, sin internet): hechos y verificados, del 07 al 09/12/2026, `VID 4.1` (el fotograma) y las fases `VID 1` (los datos técnicos, con `ffprobe`, y leer el nombre), `VID 2` (las obras: el esquema, crearlas y enlazar los archivos, también al momento, y su tipo) y `VID 3` (verlas: la tarjeta con el título de la obra, la vista «Títulos», las secciones «Ficha» y «Vídeo» del inspector, el orden, la resolución por clases y los filtros y las colecciones inteligentes). En curso, `VID 5.1`, la barra de Vídeo: hecho el 10/12/2026 `5.1a` («Sin ficha» en «Biblioteca» y la sección «Tipos»); siguiente, `5.1b` («Años», por décadas, y sin «Fechas»).
 - **EBOOKS**: definido ([MOD_EBOOKS.md](MOD_EBOOKS.md)); el módulo aún no existe. Lo primero, `EBK 1`; antes de `EBK 2`, una carpeta de prueba con libros reales.
 - **TRACKS**: terminadas las fases 4 y 5 (verificadas el 22/11/2026) y, en el mapa, `GEN 8.4` (buscar un lugar, 23/11/2026). Lo siguiente, `TRK 6` (edición), empezando por `TRK 6.1`.
 
@@ -263,6 +263,7 @@ Etiquetas y carátulas de MusicBrainz y Cover Art Archive, como una edición má
 
 ### Mejoras menores (MÚSICA)
 
+- **«Sin metadatos» en «Biblioteca - Música»** (idea del autor, 10/12/2026, al decidir `VID 5.1`): una fila debajo de «Selección rápida», como «Sin ficha» en Vídeo (una `LibraryRow`). Falta decidir qué es «sin metadatos» (¿sin artista, sin título, sin álbum?).
 - **Hacer cuadradas las carátulas** (M9; el autor, 29/11/2026: «útil para homogeneizar la biblioteca»): recortando al centro o rellenando; también como un botón del aviso «Carátula no cuadrada». Cambia la imagen guardada en el archivo: con su aviso.
 - **La tasa media de los Ogg, tras escribir en ellos** (anotado por el autor el 29/11/2026, como un ajuste para más adelante): el lector cuenta como audio el relleno que deja mutagen en los comentarios, y la tasa sube 1 o 2 kbps (Mp3tag no; [TRAMPAS.md](TRAMPAS.md)). Medir el paquete de los comentarios de verdad, subiendo `AUDIO_FIELDS_VERSION` (se releen las canciones).
 
@@ -285,7 +286,7 @@ Definido con el autor el 16/11/2026 y perfilándose desde el 06/12/2026. La arqu
 
 ### Fase VID 5 — Navegar
 
-- **VID 5.1** «Biblioteca - Vídeos» por tipo; «Sin ficha» (ni identificada en internet ni editada a mano); «Años» (el de la obra).
+- **VID 5.1** La barra de Vídeo (V34): ~~`5.1a` «Sin ficha» en «Biblioteca» y la sección «Tipos»~~ (hecho el 10/12/2026); `5.1b` «Años» (el de la obra, por décadas) y sin «Fechas». Antes: «Biblioteca - Vídeos» por tipo; «Sin ficha» (ni identificada en internet ni editada a mano); «Años» (el de la obra).
 - **VID 5.2** «Géneros», «Directores» y «Reparto» (después de `VID 6.3`: antes estarían vacías).
 - **VID 5.3** Series: sección «Series» (serie ▸ temporada) y «Agrupar en una obra» / «Separar» (la tarjeta agrupada ya está, en la vista «Títulos»: `VID 3.5`).
 - **VID 5.4** Listas que se recorren con las flechas (lo de `MUS 4.3`).

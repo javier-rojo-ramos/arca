@@ -45,6 +45,8 @@ Uso:
     SECTION_REGISTRY.defaults("image", Sidebar.LEFT)  # sus secciones, en el orden de partida
     SECTION_REGISTRY.get("folders").title_for("image")
 
+1.13.0 Sección «Tipos» de la barra de Vídeo ('video_kinds'), detrás de «Carpetas» (VID
+       5.1a).
 1.12.0 Sección «Ficha» del inspector (la obra de los vídeos), delante de «Vídeo»
        (VID 3.1b).
 1.11.0 Sección «Vídeo» del inspector (los datos técnicos), detrás de «Carátula», con
@@ -76,7 +78,7 @@ Prueba rápida (desde la raíz del proyecto):
     python -m ui_helpers.layout.section_registry
 """
 
-__version__ = "1.12.0"
+__version__ = "1.13.0"
 __all__ = [
     "LEFT",
     "RIGHT",
@@ -248,6 +250,7 @@ def _build_default_registry() -> SectionRegistry:
     libraries = frozenset(module.key for module in library_modules())
     image = frozenset({"image"})  # las secciones solo de Imagen
     audio = frozenset({"audio"})  # las secciones solo de Música
+    video = frozenset({"video"})  # las secciones solo de Vídeo
     registry.register(SectionSpec("catalog", "Catálogo", LEFT, 100, modes=catalog))
     registry.register(
         SectionSpec(
@@ -264,6 +267,8 @@ def _build_default_registry() -> SectionRegistry:
     registry.register(SectionSpec("dates", "Fechas", LEFT, 300, modes=libraries - audio))
     registry.register(SectionSpec("artists", "Artistas", LEFT, 250, modes=audio))
     registry.register(SectionSpec("years", "Años", LEFT, 300, modes=audio, expanded=False))
+    # Vídeo: «Tipos», detrás de «Carpetas» (VID 5.1a; acordado con el autor el 10/12/2026)
+    registry.register(SectionSpec("video_kinds", "Tipos", LEFT, 250, modes=video))
     registry.register(SectionSpec("keywords", "Lista de palabras clave", LEFT, 400, modes=image))
 
     # --- Barra derecha (el inspector): las mismas en todos los modos. Los 'id' son las
@@ -308,7 +313,7 @@ if __name__ == "__main__":
     assert reg.mode_keys() == ("catalog", "image", "video", "audio", "tracks"), reg.mode_keys()
     assert _ids(reg, "catalog", Sidebar.LEFT) == ["catalog", "folders", "collections"]
     assert _ids(reg, "image", Sidebar.LEFT) == ["library", "folders", "dates", "keywords"]
-    assert _ids(reg, "video", Sidebar.LEFT) == ["library", "folders", "dates"]  # la de Tracks
+    assert _ids(reg, "video", Sidebar.LEFT) == ["library", "folders", "video_kinds", "dates"]
     assert _ids(reg, "audio", Sidebar.LEFT) == ["library", "folders", "artists", "years"]
     assert [s.id for s in reg.defaults("audio", Sidebar.LEFT) if not s.expanded] == ["years"]
     assert reg.get("library").title_for("video") == "Biblioteca - Vídeos"

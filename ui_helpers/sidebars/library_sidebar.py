@@ -5,7 +5,8 @@ Es la barra de TODOS los módulos de una sola biblioteca (Imagen, Tracks, Vídeo
 le dice la BIBLIOTECA, sus TEXTOS y, si las tiene, sus SECCIONES DE MÁS, y monta las
 secciones una debajo de otra, dentro de un área con desplazamiento:
 
-    ▼ BIBLIOTECA - TRACKS   «Todos los tracks» y «Selección rápida», con sus contadores
+    ▼ BIBLIOTECA - TRACKS   «Todos los tracks» y «Selección rápida», con sus contadores, y
+                            las filas de más del módulo ('LibraryRow': «Sin ficha» en Vídeo)
     ▼ CARPETAS              ubicaciones y carpetas con archivos de la biblioteca
                             ('sections/folder_section.py')
     ▼ FECHAS                años ▸ meses ▸ días, y «Sin fecha» ('sections/date_section.py');
@@ -20,7 +21,9 @@ en 'extra_sections' de su módulo ('LibraryModule'). Esta barra no se toca.
 Esta barra es el CONTENEDOR y solo NAVEGA (decidido por el autor el 04/11/2026: editar las
 palabras clave se hace en el inspector):
     - «Biblioteca» son dos filas fijas: todo lo de la biblioteca y su «Selección rápida»
-      (la misma de todo el catálogo, pero solo con lo de esta biblioteca).
+      (la misma de todo el catálogo, pero solo con lo de esta biblioteca). Debajo, las de
+      más del módulo ('LibraryRow'), con su número y su texto emergente
+      ('set_library_row').
     - Las secciones se dan de alta en una 'SectionStack' con su 'id' del registro
       ('ui_helpers/layout/section_registry.py': 'library', 'folders', 'dates'): el orden,
       si se ven y si están plegadas lo lleva el modelo de colocación ('bind_layout').
@@ -44,6 +47,8 @@ Uso:
 El aspecto se define en la hoja de estilos global (ui_theme.py) con los nombres de objeto
 'scroll_library_sidebar' y 'widget_library_sidebar_content' (y los de cada sección).
 
+1.4.0 Filas de más en «Biblioteca», debajo de «Selección rápida» ('LibraryRow',
+      'library_rows', 'set_library_row'): la de «Sin ficha» de Vídeo (VID 5.1a).
 1.3.0 'dates=False': la barra sin «Fechas» (la de Música, que en su lugar lleva «Artistas» y
       «Años»: docs/MOD_MUSICA.md, MUS 4.1).
 1.2.0 'folder_renamed': lo desplegado y lo elegido, con la ruta nueva de una carpeta
@@ -54,8 +59,8 @@ El aspecto se define en la hoja de estilos global (ui_theme.py) con los nombres 
 1.0.0 Primera versión (14/11/2026; docs/MOD_TRACKS.md, paso 4.2): para el módulo Tracks.
 """
 
-__version__ = "1.3.0"
-__all__ = ["ExtraSection", "LibrarySidebar", "LibraryTexts"]
+__version__ = "1.4.0"
+__all__ = ["ExtraSection", "LibraryRow", "LibrarySidebar", "LibraryTexts"]
 
 # Librerías estándar
 from collections.abc import Callable, Iterable, Sequence
@@ -131,6 +136,26 @@ class ExtraSection:
     fetch: Callable[[Any, str], Any]
 
 
+@dataclass(frozen=True, slots=True)
+class LibraryRow:
+    """Una fila de más en «Biblioteca», debajo de «Selección rápida» (las de un módulo:
+    «Sin ficha» en Vídeo).
+
+    Attributes:
+        title: Su texto («Sin ficha»).
+        tooltip: Su texto emergente mientras no lleguen sus datos (y sin catálogo).
+        source: Lo que muestra la cuadrícula al elegirla.
+        fetch: Lee su número y su texto emergente: recibe la conexión y la biblioteca, y
+            devuelve (número, texto emergente). La ejecuta el módulo en el hilo de la base
+            de datos, junto con lo demás de la barra (la barra no la llama nunca).
+    """
+
+    title: str
+    tooltip: str
+    source: GridSource
+    fetch: Callable[[Any, str], tuple[int, str]]
+
+
 class LibrarySidebar(QWidget):
     """Barra lateral de un módulo de biblioteca (ver el docstring del módulo).
 
@@ -151,6 +176,7 @@ class LibrarySidebar(QWidget):
         *,
         extra_sections: Sequence[ExtraSection] = (),
         dates: bool = True,
+        library_rows: Sequence[LibraryRow] = (),
     ) -> None:
         """Crea la barra vacía (sin contadores ni árboles).
 
@@ -162,12 +188,14 @@ class LibrarySidebar(QWidget):
                 detrás de las comunes).
             dates: Si lleva la sección «Fechas» (Música no: sus canciones casi siempre
                 tienen solo el año).
+            library_rows: Las filas de más de «Biblioteca», debajo de «Selección rápida».
         """
         super().__init__(parent)
         self._library = library
         self._texts = texts
         self._extra_specs: tuple[ExtraSection, ...] = tuple(extra_sections)
         self._with_dates = dates
+        self._row_specs: tuple[LibraryRow, ...] = tuple(library_rows)
         # Los orígenes de las dos filas fijas
         self.all_source: GridSource = library_source(library)
         self.quick_source: GridSource = quick_source(library)
@@ -247,7 +275,8 @@ class LibrarySidebar(QWidget):
             )
 
     def _build_library(self, parent: QWidget) -> SidebarTreeView:
-        """Las dos filas fijas: todo lo de la biblioteca y su «Selección rápida»."""
+        """Las dos filas fijas (todo lo de la biblioteca y su «Selección rápida») y, debajo,
+        las de más del módulo."""
         self._library_model = QStandardItemModel(self)
         self._library_view = SidebarTreeView(parent)
         self._library_view.setModel(self._library_model)
@@ -257,7 +286,13 @@ class LibrarySidebar(QWidget):
         self._quick_item.setToolTip(self._texts.quick_tooltip)
         # El mismo icono que en el Catálogo y en Imagen (así los nombres quedan alineados
         # con los de las carpetas)
-        for item in (self._all_item, self._quick_item):
+        # Las de más, por su origen
+        self._row_items: dict[GridSource, QStandardItem] = {}
+        for spec in self._row_specs:
+            row_item = make_item(spec.title, spec.source)
+            row_item.setToolTip(spec.tooltip)
+            self._row_items[spec.source] = row_item
+        for item in (self._all_item, self._quick_item, *self._row_items.values()):
             item.setIcon(self._icons["smart"])
             self._library_model.appendRow(item)
         return self._library_view
@@ -275,6 +310,14 @@ class LibrarySidebar(QWidget):
         """Contadores de la fila de todo lo de la biblioteca y de «Selección rápida»."""
         self._all_item.setData(count, ROLE_COUNT)
         self._quick_item.setData(quick_count, ROLE_COUNT)
+
+    def set_library_row(self, source: GridSource, count: int | None, tooltip: str) -> None:
+        """Número y texto emergente de una fila de más de «Biblioteca» (lo que devolvió su
+        'LibraryRow.fetch'). Un origen que no es de ninguna, nada."""
+        item = self._row_items.get(source)
+        if item is not None:
+            item.setData(count, ROLE_COUNT)
+            item.setToolTip(tooltip)
 
     def set_folder_tree(self, locations: Iterable[LocationNode]) -> None:
         """Pone el árbol de carpetas (no hace nada si no ha cambiado)."""
@@ -310,6 +353,8 @@ class LibrarySidebar(QWidget):
         for tree_section in self._sections:
             tree_section.reset()
         self.set_library_count(None)
+        for spec in self._row_specs:
+            self.set_library_row(spec.source, None, spec.tooltip)
         self.select_source(self.all_source, emit=False)
 
     def current_source(self) -> GridSource:
@@ -379,7 +424,7 @@ class LibrarySidebar(QWidget):
         selected = source_from_dict(
             state.get("selected"), include_subfolders=self._folders.include_subfolders
         )
-        if selected in (self.all_source, self.quick_source):
+        if selected in (self.all_source, self.quick_source, *self._row_items):
             self.select_source(selected, emit=False)
         elif selected is not None and any(s.owns(selected) for s in self._sections):
             # Su fila puede no estar aún (el árbol llega después): se recuerda y se marca
@@ -397,6 +442,8 @@ class LibrarySidebar(QWidget):
             return self._all_item
         if source == self.quick_source:
             return self._quick_item
+        if source in self._row_items:
+            return self._row_items[source]
         for tree_section in self._sections:
             item = tree_section.find_item(source)
             if item is not None:
