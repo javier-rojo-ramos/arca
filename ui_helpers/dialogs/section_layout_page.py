@@ -30,6 +30,7 @@ De dónde saca el modelo: de 'context["section_layout"]' (lo pone el controlador
 que se muestra al abrir es 'context["active_mode"]' (el activo). Sin modelo en el contexto
 (la prueba suelta de la ventana), crea uno propio con la configuración recibida.
 
+1.1.8 Autoprueba: la barra de Vídeo, con «Años» y sin «Fechas» (VID 5.1b).
 1.1.7 Autoprueba: la barra de Vídeo, con «Tipos» (VID 5.1a).
 1.1.6 Autoprueba: el módulo de la clave «audio» se llama «Música» ('app_modules' 1.0.1).
 1.1.5 La ayuda sin sangrar, con 'make_help_label(..., indent=False)' de la base (GEN 23.3).
@@ -47,7 +48,7 @@ Prueba rápida (desde la raíz del proyecto; no abre ninguna ventana):
 La página se ve en la prueba de la ventana de opciones ('settings_dialog', abre una ventana).
 """
 
-__version__ = "1.1.7"
+__version__ = "1.1.8"
 __all__ = ["SectionLayoutPage"]
 
 # Librerías estándar
@@ -391,9 +392,9 @@ if __name__ == "__main__":
     page.lists[Sidebar.LEFT].item(0).setCheckState(Qt.CheckState.Unchecked)
     page.combo_mode.setCurrentIndex(page.combo_mode.findData("video"))
     # Vídeo, con la barra común (15/11/2026; antes era provisional, sin barra, y su lista
-    # salía apagada) y, desde VID 5.1a, su sección «Tipos»
+    # salía apagada) y, desde VID 5.1, sus secciones «Tipos» y «Años», sin «Fechas»
     assert _rows(page, Sidebar.LEFT) == [
-        ("library", True), ("folders", True), ("video_kinds", True), ("dates", True),
+        ("library", True), ("folders", True), ("video_kinds", True), ("video_years", True),
     ]  # fmt: skip
     assert page.lists[Sidebar.LEFT].isEnabled() and page.lists[Sidebar.RIGHT].isEnabled()
     page.combo_mode.setCurrentIndex(page.combo_mode.findData("image"))

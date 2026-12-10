@@ -87,7 +87,7 @@ python -m core.catalog.timeline                                (cada fila muestr
 python -m core.catalog.user_collections
 python -m core.catalog.video_works                             (las obras de Vídeo: las reglas, sin BD, y en un catálogo en memoria: enlazar, un episodio nuevo a su serie, salir de Vídeos, las obras sin archivos, cambiar la biblioteca a mano, el tipo a mano, la obra de cada archivo para la cuadrícula)
 python -m core.catalog.video_works carpeta_o_catalogo.db       (diagnóstico, solo lee: cómo se agruparían en obras los vídeos de una carpeta, o las obras de un catálogo)
-python -m core.catalog.video_browse                            (la barra de Vídeo, VID 5.1a: «Tipos» en el orden del menú y sin los vacíos, títulos y archivos, cada fila igual a lo que cuenta la cuadrícula, «Sin ficha» sin contar el tipo, qué orígenes son de «Tipos»; catálogo en memoria)
+python -m core.catalog.video_browse                            (la barra de Vídeo, VID 5.1: «Tipos» en el orden del menú y sin los vacíos, títulos y archivos, cada fila igual a lo que cuenta la cuadrícula, «Sin ficha» sin contar el tipo, qué orígenes son de «Tipos»; «Años», décadas ▸ años y «Sin año», y sus orígenes; catálogo en memoria)
 python -m core.catalog.video_stats                             (datos técnicos de los vídeos seleccionados: uno, dos con lo común y «Varios», las pistas en su orden, sin ffprobe, lo que no es un vídeo; la ficha: una película, episodios, uno doble, varios, sin obra)
 
 # core.file_ops
@@ -238,7 +238,7 @@ python -m ui_helpers.inspector.value_parsing                   (lo escrito en la
 python -m ui_helpers.inspector.audio_values                    (las cajas de «Audio»: lo que enseñan y lo escrito, con sus avisos; sin Qt)
 python -m ui_helpers.inspector.audio_section                   (las cajas de «Audio»: aplicar, «Varios» con su aviso, lo que no vale, otra selección; sin ventana)
 python -m ui_helpers.sidebars.sections.music_sections          (textos de los álbumes, filas, orígenes, textos emergentes y lo desplegado; sin ventana)
-python -m ui_helpers.sidebars.sections.video_sections          (la sección «Tipos»: nombres, números, textos emergentes, orígenes; lo que lee «Sin ficha»; sin ventana)
+python -m ui_helpers.sidebars.sections.video_sections          (las secciones «Tipos» y «Años»: nombres, números, textos emergentes, orígenes; lo desplegado de «Años»; lo que lee «Sin ficha»; sin ventana)
 python -m ui_helpers.sidebars.sections.date_section            (textos de las fechas, árbol, orígenes y lo desplegado; sin ventana)
 python -m ui_helpers.sidebars.folder_drag                      (arrastrar una carpeta: qué filas se pueden arrastrar, desplegar al pararse encima, desplazar la barra cerca del borde; con la plataforma offscreen, sin ventana)
 python -m ui_helpers.models.album_cards                       (los textos de la tarjeta de un álbum)

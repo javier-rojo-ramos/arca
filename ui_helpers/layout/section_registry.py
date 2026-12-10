@@ -45,6 +45,8 @@ Uso:
     SECTION_REGISTRY.defaults("image", Sidebar.LEFT)  # sus secciones, en el orden de partida
     SECTION_REGISTRY.get("folders").title_for("image")
 
+1.14.0 La barra de Vídeo, sin «Fechas» y con «Años» ('video_years', al final, plegada;
+       VID 5.1b).
 1.13.0 Sección «Tipos» de la barra de Vídeo ('video_kinds'), detrás de «Carpetas» (VID
        5.1a).
 1.12.0 Sección «Ficha» del inspector (la obra de los vídeos), delante de «Vídeo»
@@ -263,12 +265,20 @@ def _build_default_registry() -> SectionRegistry:
     )
     registry.register(SectionSpec("collections", "Colecciones", LEFT, 300, modes=catalog))
     # Música no lleva «Fechas» (sus canciones casi siempre tienen solo el año): en su lugar,
-    # «Artistas» y «Años» (decidido por el autor el 26/11/2026; docs/MOD_MUSICA.md §7.2)
-    registry.register(SectionSpec("dates", "Fechas", LEFT, 300, modes=libraries - audio))
+    # «Artistas» y «Años» (decidido por el autor el 26/11/2026; docs/MOD_MUSICA.md §7.2).
+    # Vídeo tampoco (la fecha de un vídeo es la de su copia): en su lugar, «Años», el de la
+    # obra (decidido por el autor el 10/12/2026; docs/MOD_VIDEO.md V34)
+    registry.register(
+        SectionSpec("dates", "Fechas", LEFT, 300, modes=libraries - audio - video)
+    )
     registry.register(SectionSpec("artists", "Artistas", LEFT, 250, modes=audio))
     registry.register(SectionSpec("years", "Años", LEFT, 300, modes=audio, expanded=False))
-    # Vídeo: «Tipos», detrás de «Carpetas» (VID 5.1a; acordado con el autor el 10/12/2026)
+    # Vídeo: «Tipos», detrás de «Carpetas» (VID 5.1a), y «Años», al final y plegada, como
+    # en Música (VID 5.1b; acordado con el autor el 10/12/2026)
     registry.register(SectionSpec("video_kinds", "Tipos", LEFT, 250, modes=video))
+    registry.register(
+        SectionSpec("video_years", "Años", LEFT, 300, modes=video, expanded=False)
+    )
     registry.register(SectionSpec("keywords", "Lista de palabras clave", LEFT, 400, modes=image))
 
     # --- Barra derecha (el inspector): las mismas en todos los modos. Los 'id' son las
@@ -313,7 +323,8 @@ if __name__ == "__main__":
     assert reg.mode_keys() == ("catalog", "image", "video", "audio", "tracks"), reg.mode_keys()
     assert _ids(reg, "catalog", Sidebar.LEFT) == ["catalog", "folders", "collections"]
     assert _ids(reg, "image", Sidebar.LEFT) == ["library", "folders", "dates", "keywords"]
-    assert _ids(reg, "video", Sidebar.LEFT) == ["library", "folders", "video_kinds", "dates"]
+    assert _ids(reg, "video", Sidebar.LEFT) == ["library", "folders", "video_kinds", "video_years"]
+    assert [s.id for s in reg.defaults("video", Sidebar.LEFT) if not s.expanded] == ["video_years"]
     assert _ids(reg, "audio", Sidebar.LEFT) == ["library", "folders", "artists", "years"]
     assert [s.id for s in reg.defaults("audio", Sidebar.LEFT) if not s.expanded] == ["years"]
     assert reg.get("library").title_for("video") == "Biblioteca - Vídeos"
