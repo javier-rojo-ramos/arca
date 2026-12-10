@@ -23,6 +23,7 @@
 
 ### Cambiado
 
+- La caja de búsqueda del mapa (en la barra de filtros, con el mapa a la vista) es más estrecha, para que no quede pegada a «Ninguno», y dice «Buscar en el mapa»; su lista de búsquedas recientes se abre tan ancha como haga falta para leerlas enteras (10/12/2026).
 - La vista «Mapa» y el módulo Tracks muestran el mapa al instante también la primera vez: se prepara en segundo plano al abrir la aplicación, con «Usar aceleración por GPU si está disponible» activada (09/12/2026).
 - En Vídeo, en la vista «Títulos», la tarjeta de una película con varias versiones o partes lleva, a la derecha de la duración, cuántas tiene («2»); las series siguen con sus episodios (09/12/2026).
 - Al entrar en un álbum de la vista «Álbumes», queda seleccionada la primera canción que se ve (antes, la primera pista, aunque el orden fuera otro) (08/12/2026).

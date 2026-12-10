@@ -1,10 +1,10 @@
 """Caja de búsqueda del mapa: escribir un lugar o una dirección y pulsar Intro (GEN 8.4).
 
-    [🔍 Buscar un lugar o una dirección     × ▾]
-                                           ├ Torla
-                                           ├ Museo del Prado
-                                           ├ ───────────────
-                                           └ Borrar las búsquedas recientes
+    [🔍 Buscar en el mapa     × ▾]
+                             ├ Torla
+                             ├ Museo del Prado
+                             ├ ───────────────
+                             └ Borrar las búsquedas recientes
 
 Va en la barra de filtros, a la derecha ('FilterBar.add_right_widget'), y solo se ve con el
 mapa (lo decide 'controllers/map_search_controller.py'). Solo muestra y avisa:
@@ -21,19 +21,26 @@ mapa (lo decide 'controllers/map_search_controller.py'). Solo muestra y avisa:
 Las búsquedas recientes las pone el controlador ('set_history'), cada una con el nombre
 completo de su lugar en el texto emergente.
 
-Es un QComboBox editable, con tres cosas cambiadas:
+Es un QComboBox editable, con cuatro cosas cambiadas:
     - Lo escrito no se añade a la lista al pulsar Intro: lo añade el controlador, y solo si
       se encuentra.
     - No completa con la lista mientras se escribe: escribir «Madrid» y pulsar Intro tiene
       que buscar «Madrid», no «Madrid Río» porque esté en la lista.
     - Las flechas y la rueda no van pasando por la lista (dejarían en la caja «Borrar las
       búsquedas recientes»): las flechas abren la lista; la rueda no hace nada.
+    - La lista se abre tan ancha como su opción más larga, aunque la caja sea más
+      estrecha ('_fit_popup_width').
 
 Teclado: coge el foco solo al hacer clic, no con Tab. Los atajos de las fotos («3», «P»,
 «G»...) no le llegan: están en la cuadrícula, la vista individual y el mapa. El teclado lo
 tiene el propio QComboBox, no su caja: Intro, Esc y las flechas se atienden en su
 'keyPressEvent' (ver allí; docs/TRAMPAS.md).
 
+1.3.0 Más estrecha (pide 180 px; antes, 250) y con el texto de ayuda «Buscar en el mapa»
+      (antes, «Buscar un lugar o una dirección»): con 250 px se pegaba a «Ninguno»
+      (pedido por el autor el 10/12/2026). La lista de búsquedas recientes, tan ancha
+      como su opción más larga ('_fit_popup_width'; con 180 px, «Borrar las búsquedas
+      recientes» salía cortada). La autoprueba mide con la fuente de la aplicación.
 1.2.0 'recent_chosen': elegir una búsqueda reciente ya no es 'search_requested' (escribir
       busca siempre de nuevo; elegirla, no; decidido por el autor el 23/11/2026).
 1.1.1 El texto emergente cita también CartoCiudad (GEN 8.4d).
@@ -47,7 +54,7 @@ Prueba rápida (desde la raíz del proyecto; no abre ninguna ventana):
     python -m ui_helpers.widgets.map_search_box
 """
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 __all__ = ["CLEAR_HISTORY_TEXT", "PLACEHOLDER_TEXT", "TOOLTIP_TEXT", "MapSearchBox"]
 
 # Librerías estándar
@@ -63,18 +70,20 @@ from config.app_constants import AppIcons
 from core.maps.geocoding import MAX_QUERY_LENGTH
 from ui_helpers.helpers.ui_icons import tinted_icon
 
-# Textos de la interfaz (los acordados con el autor el 23/11/2026; el texto emergente cita
-# a OpenStreetMap, como piden sus condiciones)
-PLACEHOLDER_TEXT = "Buscar un lugar o una dirección"
+# Textos de la interfaz (los acordados con el autor el 23/11/2026; el de ayuda, el
+# 10/12/2026; el texto emergente cita a OpenStreetMap, como piden sus condiciones)
+PLACEHOLDER_TEXT = "Buscar en el mapa"
 TOOLTIP_TEXT = (
     "Escribe un lugar o una dirección y pulsa Intro.\n"
     "Búsqueda: CartoCiudad (IGN) y © colaboradores de OpenStreetMap (Nominatim)"
 )
 CLEAR_HISTORY_TEXT = "Borrar las búsquedas recientes"
 
-# Ancho: el que pide (cabe entero el texto de ayuda) y, si la barra no tiene sitio, lo
-# menos a lo que se encoge (unas 12 letras) antes de apartar las pestañas del centro
-PREFERRED_WIDTH = 250
+# Ancho: el que pide (cabe entero el texto de ayuda, con holgura) y, si la barra no tiene
+# sitio, lo menos a lo que se encoge (unas 12 letras) antes de apartar las pestañas del
+# centro. Las pestañas van centradas: lo que no pide la caja queda entre «Ninguno» y ella
+# (el autor la eligió de 180 px entre varias el 10/12/2026; con 250 se pegaba a «Ninguno»)
+PREFERRED_WIDTH = 180
 MIN_CHARACTERS = 12
 # Nombre de objeto (por si el QSS lo necesita)
 OBJECT_NAME = "combo_map_search"
@@ -174,6 +183,7 @@ class MapSearchBox(QComboBox):
 
     def showPopup(self) -> None:  # nombre de Qt
         self._remember_text()
+        self._fit_popup_width()
         super().showPopup()
 
     def sizeHint(self) -> QSize:  # nombre de Qt
@@ -187,6 +197,18 @@ class MapSearchBox(QComboBox):
 
     def _remember_text(self) -> None:
         self._text_before_popup = self.text()
+
+    def _fit_popup_width(self) -> None:
+        """La lista, tan ancha como su opción más larga, aunque la caja sea más estrecha
+        (con 180 px, «Borrar las búsquedas recientes» salía cortada). Qt no la ensancha
+        sola en una caja editable, pero sí respeta el mínimo de la lista al abrirla: la
+        alarga hacia la derecha y la mantiene dentro de la pantalla. Nunca menos que la
+        caja (eso lo pone Qt)."""
+        view = self.view()
+        width = view.sizeHintForColumn(0) + 2 * view.frameWidth()
+        if self.count() > self.maxVisibleItems():  # con barra de desplazamiento
+            width += view.verticalScrollBar().sizeHint().width()
+        view.setMinimumWidth(width)
 
     def _request_search(self) -> None:
         self.search_requested.emit(self.text())
@@ -250,6 +272,11 @@ if __name__ == "__main__":
         pass
 
     app = QApplication([])
+    # Los anchos, con la fuente de la aplicación (Inter, en px), como en main.py: con la de
+    # 'offscreen', las 12 letras del mínimo ya miden más que 'PREFERRED_WIDTH'
+    from ui_helpers.helpers.theme_fonts import apply_app_font
+
+    apply_app_font()
     holder = QWidget()  # padre que nunca se muestra: no se crea ninguna ventana
     box = MapSearchBox(holder)
     searches: list[str] = []
@@ -303,6 +330,11 @@ if __name__ == "__main__":
     assert box.count() == 4 and box.itemText(3) == CLEAR_HISTORY_TEXT
     assert box.itemData(0, Qt.ItemDataRole.ToolTipRole).startswith("Torla-Ordesa")
     assert box.currentIndex() == -1 and box.text() == "Torla"
+    # La lista, más ancha que la caja si hace falta: «Borrar...» cabe entero (la lista de
+    # verdad no se abre: se mira el mínimo que le pondría 'showPopup')
+    box._fit_popup_width()
+    clear_text_width = box.view().fontMetrics().horizontalAdvance(CLEAR_HISTORY_TEXT)
+    assert box.view().minimumWidth() > clear_text_width, clear_text_width
     # Sin ninguna, ni separador ni «Borrar...»; lo escrito, igual
     box.set_history([])
     assert box.count() == 0 and box.text() == "Torla"

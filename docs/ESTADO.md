@@ -3,7 +3,7 @@
 > Dónde está el proyecto HOY. Se actualiza al terminar cada paso: lo nuevo entra en «Pendiente de verificar» y en «Últimos cambios»; cuando el autor lo comprueba, pasa a «Verificado», que guarda solo lo de los últimos días (lo anterior, en [HISTORIAL.md](HISTORIAL.md)). El detalle de cómo se probó cada entrega está en [HISTORIAL.md](HISTORIAL.md).
 > Índice: [INDEX.md](INDEX.md).
 
-**Actualizado**: 09/12/2026.
+**Actualizado**: 10/12/2026.
 
 **En resumen**: el Catálogo funciona de punta a punta con imágenes: añadir y sincronizar carpetas, metadatos con ExifTool, miniaturas, cuadrícula y vista individual, clasificación (valoración, marca, color y selección rápida) guardada también en los archivos, palabras clave, colecciones (también inteligentes, con grupos de reglas), barra de filtros («Texto», «Atributos», «Metadatos» y ajustes personalizados) e inspector, que edita las palabras clave en todos los módulos y, en las fotos y vídeos de Imagen, el título, el pie, el creador, el copyright, la ubicación y el GPS (también guardados en los archivos). El módulo Imagen navega por carpetas, fechas y palabras clave. Vídeo, audio, GPX y ebooks se catalogan y se clasifican en bibliotecas. Música lee las etiquetas de las canciones (y las edita en el inspector y las escribe en el propio archivo: MP3, FLAC, Ogg, Opus y M4A) y tiene su sección «Audio» en el inspector, «Artistas» y «Años» en la barra, su orden y sus campos en los filtros y las colecciones, la vista de álbumes y las carátulas (como miniatura y en el inspector, donde se cambian, se borran, se copian y se extraen); Vídeo muestra su biblioteca con la barra de Tracks (biblioteca, carpetas y fechas), a falta de su navegación propia; los vídeos tienen su fotograma como miniatura y sus datos técnicos, leídos con `ffprobe`, y las películas y series, sus obras, que salen de los nombres, con su tipo (menú «Tipo de vídeo»), su título en la tarjeta y la vista «Títulos» (una tarjeta por obra), y en el inspector, las secciones «Ficha» y «Vídeo» (con sus datos técnicos, la resolución por clases y sus pistas), su orden y sus campos en los filtros y las colecciones (también los idiomas y los códecs de sus pistas). Lo siguiente, en [PENDIENTE.md](PENDIENTE.md).
 
@@ -49,6 +49,7 @@ Detalles concretos de entregas ya verificadas que todavía no se han mirado. Se 
 
 Se guardan las 20 entradas más recientes, más o menos (las de los últimos días); las anteriores pasan a [HISTORIAL.md](HISTORIAL.md), «Verificado por el autor», tal cual.
 
+- **La caja de búsqueda del mapa, más estrecha; el interruptor de la precarga del mapa** (10/12/2026; `map_search_box.py` 1.3.0 y `map_controller.py` 1.13.1; «Comprobado, todo bien»): con el mapa a la vista, «Buscar en el mapa», entero, y la caja separada de «Ninguno»; una búsqueda más larga que la caja y la «×»; la lista de las recientes, con «Borrar las búsquedas recientes» entero y, con una búsqueda larga, más ancha que la caja, dentro de la pantalla; el mapa, al instante (`PRELOAD_MAP` encendido).
 - **El centro, con un ancho mínimo de 860 px** (09/12/2026; `ui/main_window.ui` y `smoke_main_window.py` 1.9.0; «Comprobado, todo bien»): con los anchos del autor, todo como antes; el centro no baja de 860 px al arrastrar los separadores; en todos los módulos y vistas, las barras laterales no cambian de ancho y la barra inferior se ve entera; la ventana se para en unos 1270 px.
 - **De Mapa a Cuadrícula, sin que se muevan las barras laterales** (09/12/2026; `center_view_controller.py`; «Comprobado, todo bien»): al pasar de «Mapa» a «Cuadrícula» (botón, G y «atrás» del ratón), ni la barra izquierda ni el inspector cambian de ancho; el deslizador, como siempre (también en «Álbumes» y «Títulos»); de Mapa a Individual y de Individual a Cuadrícula, como antes.
 - **El mapa, preparado al arrancar** (09/12/2026; `map_controller.py`; «Comprobado, todo bien; el mapa sale al instante»): con la GPU de la ventana, al pasar a «Mapa» o a Tracks tras abrir la aplicación en otra vista, el mapa sale sin espera.
@@ -68,12 +69,13 @@ Se guardan las 20 entradas más recientes, más o menos (las de los últimos dí
 - **`VID 2.3`: el tipo de obra** (08/12/2026; nuevos `core/video/kinds.py` y `controllers/video_work_actions.py`; con el arreglo del menú al cambiar la biblioteca, `video_works.py` 1.3.0; «incluidos los pasos 1 a 8 de VID 2.3»): el menú «Tipo de vídeo» de la cuadrícula (los 3 documentales, una serie entera desde un episodio, las carreras de F1, «No había nada que cambiar», sin ✓ con tipos distintos, sin el menú en Imagen, el diagnóstico) y, al cambiar la biblioteca de un vídeo, el menú al momento.
 - **`VID 2.1`: el esquema de las obras** (08/12/2026; migración 9, `catalog_schema.py` 2.9.0; «los puedes dar por verificados»): el catálogo, en la v9, con su copia en `backups/`, y todo como antes.
 - **`VID 1.2`: leer el nombre de los vídeos** (08/12/2026; nuevo `core/video/name_parser.py` 1.0.0; «los puedes dar por verificados»): lo que lee del nombre de cada vídeo, visto en las obras de `VID 2.2a`.
-- **`VID 2.2a`: las obras de Vídeo, a partir de los nombres** (08/12/2026; nuevo `core/catalog/video_works.py` 1.0.0; en `main_window_controller.py`, solo la conexión; «hecho el commit y las comprobaciones»): el catálogo de prueba se abre como antes, con los 80 vídeos de Vídeos en 22 obras (el registro y el diagnóstico).
 
 ## Últimos cambios
 
 Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HISTORIAL.md](HISTORIAL.md)).
 
+- 10/12/2026: verificada la caja de búsqueda del mapa, más estrecha, y el interruptor de la precarga del mapa («Comprobado, todo bien»).
+- 10/12/2026: la caja de búsqueda del mapa, más estrecha (180 px) y con el texto «Buscar en el mapa», para que no se pegue a «Ninguno»; su lista de búsquedas recientes, tan ancha como la opción más larga; y `PRELOAD_MAP`, un interruptor para apagar la precarga del mapa si diera problemas (pedido por el autor).
 - 09/12/2026: verificado el mínimo de 860 px del centro («Comprobado, todo bien»).
 - 09/12/2026: el centro de la ventana, con un ancho mínimo fijo de 860 px: las barras laterales ya no cambian de ancho al pasar de una vista o de un módulo a otro, tampoco con un centro estrecho; la prueba de humo comprueba que las barras del centro caben en todas las vistas (propuesta del asistente, aprobada por el autor).
 - 09/12/2026: verificado que de Mapa a Cuadrícula ya no se mueven las barras laterales («Comprobado, todo bien»).
@@ -81,6 +83,4 @@ Los más recientes primero; se guardan los 10 últimos (los anteriores, en [HIST
 - 09/12/2026: verificado el mapa preparado al arrancar («Comprobado, todo bien; el mapa sale al instante»).
 - 09/12/2026: el mapa se crea escondido a los 2 s de abrir la aplicación (solo con la ventana compuesta con la GPU), para que la primera vez que se abre no haya espera (ajuste pedido por el autor).
 - 09/12/2026: verificada la raya de la sección «Vídeo», con el mismo margen que las demás («Comprobado, todo bien»).
-- 09/12/2026: la raya de la sección «Vídeo» del inspector, con el mismo margen por debajo que las de «Ficha» y «Metadatos» (le faltaban 4 px: las pistas iban en otra rejilla; ajuste pedido por el autor).
 - 09/12/2026: verificada la insignia con el número de archivos de las obras de «Títulos» («Comprobado, todo bien»).
-- 09/12/2026: en «Títulos», una obra con varias versiones, partes o archivos lleva, a la derecha de la duración, otra insignia con cuántos son, solo el número («2»; ajuste pedido por el autor); las series, solo sus episodios, como antes.

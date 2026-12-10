@@ -10,7 +10,8 @@ Qué hace (decidido por el autor el 13/11/2026):
       oculto, lo apunta y lo pide al volver a él.
     - El mapa se crea escondido a los 2 s de arrancar (09/12/2026), para que la primera
       vez que se abra no haya espera; solo con la ventana compuesta con la GPU
-      ('gpu_composition'): sin ella, se crea al abrirlo por primera vez, como antes.
+      ('gpu_composition'): sin ella, se crea al abrirlo por primera vez, como antes. Se
+      apaga con la constante 'PRELOAD_MAP' (False: como sin la GPU).
     - Encuadre: al elegir otra cosa a la izquierda, el mapa encuadra todo lo que hay; al
       cambiar el filtro o la selección, no se mueve; al volver al mapa con lo mismo
       elegido, sigue donde estaba. Cada módulo recuerda su encuadre con lo que tenía
@@ -88,6 +89,8 @@ Uso (en el controlador principal, que solo lo crea y le pasa el catálogo):
     extra = controlador.save_state()     # al cerrarlo, con lo de los módulos
     controlador.apply_settings(claves_cambiadas)   # tras la ventana de opciones
 
+1.13.1 'PRELOAD_MAP': interruptor de la precarga del mapa, por si diera problemas en
+       algún equipo (pedido por el autor el 10/12/2026).
 1.13.0 El mapa se crea escondido a los 2 s de arrancar ('_preload'), solo con la ventana
        compuesta con la GPU: la primera vez que se abría, la ventana se quedaba parada
        unos 0,4 s (el autor, 09/12/2026).
@@ -129,7 +132,7 @@ Uso (en el controlador principal, que solo lo crea y le pasa el catálogo):
 1.0.0 Primera versión (docs/MOD_TRACKS.md, paso 2.3).
 """
 
-__version__ = "1.13.0"
+__version__ = "1.13.1"
 __all__ = ["MapController", "notice_text"]
 
 # Librerías estándar
@@ -192,8 +195,12 @@ from ui_helpers.widgets.map_page import MapPage
 # Espera tras un cambio de selección antes de pasarlo al mapa (varios cambios seguidos,
 # p. ej. con las flechas en la cuadrícula, se pasan de una vez)
 _SELECTION_DELAY_MS = 40
-# Cuándo se prepara el mapa, escondido, tras arrancar (ver el final del constructor): ya
-# con la ventana a la vista y el catálogo abriéndose
+# Interruptor de la precarga del mapa (ver el final del constructor). Con False, el mapa
+# se crea la primera vez que se muestra, como antes del 09/12/2026 (la ventana se queda
+# parada unos 0,4 s esa vez); nada más depende de él. Por si diera problemas en algún equipo
+PRELOAD_MAP = True
+# Cuándo se prepara el mapa, escondido, tras arrancar: ya con la ventana a la vista y el
+# catálogo abriéndose
 _PRELOAD_DELAY_MS = 2000
 
 # Textos del aviso de encima del mapa (decididos por el autor el 13/11/2026)
@@ -399,8 +406,9 @@ class MapController(QObject):
         # página tarda otros 0,1 s en estar lista. Solo con la ventana compuesta con la GPU
         # (la misma comprobación que hace la ventana al crearse): sin ella, crearlo rehace
         # la ventana (desaparece un instante; docs/TRAMPAS.md), y eso, sin haber pedido el
-        # mapa, parecería un fallo (decidido por el autor el 09/12/2026)
-        if gpu_allowed(config.get(SETTING_GPU_RENDERING)):
+        # mapa, parecería un fallo (decidido por el autor el 09/12/2026). Se apaga con
+        # 'PRELOAD_MAP'
+        if PRELOAD_MAP and gpu_allowed(config.get(SETTING_GPU_RENDERING)):
             QTimer.singleShot(_PRELOAD_DELAY_MS, self, self._preload)
 
     def _preload(self) -> None:
