@@ -314,7 +314,7 @@ Antes de empezar: comprobar las condiciones de TMDb para el uso interno de la em
 
 ### Fase VID 8 — La ficha (vista individual)
 
-- **VID 8.1** La ficha completa en la vista individual de Vídeo, al estilo de VisualDivX, de solo lectura (HTML en un `QTextBrowser`), con «Reproducir» (reproductor del sistema). Antes, en su propio paso y si no se ha hecho ya con `GEN 18.1`, `AUD 5.4` de [AUDITORIA.md](AUDITORIA.md): cada vista del centro dice en `center_views.py` lo que hoy decide el controlador.
+- **VID 8.1** La ficha completa en la vista individual de Vídeo, al estilo de VisualDivX, de solo lectura (HTML en un `QTextBrowser`), con «Reproducir» (reproductor del sistema). Es la misma «Vista individual», con otra página (V35, 10/12/2026): en Vídeo, la ficha en lugar de la miniatura en grande. Antes, en su propio paso y si no se ha hecho ya con `GEN 18.1`, `AUD 5.4` de [AUDITORIA.md](AUDITORIA.md): cada vista del centro dice en `center_views.py` lo que hoy decide el controlador.
 - **VID 8.3** Pulsar un director, un actor o un género lleva a sus obras.
 - (`VID 8.2`, la edición en la propia ficha, descartado el 06/12/2026: se edita solo en el inspector.)
 
