@@ -16,9 +16,10 @@ VID 3.1): una fila por dato y, debajo de una raya, una por pista, todas a la vis
        Audio 1        Español · AC-3 5.1 · 640 kbps · 48 kHz
        Subtítulos 1   Español · Forzados · SRT
 
-Qué dice cada fila (lo común con varios vídeos, «Varios», «No disponible», «Ninguno»), en
-'video_values.py'; aquí solo se escriben. Los vídeos de la biblioteca Imagen no la llevan:
-su códec y sus fotogramas están en «Metadatos», vista «EXIF».
+Qué dice cada fila (su etiqueta y su texto: lo común con varios vídeos, «Varios», «No
+disponible», «Ninguno»), en 'video_values.py'; aquí solo se escriben. Los vídeos de la
+biblioteca Imagen no la llevan: su códec y sus fotogramas están en «Metadatos», vista
+«EXIF».
 
 Los valores NO están en el resumen de la selección: la sección los pide con 'data_request'
 ('core/catalog/video_stats.fetch_video_stats', en segundo plano) y los escribe en
@@ -35,6 +36,8 @@ la raya. Una línea que no cabe se recorta
 por el final y su texto emergente la lleva entera, delante del suyo (p. ej. «Pista
 predeterminada»).
 
+1.1.2 Las etiquetas de las filas, de 'video_values.TECHNICAL_LABELS' (VID 8.1a1, para
+      que la ficha diga lo mismo); nada cambia.
 1.1.1 Las pistas, en la misma rejilla que lo demás, detrás de la raya: debajo de ella, los
       mismos 6 px que en las demás secciones ('ROW_SPACING'); en otra rejilla quedaban solo
       los 2 de su margen inferior (visto por el autor el 09/12/2026).
@@ -46,7 +49,7 @@ Prueba rápida (sin ventana; necesita PySide6):
     python -m ui_helpers.inspector.video_section
 """
 
-__version__ = "1.1.1"
+__version__ = "1.1.2"
 __all__ = ["VideoSection"]
 
 # Librerías estándar
@@ -70,22 +73,13 @@ from ui_helpers.inspector.base_section import (
     set_secondary_text,
 )
 from ui_helpers.inspector.video_values import (
+    TECHNICAL_LABELS,
     RowText,
     resolution_badge,
     technical_rows,
     track_rows,
 )
 from ui_helpers.widgets.elided_label import ElidedLabel
-
-# Las filas de los datos del vídeo, en su orden: (clave de 'technical_rows', etiqueta)
-_TECHNICAL_ROWS: tuple[tuple[str, str], ...] = (
-    ("container", "Contenedor"),
-    ("video", "Vídeo"),
-    ("resolution", "Resolución"),
-    ("color", "Color"),
-    ("bitrate", "Tasa de bits"),
-    ("duration", "Duración"),
-)
 
 
 class VideoSection(InspectorSection):
@@ -108,9 +102,10 @@ class VideoSection(InspectorSection):
         self._badge.setObjectName("lbl_inspector_resolution")
         self._badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._badge.hide()
+        # Las filas de los datos del vídeo, en su orden (el de 'TECHNICAL_LABELS')
         self._rows: dict[str, InfoRow] = {
             key: self._add_badge_row(label) if key == "resolution" else self._grid.add_row(label)
-            for key, label in _TECHNICAL_ROWS
+            for key, label in TECHNICAL_LABELS.items()
         }
         for row in self._rows.values():
             row.value.set_full_text_first()  # recortada, la línea entera en el emergente
@@ -245,7 +240,9 @@ if __name__ == "__main__":
         """Pide y escribe los datos, como el controlador; devuelve las filas a la vista."""
         function, arguments = section.data_request(None, ids)  # type: ignore[arg-type]
         section.show_data(function(db, *arguments))
-        rows = {label: section._rows[key].value._full_text for key, label in _TECHNICAL_ROWS}
+        rows = {
+            label: section._rows[key].value._full_text for key, label in TECHNICAL_LABELS.items()
+        }
         # La insignia, con su emergente (sin ella, nada); 'isHidden': sin mostrar la sección
         badge = section._badge
         rows["insignia"] = "" if badge.isHidden() else f"{badge.text()} ({badge.toolTip()})"
@@ -279,7 +276,7 @@ if __name__ == "__main__":
     # --- Sin datos (un 'id' que no es un vídeo): todo en blanco, sin pistas
     nothing = shown([999])
     assert nothing["Contenedor"] == "" and nothing["insignia"] == ""
-    assert len(nothing) == len(_TECHNICAL_ROWS) + 1
+    assert len(nothing) == len(TECHNICAL_LABELS) + 1
 
     # --- Una línea que no cabe: el emergente la lleva entera, delante del suyo. Sin mostrar
     # la sección no llega el aviso de cambio de tamaño: se vuelve a escribir tras cambiarlo

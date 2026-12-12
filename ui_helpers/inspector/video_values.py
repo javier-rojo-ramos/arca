@@ -48,6 +48,13 @@ códecs de audio, de 'core/video/codecs.py' (los usan también los filtros); el 
 'core/video/languages.language_name'; los formatos de subtítulos, aquí (las claves son las
 de ffprobe, como las guarda 'technical.py'; una que no está, en mayúsculas).
 
+Las etiquetas de las filas («Contenedor», «Episodio», «Audio 1»...) también están aquí
+('TECHNICAL_LABELS', 'WORK_LABELS' y 'TRACK_KIND_LABELS'): las secciones las toman de este
+módulo y las tomará la ficha de la vista individual (VID 8.1), para que digan lo mismo.
+
+1.3.0 Las etiquetas de las filas de «Vídeo» y «Ficha» ('TECHNICAL_LABELS' y
+      'WORK_LABELS'), aquí, desde 'video_section.py' y 'work_section.py', para que la
+      ficha de VID 8.1 use los mismos textos (paso VID 8.1a1); nada cambia.
 1.2.1 Los nombres de los contenedores y de los códecs de audio ('container_name' y
       'audio_codec_name'), a 'core/video/codecs.py' (VID 3.3a); nada cambia.
 1.2.0 La fila «Resolución» (el tamaño, que deja la fila «Vídeo») y su insignia,
@@ -59,11 +66,13 @@ Prueba rápida (sin Qt):
     python -m ui_helpers.inspector.video_values
 """
 
-__version__ = "1.2.1"
+__version__ = "1.3.0"
 __all__ = [
     "NOT_AVAILABLE_TEXT",
     "NO_TRACKS_TEXT",
+    "TECHNICAL_LABELS",
     "TRACK_KIND_LABELS",
+    "WORK_LABELS",
     "RowText",
     "channel_layout",
     "resolution_badge",
@@ -101,6 +110,26 @@ NOT_AVAILABLE_TEXT = "No disponible"
 NO_TRACKS_TEXT = "Ninguno"
 # Separador de las partes de una fila (como en «Audio»)
 _SEPARATOR = " · "
+# Las etiquetas de las filas de «Vídeo», por la clave de 'technical_rows', en el orden en
+# que salen en el inspector
+TECHNICAL_LABELS: dict[str, str] = {
+    "container": "Contenedor",
+    "video": "Vídeo",
+    "resolution": "Resolución",
+    "color": "Color",
+    "bitrate": "Tasa de bits",
+    "duration": "Duración",
+}
+# Las etiquetas de las filas de «Ficha», por la clave de 'work_rows' ('WORK_FIELD_KEYS'):
+# lo de la obra y lo del archivo en ella (dónde va la raya lo decide el inspector)
+WORK_LABELS: dict[str, str] = {
+    "title": "Título",
+    "kind": "Tipo",
+    "year": "Año",
+    "episode": "Episodio",
+    "part": "Parte",
+    "edition": "Versión",
+}
 # Un tipo de pista -> la etiqueta de su fila («Audio 1», «Subtítulos 2»)
 TRACK_KIND_LABELS: dict[str, str] = {"audio": "Audio", "subtitle": "Subtítulos"}
 
@@ -193,8 +222,7 @@ def technical_rows(stats: VideoStats) -> dict[str, RowText]:
     """Las filas de los datos del vídeo: 'container', 'video', 'resolution', 'color',
     'bitrate' y 'duration' (ver el docstring del módulo). Sin vídeos, todas vacías."""
     if stats.count == 0:
-        keys = ("container", "video", "resolution", "color", "bitrate", "duration")
-        return {key: RowText("") for key in keys}
+        return {key: RowText("") for key in TECHNICAL_LABELS}
     rows: dict[str, RowText] = {}
     rows["container"] = _field_row(stats, ("container",), container_name)
 
@@ -410,6 +438,8 @@ if __name__ == "__main__":
         ),
     )  # fmt: skip
     rows = technical_rows(skyfall)
+    # Cada fila, con su etiqueta, en el orden del inspector
+    assert list(rows) == list(TECHNICAL_LABELS), list(rows)
     assert rows["container"] == RowText("Matroska (MKV)")
     assert rows["video"] == RowText("HEVC (H.265) · 23,976 fps")
     assert rows["resolution"] == RowText("1916 × 800")
@@ -512,6 +542,10 @@ if __name__ == "__main__":
 
     # === «Ficha» (VID 3.1b) ===================================================
     from core.catalog.video_stats import WORK_FIELD_KEYS
+
+    # Una etiqueta por campo, en el orden de los campos
+    assert list(WORK_LABELS) == list(WORK_FIELD_KEYS), list(WORK_LABELS)
+    assert set(TRACK_KIND_LABELS) == set(TRACK_KINDS)
 
     def ficha(**fields: FieldValue) -> dict[str, str]:
         """Los textos de las filas (con un "*" delante si van en gris)."""

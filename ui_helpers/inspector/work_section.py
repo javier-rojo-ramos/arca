@@ -19,21 +19,23 @@ película a un episodio):
 El título es el de la obra, no el del archivo (V15; el del archivo, con VID 6.2). El
 episodio, en una sola fila («S01E01 · Pilot»): una fila «Título del episodio» sería la
 etiqueta más larga del inspector y ensancharía la columna de todas las secciones. Qué dice
-cada fila (el valor común con varios vídeos, «Varios»), en 'video_values.work_rows'; aquí
-solo se escriben.
+cada fila (su etiqueta, en 'video_values.WORK_LABELS', y su texto, el valor común con
+varios vídeos o «Varios», en 'video_values.work_rows'); aquí solo se escriben.
 
 Los valores NO están en el resumen de la selección: la sección los pide con 'data_request'
 ('core/catalog/video_stats.fetch_work_stats', en segundo plano) y los escribe en
 'show_data'. Mientras llegan, se ven los anteriores (sin parpadeo). Al cambiar el tipo con
 el menú de la cuadrícula, el inspector se vuelve a pedir ('VideoWorkActions', 'on_changed').
 
+1.0.1 Las etiquetas de las filas, de 'video_values.WORK_LABELS' (VID 8.1a1, para que la
+      ficha diga lo mismo); nada cambia.
 1.0.0 Primera versión (09/12/2026; docs/MOD_VIDEO.md, paso VID 3.1b).
 
 Prueba rápida (sin ventana; necesita PySide6):
     python -m ui_helpers.inspector.work_section
 """
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 __all__ = ["WorkSection"]
 
 # Librerías estándar
@@ -53,19 +55,11 @@ from ui_helpers.inspector.base_section import (
     InspectorSection,
     set_secondary_text,
 )
-from ui_helpers.inspector.video_values import work_rows
+from ui_helpers.inspector.video_values import WORK_LABELS, work_rows
 
-# Las filas, en su orden: (clave de 'work_rows', etiqueta). Lo de la obra, una raya ('None')
-# y lo del archivo en ella
-_ROWS: tuple[tuple[str, str] | None, ...] = (
-    ("title", "Título"),
-    ("kind", "Tipo"),
-    ("year", "Año"),
-    None,
-    ("episode", "Episodio"),
-    ("part", "Parte"),
-    ("edition", "Versión"),
-)
+# Las filas, en su orden, por la clave de 'work_rows' (su etiqueta, en 'WORK_LABELS'): lo de
+# la obra, una raya ('None') y lo del archivo en ella
+_ROWS: tuple[str | None, ...] = ("title", "kind", "year", None, "episode", "part", "edition")
 
 
 class WorkSection(InspectorSection):
@@ -84,12 +78,11 @@ class WorkSection(InspectorSection):
         self._grid = InfoGrid(self)
         layout.addWidget(self._grid)
         self._rows: dict[str, InfoRow] = {}
-        for row in _ROWS:
-            if row is None:
+        for key in _ROWS:
+            if key is None:
                 self._grid.add_separator()
             else:
-                key, label = row
-                self._rows[key] = self._grid.add_row(label)
+                self._rows[key] = self._grid.add_row(WORK_LABELS[key])
 
     # -------------------------------------------------------------------------
     # InspectorSection
@@ -162,7 +155,7 @@ if __name__ == "__main__":
         )
 
     section = WorkSection()
-    labels = [row[1] for row in _ROWS if row is not None]
+    labels = [WORK_LABELS[key] for key in _ROWS if key is not None]
 
     def shown(ids: list[int]) -> dict[str, str]:
         """Pide y escribe los datos, como el controlador; devuelve las filas (con un "*"
@@ -170,13 +163,13 @@ if __name__ == "__main__":
         function, arguments = section.data_request(None, ids)  # type: ignore[arg-type]
         section.show_data(function(db, *arguments))
         rows: dict[str, str] = {}
-        for row in _ROWS:
-            if row is not None:
-                value = section._rows[row[0]].value
+        for key in _ROWS:
+            if key is not None:
+                value = section._rows[key].value
                 # En gris: el color de los textos de ayuda ('set_secondary_text')
                 placeholder = value.parentWidget().palette().color(QPalette.ColorRole.PlaceholderText)
                 gray = value.palette().color(QPalette.ColorRole.WindowText) == placeholder
-                rows[row[1]] = ("*" if gray else "") + value._full_text
+                rows[WORK_LABELS[key]] = ("*" if gray else "") + value._full_text
         return rows
 
     # --- La película: las seis filas, las del episodio y la parte, en blanco
