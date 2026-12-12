@@ -88,6 +88,7 @@ python -m core.catalog.user_collections
 python -m core.catalog.video_works                             (las obras de Vídeo: las reglas, sin BD, y en un catálogo en memoria: enlazar, un episodio nuevo a su serie, salir de Vídeos, las obras sin archivos, cambiar la biblioteca a mano, el tipo a mano, la obra de cada archivo para la cuadrícula)
 python -m core.catalog.video_works carpeta_o_catalogo.db       (diagnóstico, solo lee: cómo se agruparían en obras los vídeos de una carpeta, o las obras de un catálogo)
 python -m core.catalog.video_browse                            (la barra de Vídeo, VID 5.1: «Tipos» en el orden del menú y sin los vacíos, títulos y archivos, cada fila igual a lo que cuenta la cuadrícula, «Sin ficha» sin contar el tipo, qué orígenes son de «Tipos»; «Años», décadas ▸ años y «Sin año», y sus orígenes; catálogo en memoria)
+python -m core.catalog.video_record                            (los datos de la ficha de un vídeo, VID 8.1a2: lo del archivo, con su carpeta completa, y lo mismo que el inspector; en la raíz de su ubicación, sin obra; uno que ya no está; catálogo en memoria)
 python -m core.catalog.video_stats                             (datos técnicos de los vídeos seleccionados: uno, dos con lo común y «Varios», las pistas en su orden, sin ffprobe, lo que no es un vídeo; la ficha: una película, episodios, uno doble, varios, sin obra)
 
 # core.file_ops
@@ -144,6 +145,11 @@ python -m core.maps.geocoding_client                           (con un transport
 python -m ui_helpers.map.map_types                             (marcadores, tracks y rectángulos del mapa; sin Qt)
 python -m ui_helpers.map.map_view                              (MapView con un fondo simulado, y la función de la página que busca el punto del track bajo el ratón, ejecutada con el motor de JavaScript de Qt; sin ventana)
 python -m ui_helpers.map.map_view --ventana                    (una ventana: el mapa de verdad, con marcadores, tracks y tarjetas de prueba para soltar; descarga teselas)
+
+# ui_helpers.record (la ficha de Vídeo, VID 8.1)
+python -m ui_helpers.record.record_context                     (los datos de la ficha: una película con los textos del inspector, uno sin obra ni datos técnicos, un episodio; todos los campos, aunque vacíos; la básica se dibuja con los tres; sin ventana)
+python -m ui_helpers.record.record_templates                   (las fichas: la básica con los datos de hoy y con todo (cartel, créditos, puntuaciones, los 3 primeros géneros, «Todo el reparto»), los datos escapados y sin «safe», una ficha que hereda, un campo que no existe (también en un «if» y en una que hereda), sintaxis, sin plantilla, sin fin, prohibido y de Python: la básica, con el aviso y su archivo y línea; si falla la básica, la página del error; una ficha cambiada se vuelve a leer; sin Qt)
+python -m ui_helpers.record.record_theme                       (las variables del tema en CSS, la cabecera con la letra y las cifras, y que la ficha básica solo usa variables que existen y no lleva colores sueltos; sin ventana)
 
 # core.tracks
 python -m core.tracks.geodesy                                  (distancias sobre la Tierra)
@@ -215,7 +221,7 @@ python -m ui_helpers.helpers.card_marks                        (dibuja las marca
 python -m ui_helpers.helpers.grid_selection                    (las filas elegidas, por tramos, como las de 'selectedIndexes'; la fila que se muestra; sin ventana)
 python -m ui_helpers.helpers.keyword_menu                      (lógica del menú de los árboles de palabras clave; sin ventana)
 python -m ui_helpers.helpers.theme_colors                      (contraste y formato de los colores del tema; marcas legibles sobre la banda)
-python -m ui_helpers.helpers.theme_fonts                       (Inter registrada, en px, la SemiBold como negrita, los símbolos de la interfaz y que no hay ninguna fuente suelta en su código; sin ventana)
+python -m ui_helpers.helpers.theme_fonts                       (Inter registrada, en px, la SemiBold como negrita, los símbolos de la interfaz y que no hay ninguna fuente suelta en su código, en la página del mapa ni en la ficha básica de Vídeo; sin ventana)
 python -m ui_helpers.helpers.theme_qss                         (la hoja general, solo con colores del tema)
 python -m ui_helpers.helpers.theme_style                       (colores de los indicadores y una ventana con todos sus estados)
 python -m ui_helpers.helpers.ui_stall_watchdog                 (el argumento '--vigilante'; el sitio y el texto de un bloqueo; dos bloqueos de verdad, con time.sleep y con un bucle de Python, con su pila y el resumen; sin ventana)
@@ -227,7 +233,7 @@ python -m ui_helpers.inspector.editable_row                    (cajas editables;
 python -m ui_helpers.inspector.unapplied_edit                  (salir de una caja con un cambio sin aplicar: aplicar, preguntar o nada según por qué y a dónde va el foco; la pregunta con su opción, «Varios» y «No volver a mostrar»; sin ventana ni settings.json)
 python -m ui_helpers.inspector.cover_section                   (la sección «Carátula»: el «+» y su menú, lo que sale en gris y por qué, pegar, borrar y soltar una imagen; copiar y extraer, de la que se enseña; sin ventana)
 python -m ui_helpers.inspector.work_section                    (la sección «Ficha» con un catálogo en memoria: una película, episodios, dos, «Varios» en gris y de vuelta, sin datos; sin ventana)
-python -m ui_helpers.inspector.video_values                    (los textos de «Vídeo» y de «Ficha»: los nombres, una película, HDR, varios vídeos, sin ffprobe, la insignia de la resolución; sin Qt)
+python -m ui_helpers.inspector.video_values                    (los textos de «Vídeo» y de «Ficha»: los nombres, una película, HDR, varios vídeos, sin ffprobe, la insignia de la resolución; los de la ficha: la línea del archivo en la obra y la duración larga; sin Qt)
 python -m ui_helpers.inspector.video_section                   (la sección «Vídeo» con un catálogo en memoria: una película, dos (con la insignia de la resolución), las filas de pista que sobran, sin datos, el emergente de una línea recortada; sin ventana)
 python -m ui_helpers.inspector.choice_value                    (la caja con lista: las sugerencias sin mayúsculas ni acentos, con «;» las del valor que se escribe, Intro, Tab, Esc, lo escrito tal cual, la lista entera con su raya y el actual, el clic en una fila, F4, la flecha que cierra, «Varios»; sin ventana)
 python -m ui_helpers.inspector.formatting

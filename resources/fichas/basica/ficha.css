@@ -1,0 +1,136 @@
+/* Ficha básica de Vídeo: el aspecto.
+   Los colores y la letra son variables del tema (--arca-*), que pone el programa: la ficha
+   sigue al tema, como el resto de la aplicación, y no lleva ningún color ni tamaño de letra
+   suelto (lo comprueban las autopruebas de 'record_theme' y 'theme_fonts'). */
+
+body {
+  margin: 0;
+  background: var(--arca-bg);
+  color: var(--arca-text);
+  font-family: var(--arca-font-family);
+  font-size: var(--arca-font-size-text);
+  line-height: 1.45;
+}
+
+/* Dos columnas: un tercio (la imagen y el reparto) y dos tercios (lo demás).
+   Si la ficha es estrecha, una sola columna. */
+.ficha {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 32px;
+  padding: 28px 32px;
+}
+@media (max-width: 640px) {
+  .ficha { grid-template-columns: 1fr; }
+}
+
+/* La imagen: el cartel, en 2:3; sin cartel, el fotograma, con su proporción */
+.poster, .frame {
+  display: block;
+  width: 100%;
+  border-radius: 6px;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--arca-shadow) 60%, transparent);
+}
+.poster { aspect-ratio: 2 / 3; object-fit: cover; }
+
+/* Los títulos de los apartados (Reparto, Vídeo, Audio...) */
+h2 {
+  margin: 22px 0 6px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--arca-line);
+  color: var(--arca-text-dim);
+  font-size: var(--arca-font-size-section);
+  font-weight: var(--arca-font-weight-semibold);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+/* El reparto: la foto redonda (o la silueta), el nombre y el personaje */
+.cast { list-style: none; margin: 0; padding: 0; }
+.cast li { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+.cast .photo { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex: none; }
+.cast .silhouette { background: var(--arca-raised); fill: var(--arca-text-disabled); }
+.cast .character { color: var(--arca-text-dim); }
+
+/* «Todo el reparto (N)»: despliega el resto debajo, sin el triángulo del navegador */
+.more-cast summary {
+  display: block;
+  margin-top: 6px;
+  color: var(--arca-text-dim);
+  cursor: pointer;
+  list-style: none;
+}
+.more-cast summary::-webkit-details-marker { display: none; }
+.more-cast summary:hover { color: var(--arca-text); text-decoration: underline; }
+
+/* El título y, debajo, lo que es el archivo en la obra (el episodio, la parte o la versión) */
+h1 {
+  margin: 0;
+  font-size: var(--arca-font-size-title);
+  font-weight: var(--arca-font-weight-semibold);
+  line-height: 1.2;
+}
+.in-work {
+  margin: 6px 0 0;
+  font-size: var(--arca-font-size-in-work);
+  font-weight: var(--arca-font-weight-semibold);
+}
+
+/* La línea de la obra (tipo · año · duración · géneros), con la insignia de la resolución,
+   y el título original */
+.facts { margin: 8px 0 0; color: var(--arca-text-dim); font-size: var(--arca-font-size-facts); }
+.original { margin: 2px 0 0; color: var(--arca-text-dim); font-style: italic; }
+.badge, .rating .source {
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--arca-raised);
+  color: var(--arca-text);
+  font-size: var(--arca-font-size-badge);
+  font-weight: var(--arca-font-weight-semibold);
+}
+.badge { margin-left: 6px; vertical-align: 2px; }
+
+/* Las puntuaciones de la web (IMDb, TMDB), la valoración (las estrellas) y la etiqueta de color */
+.scores {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin: 12px 0 0;
+}
+.rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--arca-font-size-facts);
+  font-weight: var(--arca-font-weight-semibold);
+}
+.stars { color: var(--arca-star); font-size: var(--arca-font-size-facts); letter-spacing: 2px; }
+.stars .off { color: var(--arca-text-disabled); }
+.color { display: inline-flex; align-items: center; gap: 6px; color: var(--arca-text-dim); }
+.swatch { width: 10px; height: 10px; border-radius: 2px; }
+.label-red { background: var(--arca-label-red); }
+.label-yellow { background: var(--arca-label-yellow); }
+.label-green { background: var(--arca-label-green); }
+.label-blue { background: var(--arca-label-blue); }
+.label-purple { background: var(--arca-label-purple); }
+
+/* La sinopsis y, debajo, la dirección y el guion, en una línea cada uno */
+.overview { margin: 16px 0 0; max-width: 72ch; line-height: 1.6; }
+.credit { margin: 6px 0 0; }
+.overview + .credit { margin-top: 12px; }
+.credit .role { margin-right: 8px; color: var(--arca-text-dim); }
+
+/* Las filas de etiqueta y valor (Vídeo, Archivo) y las pistas */
+.rows { border-collapse: collapse; }
+.rows th {
+  width: 110px;
+  padding: 2px 16px 2px 0;
+  color: var(--arca-text-dim);
+  font-weight: normal;
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+.rows td { padding: 2px 0; overflow-wrap: anywhere; }
+.track { margin: 2px 0; }

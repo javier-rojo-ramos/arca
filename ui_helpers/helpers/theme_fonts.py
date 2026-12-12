@@ -57,6 +57,9 @@ Los símbolos que la interfaz escribe dentro de un texto ('UI_SYMBOLS') tienen q
 Inter, o el sistema los pondría con otra fuente; la autoprueba lo comprueba. Las marcas que
 se dibujan muchas veces (estrellas, marca...) se dibujan con QPainter ('card_marks.py').
 
+1.5.0 Los tamaños de la ficha de la vista individual de Vídeo ('record_*'; VID 8.1a2):
+      la página los recibe como variables CSS, como el mapa. La autoprueba revisa
+      también la ficha básica ('resources/fichas/basica/').
 1.4.1 Comentarios: la negrita a 600, en docs/DECISIONES.md (sus dos trampas salen de
       docs/TRAMPAS.md: lo cuentan esta cabecera, CLAUDE.md y DECISIONES.md).
 1.4.0 Las cifras, todas del mismo ancho ('tnum', en 'ui_font' y así en toda la aplicación;
@@ -78,7 +81,7 @@ Prueba rápida (sin ventana):
     python -m ui_helpers.helpers.theme_fonts
 """
 
-__version__ = "1.4.1"
+__version__ = "1.5.0"
 __all__ = [
     "FONTS_DIR",
     "FONT_FAMILY",
@@ -153,6 +156,15 @@ class FontSizes:
         map_count: En el mapa, el número de fotos de un grupo, en SemiBold.
         map_zoom_sign: En el mapa, el «+» y el «−» de los botones del zoom, en SemiBold
             (el tamaño que les daba Leaflet).
+        record_title: En la ficha de Vídeo (VID 8.1), el título de la obra, en SemiBold.
+        record_in_work: En la ficha, lo que es el archivo en la obra («S01E01 · Pilot»),
+            debajo del título, en SemiBold.
+        record_facts: En la ficha, la línea de la obra (tipo · año · duración).
+        record_text: En la ficha, el texto normal (la sinopsis, las filas, el reparto).
+        record_section: En la ficha, los títulos de los apartados («VÍDEO», «REPARTO»), en
+            SemiBold y mayúsculas.
+        record_badge: En la ficha, las insignias (la resolución, las puntuaciones), en
+            SemiBold.
     """
 
     base: int
@@ -167,6 +179,12 @@ class FontSizes:
     sidebar_add_sign: int
     map_count: int
     map_zoom_sign: int
+    record_title: int
+    record_in_work: int
+    record_facts: int
+    record_text: int
+    record_section: int
+    record_badge: int
 
 
 FONT_SIZES = FontSizes(
@@ -182,6 +200,12 @@ FONT_SIZES = FontSizes(
     sidebar_add_sign=15,
     map_count=11,
     map_zoom_sign=22,
+    record_title=28,
+    record_in_work=17,
+    record_facts=14,
+    record_text=13,
+    record_section=11,
+    record_badge=10,
 )
 
 # Si Inter está registrada: None mientras no se ha intentado (ver 'load_fonts')
@@ -352,7 +376,8 @@ if __name__ == "__main__":
 
     # 8. Ninguna fuente suelta en la interfaz (la regla de CLAUDE.md): ni una fuente por su
     # nombre ('QFont("Arial", ...)'), ni puntos, ni la negrita de 700 ('setBold'), ni tamaños
-    # o negritas fijos en un QSS o en la página del mapa (allí van por sus variables)
+    # o negritas fijos en un QSS, en la página del mapa o en la ficha básica de Vídeo (allí
+    # van por sus variables)
     import re
 
     root = Path(__file__).resolve().parents[2]
@@ -365,6 +390,8 @@ if __name__ == "__main__":
         *(root / "controllers").rglob("*.py"),
         root / "resources" / "map" / "arca_map.css",
         root / "resources" / "map" / "arca_map.js",
+        root / "resources" / "fichas" / "basica" / "ficha.html",
+        root / "resources" / "fichas" / "basica" / "ficha.css",
     ]
 
     def checked_lines(path: Path) -> list[str]:

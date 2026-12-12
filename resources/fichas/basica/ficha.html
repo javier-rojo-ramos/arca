@@ -1,0 +1,163 @@
+{#-
+  Ficha básica de Vídeo (Arca Media; docs/MOD_VIDEO.md, VID 8.1).
+
+  Recibe los datos de UN archivo de vídeo, con los textos ya escritos (los del inspector):
+    work       la obra: título, tipo, año, título original, sinopsis, géneros, dirección,
+               guion, reparto, puntuaciones de la web y cartel
+    file       el archivo: lo que es en la obra (episodio, parte, versión), duración,
+               fotograma, valoración, etiqueta de color y sus filas de «Archivo»
+    video      las filas técnicas y la insignia de la resolución
+    audio      las pistas de audio
+    subtitles  las pistas de subtítulos
+    arca       lo que pone el programa (arca.head: la letra y los colores del tema, como
+               variables --arca-*)
+  Qué es cada campo, con un ejemplo: ui_helpers/record/record_context.py.
+
+  Cada parte va en un bloque ({% block %}): otra ficha puede heredar esta
+  ({% extends "basica/ficha.html" %}) y cambiar solo los bloques que quiera:
+    styles     su CSS, después del de la básica
+    image      el cartel o, sin él, el fotograma
+    cast       el reparto (los 6 primeros y «Todo el reparto», que despliega el resto)
+    title      el título y, debajo, lo que es el archivo en la obra
+    facts      la línea de la obra (tipo · año · duración · los 3 primeros géneros) y el
+               título original
+    scores     las puntuaciones de la web, la valoración y la etiqueta de color
+    about      la sinopsis, la dirección y el guion
+    technical  los apartados Vídeo, Audio, Subtítulos y Archivo
+  Lo que no tiene dato no sale: cada parte va dentro de un {% if %}.
+-#}
+{#- Una persona del reparto: su foto (o una silueta) y su personaje -#}
+{% macro person_item(person) %}
+  <li>
+    {% if person.photo %}
+      <img class="photo" src="{{ person.photo.url }}" alt="">
+    {% else %}
+      <svg class="photo silhouette" viewBox="0 0 40 40" aria-hidden="true">
+        <circle cx="20" cy="13" r="6"/><circle cx="20" cy="36" r="13"/>
+      </svg>
+    {% endif %}
+    <div>
+      <div class="name">{{ person.name }}</div>
+      {% if person.character %}<div class="character">{{ person.character }}</div>{% endif %}
+    </div>
+  </li>
+{% endmacro %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+{# Lo pone el programa: la letra, los colores del tema (--arca-*) y las barras de desplazamiento #}
+{{ arca.head }}
+<style>
+{% include "basica/ficha.css" %}
+{% block styles %}{% endblock %}
+</style>
+</head>
+<body>
+<div class="ficha">
+
+  <aside class="side">
+    {% block image %}
+    {% if work.poster %}
+      <img class="poster" src="{{ work.poster.url }}" alt="">
+    {% elif file.frame %}
+      <img class="frame" src="{{ file.frame.url }}" alt="">
+    {% endif %}
+    {% endblock %}
+
+    {% block cast %}
+    {% if work.cast %}
+      <h2>Reparto</h2>
+      <ul class="cast">
+      {% for person in work.cast[:6] %}{{ person_item(person) }}{% endfor %}
+      </ul>
+      {% if work.cast | length > 6 %}
+        <details class="more-cast">
+          <summary>Todo el reparto ({{ work.cast | length }})</summary>
+          <ul class="cast">
+          {% for person in work.cast[6:] %}{{ person_item(person) }}{% endfor %}
+          </ul>
+        </details>
+      {% endif %}
+    {% endif %}
+    {% endblock %}
+  </aside>
+
+  <main class="main">
+    {% block title %}
+      <h1>{{ work.title }}</h1>
+      {% if file.in_work %}<p class="in-work">{{ file.in_work }}</p>{% endif %}
+    {% endblock %}
+
+    {% block facts %}
+      {# De los géneros, los 3 primeros: algunas webs dan muchos, y la línea tiene que caber #}
+      {% set facts = [work.kind, work.year, file.duration, work.genres[:3] | join(", ")] | select | join(" · ") %}
+      {% if facts or video.badge %}
+        <p class="facts">
+          {{ facts }}
+          {% if video.badge %}<span class="badge" title="{{ video.badge.tooltip }}">{{ video.badge.text }}</span>{% endif %}
+        </p>
+      {% endif %}
+      {% if work.original_title and work.original_title != work.title %}
+        <p class="original">{{ work.original_title }}</p>
+      {% endif %}
+    {% endblock %}
+
+    {% block scores %}
+      {% if work.ratings or file.rating or file.color %}
+        <p class="scores">
+          {% for rating in work.ratings %}
+            <span class="rating" title="{{ rating.tooltip }}"><span class="source">{{ rating.label }}</span>{{ rating.value }}</span>
+          {% endfor %}
+          {% if file.rating %}
+            <span class="stars" title="Valoración: {{ file.rating }} de 5">{{ "★" * file.rating }}<span class="off">{{ "★" * (5 - file.rating) }}</span></span>
+          {% endif %}
+          {% if file.color %}
+            <span class="color"><span class="swatch label-{{ file.color.key }}"></span>{{ file.color.name }}</span>
+          {% endif %}
+        </p>
+      {% endif %}
+    {% endblock %}
+
+    {% block about %}
+      {% if work.overview %}<p class="overview">{{ work.overview }}</p>{% endif %}
+      {% if work.directors %}
+        <p class="credit"><span class="role">Dirección</span>{{ work.directors | map(attribute="name") | join(", ") }}</p>
+      {% endif %}
+      {% if work.writers %}
+        <p class="credit"><span class="role">Guion</span>{{ work.writers | map(attribute="name") | join(", ") }}</p>
+      {% endif %}
+    {% endblock %}
+
+    {% block technical %}
+      {% if video.rows %}
+        <h2>Vídeo</h2>
+        <table class="rows">
+        {% for row in video.rows %}
+          <tr><th>{{ row.label }}</th><td title="{{ row.tooltip }}">{{ row.value }}</td></tr>
+        {% endfor %}
+        </table>
+      {% endif %}
+
+      {% if audio %}
+        <h2>Audio</h2>
+        {% for track in audio %}<p class="track" title="{{ track.tooltip }}">{{ track.value }}</p>{% endfor %}
+      {% endif %}
+
+      {% if subtitles %}
+        <h2>Subtítulos</h2>
+        {% for track in subtitles %}<p class="track" title="{{ track.tooltip }}">{{ track.value }}</p>{% endfor %}
+      {% endif %}
+
+      <h2>Archivo</h2>
+      <table class="rows">
+      {% for row in file.rows %}
+        <tr><th>{{ row.label }}</th><td title="{{ row.tooltip }}">{{ row.value }}</td></tr>
+      {% endfor %}
+      </table>
+    {% endblock %}
+  </main>
+
+</div>
+</body>
+</html>

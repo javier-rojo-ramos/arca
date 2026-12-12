@@ -50,8 +50,21 @@ de ffprobe, como las guarda 'technical.py'; una que no está, en mayúsculas).
 
 Las etiquetas de las filas («Contenedor», «Episodio», «Audio 1»...) también están aquí
 ('TECHNICAL_LABELS', 'WORK_LABELS' y 'TRACK_KIND_LABELS'): las secciones las toman de este
-módulo y las tomará la ficha de la vista individual (VID 8.1), para que digan lo mismo.
+módulo y también la ficha de la vista individual (VID 8.1), para que digan lo mismo.
 
+Los textos que solo usa la ficha (VID 8.1a2; 'ui_helpers/record/record_context.py'), aquí
+también, junto a los demás:
+
+    in_work_text(rows)         lo que es el archivo en su obra, en una línea, con las filas
+                               de 'work_rows': «S01E01 · Pilot», «Parte 2 · Montaje del
+                               director», «4K HDR»
+    long_duration_text(s)      la duración en la ficha: «2 h 57 min», «58 min», «45 s» (en
+                               el inspector, «2:57:08»)
+    FILE_LABELS                las filas de su apartado «Archivo»: Nombre, Tamaño, Carpeta
+
+1.4.0 Los textos de la ficha de VID 8.1 ('in_work_text', 'long_duration_text' y
+      'FILE_LABELS'); 'track_rows' puede dar solo las pistas de un tipo ('kinds'), porque
+      la ficha las pone en apartados distintos (VID 8.1a2).
 1.3.0 Las etiquetas de las filas de «Vídeo» y «Ficha» ('TECHNICAL_LABELS' y
       'WORK_LABELS'), aquí, desde 'video_section.py' y 'work_section.py', para que la
       ficha de VID 8.1 use los mismos textos (paso VID 8.1a1); nada cambia.
@@ -66,8 +79,9 @@ Prueba rápida (sin Qt):
     python -m ui_helpers.inspector.video_values
 """
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 __all__ = [
+    "FILE_LABELS",
     "NOT_AVAILABLE_TEXT",
     "NO_TRACKS_TEXT",
     "TECHNICAL_LABELS",
@@ -75,6 +89,8 @@ __all__ = [
     "WORK_LABELS",
     "RowText",
     "channel_layout",
+    "in_work_text",
+    "long_duration_text",
     "resolution_badge",
     "subtitle_format_name",
     "technical_rows",
@@ -83,7 +99,7 @@ __all__ = [
 ]
 
 # Librerías estándar
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -132,6 +148,9 @@ WORK_LABELS: dict[str, str] = {
 }
 # Un tipo de pista -> la etiqueta de su fila («Audio 1», «Subtítulos 2»)
 TRACK_KIND_LABELS: dict[str, str] = {"audio": "Audio", "subtitle": "Subtítulos"}
+# Las filas del apartado «Archivo» de la ficha (VID 8.1), en su orden: los mismos nombres
+# que la sección «Selección» del inspector
+FILE_LABELS: dict[str, str] = {"name": "Nombre", "size": "Tamaño", "folder": "Carpeta"}
 
 # Formatos de subtítulos (ffprobe) -> nombre
 _SUBTITLE_FORMATS: dict[str, str] = {
@@ -331,8 +350,11 @@ def _track_text(track: TrackStats) -> RowText:
     return _join(parts, [value(column) for column in columns], "\n".join(lines))
 
 
-def track_rows(stats: VideoStats) -> list[tuple[str, RowText]]:
-    """Las filas de las pistas: (etiqueta, texto), las de audio y después las de subtítulos.
+def track_rows(
+    stats: VideoStats, kinds: Sequence[str] = TRACK_KINDS
+) -> list[tuple[str, RowText]]:
+    """Las filas de las pistas: (etiqueta, texto), las de audio y después las de subtítulos
+    (o solo las de los tipos de 'kinds': la ficha pone cada tipo en su apartado).
 
     Cada pista, con su número («Audio 1»). Sin pistas de un tipo, una fila sin número:
     «Ninguno» si todos los vídeos están leídos, «No disponible» si ninguno lo está y
@@ -341,7 +363,7 @@ def track_rows(stats: VideoStats) -> list[tuple[str, RowText]]:
     if stats.count == 0:
         return []
     rows: list[tuple[str, RowText]] = []
-    for kind in TRACK_KINDS:
+    for kind in kinds:
         label = TRACK_KIND_LABELS[kind]
         tracks = stats.tracks_of(kind)
         if not tracks:
@@ -396,6 +418,38 @@ def work_rows(stats: WorkStats) -> dict[str, RowText]:
         else:
             rows[key] = RowText("")
     return rows
+
+
+# -------------------------------------------------------------------------
+# Los textos que solo usa la ficha (VID 8.1)
+# -------------------------------------------------------------------------
+
+
+def in_work_text(rows: Mapping[str, RowText]) -> str:
+    """Lo que es el archivo en su obra, en una línea igual para todos (V38): el episodio,
+    la parte y la versión que haya, de las filas de 'work_rows' («S01E01 · Pilot», «Parte 2 ·
+    Montaje del director», «4K HDR»). Vacía si no es nada (una película de un solo archivo)
+    o si el dato no es uno solo («Varios»: la ficha es de un archivo)."""
+    episode, part, edition = (rows[key] for key in ("episode", "part", "edition"))
+    parts = [
+        episode.text if not episode.secondary else "",
+        f"{WORK_LABELS['part']} {part.text}" if part.text and not part.secondary else "",
+        edition.text if not edition.secondary else "",
+    ]
+    return _SEPARATOR.join(text for text in parts if text)
+
+
+def long_duration_text(seconds: float | None) -> str:
+    """La duración en la ficha, redondeada al minuto: «2 h 57 min», «2 h», «58 min»; por
+    debajo de un minuto, «45 s». Vacía sin ella (en el inspector, «2:57:08»)."""
+    if seconds is None or seconds < 0:
+        return ""
+    if round(seconds) < 60:
+        return f"{round(seconds)} s"
+    hours, minutes = divmod(round(seconds / 60), 60)
+    if not hours:
+        return f"{minutes} min"
+    return f"{hours} h {minutes} min" if minutes else f"{hours} h"
 
 
 if __name__ == "__main__":
@@ -459,6 +513,9 @@ if __name__ == "__main__":
     assert tracks[1][1].text == "Español · Forzados · SRT"
     assert tracks[1][1].tooltip == "Nombre de la pista: Forzados\nPista predeterminada"
     assert tracks[2][1] == RowText("Español · SRT", "Nombre de la pista: Español")
+    # Solo las de un tipo (la ficha pone cada uno en su apartado)
+    assert track_rows(skyfall, ("subtitle",)) == tracks[1:]
+    assert track_rows(skyfall, ("audio",)) == tracks[:1]
 
     # --- HDR, sin tasa del vídeo y sin subtítulos
     joker = VideoStats(
@@ -570,4 +627,23 @@ if __name__ == "__main__":
     # Varios: «Varios» en gris; sin datos, en blanco
     assert ficha(title=varios, episode=varios)["title"] == "*Varios"
     assert set(ficha().values()) == {""} and set(work_rows(WorkStats()).values()) == {RowText("")}
+
+    # === Los textos de la ficha de la vista individual (VID 8.1a2) ============
+    def in_work(**fields: FieldValue) -> str:
+        return in_work_text(work_rows(WorkStats(1, 1, fields)))
+
+    assert in_work(title=fv("Skyfall"), edition=fv("4K HDR")) == "4K HDR"
+    assert in_work(episode=fv(1, 1, None, "Pilot")) == "S01E01 · Pilot"
+    assert in_work(part=fv(2), edition=fv("Montaje del director")) == (
+        "Parte 2 · Montaje del director"
+    )
+    assert in_work(title=fv("El Faro")) == "" and in_work() == ""
+    assert in_work(episode=varios, edition=fv("4K")) == "4K"  # «Varios», no (es de un archivo)
+
+    assert long_duration_text(2 * 3600 + 57 * 60 + 8) == "2 h 57 min"
+    assert long_duration_text(3600 + 29) == "1 h" and long_duration_text(3600 - 20) == "1 h"
+    assert long_duration_text(58 * 60 + 29) == "58 min" and long_duration_text(59.6) == "1 min"
+    assert long_duration_text(45.2) == "45 s" and long_duration_text(0) == "0 s"
+    assert long_duration_text(None) == "" and long_duration_text(-1) == ""
+    assert list(FILE_LABELS.values()) == ["Nombre", "Tamaño", "Carpeta"]
     print("Autoprueba finalizada correctamente.")
